@@ -7,13 +7,20 @@ from tingyun_cli.commands import export_sanitized_run, run_source_capability
 from tingyun_cli.config import Config
 from tingyun_cli.safety import ADVANCED_SOURCE_READ_ENDPOINTS, assert_read_endpoint, assert_source_read_endpoint
 from tingyun_cli.source_capabilities import (
+    agent_version_request,
     alarm_event_detail_request,
     alarm_events_request,
     alarm_metric_series_request,
+    application_info_request,
     application_instances_request,
     external_uri_request,
+    health_windows_request,
+    instance_cpu_chart_request,
+    jvm_chart_request,
     performance_timeseries_requests,
     recent_request_ranking_request,
+    trace_snapshot_request,
+    trace_sql_request,
     trace_exceptions_request,
     trace_stack_request,
 )
@@ -70,6 +77,13 @@ def test_advanced_source_safety_surface_is_exactly_the_formal_recipe_paths():
         external_uri_request("biz-1", "app-1", time_context),
         trace_exceptions_request(trace_identity, time_context),
         trace_stack_request(trace_identity, time_context),
+        jvm_chart_request("heap", {"bizSystemId": "biz-1", "applicationId": "app-1", "instanceId": "ins-1"}, time_context),
+        application_info_request("app-1"),
+        agent_version_request("ins-1"),
+        instance_cpu_chart_request({"bizSystemId": "biz-1", "applicationId": "app-1", "instanceId": "ins-1"}, time_context),
+        health_windows_request("biz-1", "app-1", time_context),
+        trace_sql_request({"bizSystemId": "biz-1", "treeId": "tree-1", "traceId": "trace-1", "queryTimestamp": 1000}, time_context),
+        trace_snapshot_request({"bizSystemId": "biz-1", "traceId": "trace-1"}, time_context),
     ]
     actual = {(request["method"], request["path"]) for request in requests}
 

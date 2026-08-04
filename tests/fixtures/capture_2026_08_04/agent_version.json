@@ -1,0 +1,11 @@
+{
+  "instanceId": 2751,
+  "agentVersion": "3.7.2",
+  "oneAgentVersion": "2.6.6.0",
+  "hostIp": "10.190.61.21",
+  "hostName": "sps-KylinV10SP3-Zgt-10-190-61-21-GFGS",
+  "idc": "default",
+  "instanceName": "sps-KylinV10SP3-Zgt-10-190-61-21-GFGS:8767",
+  "stackSnapshotEnabled": false,
+  "os": "linux"
+}

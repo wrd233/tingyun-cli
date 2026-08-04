@@ -2,7 +2,7 @@
 
 > Generated from the four canonical files in `research/protocol/`; do not edit by hand.
 
-Health: **PASS**. Endpoints: **400**; variants: **442**; capabilities: **29**; workflows: **5**; gaps: **18**.
+Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **36**; workflows: **5**; gaps: **18**.
 
 ## Capability maturity and Runtime status
 
@@ -29,10 +29,17 @@ Health: **PASS**. Endpoints: **400**; variants: **442**; capabilities: **29**; w
 | `manage_business_settings` | PARTIALLY_VERIFIED | NOT_PROMOTED | 0 | 1 |
 | `match_investigation_candidate` | VERIFIED | NOT_PROMOTED | 1 | 0 |
 | `normalize_candidate_semantics` | VERIFIED | NOT_PROMOTED | 1 | 1 |
+| `read_agent_version` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_alarm_event_detail` | VERIFIED | ADVANCED_READ_ONLY | 1 | 2 |
+| `read_application_info` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_application_overview` | VERIFIED | ADVANCED_READ_ONLY | 1 | 2 |
 | `read_business_topology` | VERIFIED | NOT_PROMOTED | 1 | 1 |
+| `read_health_windows` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_instance_cpu_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_jvm_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_performance_timeseries` | VERIFIED | ADVANCED_READ_ONLY+CORE_LIVE_VALIDATED+RESEARCH_ONLY | 1 | 0 |
+| `read_trace_snapshot` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_trace_sql` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `resolve_action_context` | PARTIALLY_VERIFIED | NOT_PROMOTED | 1 | 2 |
 | `search_trace_candidates` | VERIFIED | NOT_PROMOTED | 1 | 1 |
 | `search_trace_logs` | PARTIALLY_VERIFIED | NOT_PROMOTED | 2 | 0 |

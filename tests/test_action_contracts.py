@@ -16,15 +16,16 @@ def test_candidate_action_contract_explains_available_live_action_and_input_sour
 
     actions = action_contracts_for_item(item, source_run_id="run-collect")
 
-    assert actions["available_actions"] == ["investigate_trace"]
-    assert actions["action_contracts"] == [{
+    assert actions["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
+    assert [contract["action"] for contract in actions["action_contracts"]] == ["investigate_trace", "source_application_info", "source_health_windows"]
+    assert actions["action_contracts"][0] == {
         "action": "investigate_trace",
         "surface": "CORE_LIVE",
         "status": "AVAILABLE",
         "logical_request_budget": 1,
         "cli": {"command": "investigate", "action": "investigate_trace"},
         "input": {"source_run_id": "run-collect", "source_item_ref": "item-0001"},
-    }]
+    }
     assert actions["action_blockers"] == []
 
 
@@ -43,8 +44,8 @@ def test_unresolved_candidate_action_contract_is_machine_explainable():
 
     actions = action_contracts_for_item(item, source_run_id="run-collect")
 
-    assert actions["available_actions"] == []
-    assert actions["action_contracts"] == []
+    assert actions["available_actions"] == ["source_application_info", "source_health_windows"]
+    assert [contract["action"] for contract in actions["action_contracts"]] == ["source_application_info", "source_health_windows"]
     assert actions["action_blockers"] == [{
         "action": "investigate_trace",
         "surface": "CORE_LIVE",

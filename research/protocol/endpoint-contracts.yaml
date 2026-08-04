@@ -234,6 +234,16 @@
         "body_parameters": ["lang"],
         "response_shape": "data.content[] task records with status, time range, file format/name and filter conditions",
         "limit": "uppercase List is the observed path; it is not declared equivalent to documented lowercase /list"
+      },
+      {
+        "method": "POST",
+        "path": "/server-api/action/trace/detail/traceSqlInfo",
+        "access": "READ",
+        "evidence_level": "LIVE_VERIFIED",
+        "body_kind": "form",
+        "body_parameters": ["treeId", "traceId", "bizSystemId", "queryTimestamp", "timePeriod", "endTime", "lang"],
+        "response_shape": "data.sql returns the exact SQL text with platform parameter placeholders; no timing or datasource fields are present in observed responses",
+        "limit": "catalogued as capture delta pending full endpoint entry; promoted as exact-node trace-sql-info source recipe"
       }
     ],
     "navigation": {
@@ -262,8 +272,8 @@
     "official_documents_inventoried": "2/2",
     "export_files_inspected": "12/12",
     "export_sheets_inspected": 12,
-    "catalogued_endpoint_entries": 400,
-    "identified_variants": 442
+      "catalogued_endpoint_entries": 401,
+      "identified_variants": 443
   },
   "classification_axes": {
     "access": [
@@ -18063,6 +18073,164 @@
           "request_ref": "request-0245",
           "request_body_ref": "evidence/requests/request-0245-request-b709851bf707.txt",
           "response_body_ref": "evidence/responses/request-0245-response-d81a30eed18c.json"
+        }
+      ]
+    },
+    {
+      "id": "ep_post_server_api_action_trace_detail_tracesqlinfo",
+      "method": "POST",
+      "path": "/server-api/action/trace/detail/traceSqlInfo",
+      "access": "READ",
+      "role": "CORE",
+      "verification": "VERIFIED",
+      "observed_scope": {
+        "count": 2,
+        "sessions": {
+          "03-alarm-to-trace": 2
+        },
+        "status_codes": {
+          "200": 2
+        },
+        "resource_types": {
+          "xhr": 2
+        }
+      },
+      "environment_scope": {
+        "observed_target_origin": "redacted_internal_origin",
+        "product_version": "unknown"
+      },
+      "official_docs": [],
+      "variants": [
+        {
+          "id": "variant_default",
+          "discriminant": "default",
+          "observed_count": 2,
+          "query_keys": [],
+          "evidence": [
+            {
+              "session": "03-alarm-to-trace",
+              "request_ref": "request-1524",
+              "request_body_ref": "evidence/requests/request-1524-request-88b876e61bba.txt",
+              "response_body_ref": "evidence/responses/request-1524-response-a06c35c42bc7.json",
+              "role": "representative_observed_request"
+            },
+            {
+              "session": "03-alarm-to-trace",
+              "request_ref": "request-1596",
+              "request_body_ref": "evidence/requests/request-1596-request-956cd48ab8d8.txt",
+              "response_body_ref": "evidence/responses/request-1596-response-40a6bafe0062.json",
+              "role": "representative_observed_request"
+            }
+          ]
+        }
+      ],
+      "request": {
+        "query_parameters": [],
+        "body_parameters": [
+          {
+            "name": "bizSystemId",
+            "observed_types": ["string"],
+            "occurrences": 2
+          },
+          {
+            "name": "endTime",
+            "observed_types": ["string"],
+            "occurrences": 2
+          },
+          {
+            "name": "lang",
+            "observed_types": ["string"],
+            "occurrences": 2
+          },
+          {
+            "name": "queryTimestamp",
+            "observed_types": ["number"],
+            "occurrences": 2
+          },
+          {
+            "name": "timePeriod",
+            "observed_types": ["string"],
+            "occurrences": 2
+          },
+          {
+            "name": "traceId",
+            "observed_types": ["string"],
+            "occurrences": 2
+          },
+          {
+            "name": "treeId",
+            "observed_types": ["string"],
+            "occurrences": 2
+          }
+        ],
+        "json_body_fields": [],
+        "body_kinds": {
+          "form": 2
+        },
+        "content_types": [
+          "application/x-www-form-urlencoded"
+        ]
+      },
+      "parameter_lineage": [],
+      "response": {
+        "content_types": [
+          "application/json"
+        ],
+        "body_kinds": {
+          "json": 2
+        },
+        "observed_fields": [
+          {
+            "path": "code",
+            "types": ["integer"]
+          },
+          {
+            "path": "data",
+            "types": ["object"]
+          },
+          {
+            "path": "data.sql",
+            "types": ["string"]
+          }
+        ],
+        "business_success_observed": true
+      },
+      "normalized_mapping": [],
+      "pagination": {
+        "observed_parameters": []
+      },
+      "sorting": {
+        "observed_parameters": []
+      },
+      "filters": {
+        "observed_parameters": [
+          "bizSystemId",
+          "traceId",
+          "treeId"
+        ]
+      },
+      "time_parameters": {
+        "observed_parameters": [
+          "endTime",
+          "timePeriod",
+          "queryTimestamp"
+        ]
+      },
+      "deep_link": {
+        "status": "not_applicable"
+      },
+      "evidence": [
+        {
+          "session": "03-alarm-to-trace",
+          "request_ref": "request-1524",
+          "request_body_ref": "evidence/requests/request-1524-request-88b876e61bba.txt",
+          "response_body_ref": "evidence/responses/request-1524-response-a06c35c42bc7.json"
+        },
+        {
+          "session": "03-alarm-to-trace",
+          "request_ref": "request-1596",
+          "request_body_ref": "evidence/requests/request-1596-request-956cd48ab8d8.txt",
+          "response_body_ref": "evidence/responses/request-1596-response-40a6bafe0062.json"
         }
       ]
     },

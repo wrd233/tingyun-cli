@@ -6,7 +6,9 @@
 
 ## Advanced Read-only Source Surface
 
-`performance-error-series`, `performance-throughput-series`, alarm list/detail/metric, recent request response/error/throughput rankings, application instances, external calls, node-scoped trace exceptions, and node-scoped trace stack. Each invocation is one fixed READ recipe and one immutable SOURCE Run. Exceptions and stack require an exact Call Tree `trace_tree_node` item; no node guessing, automatic loops, or fanout.
+`performance-error-series`, `performance-throughput-series`, `alarm-events`/`alarm-detail`/`alarm-metric-series`, `recent-requests`, `application-instances`, `application-info`, `agent-version`, `jvm-chart`, `instance-cpu-chart`, `health-windows`, `external-calls`, and node-scoped `trace-exceptions`/`trace-stack`/`trace-sql-info` plus `trace-snapshot-info`. Each invocation is one fixed READ recipe and one immutable SOURCE Run. Exceptions, stack, and SQL require an exact Call Tree `trace_tree_node` item; trace snapshot requires an exact Trace item; no node guessing, automatic loops, or fanout.
+
+`alarm-events` accepts `--event-type 1,4,7` (trigger) or `2,3,5,6` (resolve/recovery). `jvm-chart` accepts `--chart heap|gc|threads|session` and `instance-cpu-chart` reads the CPU series; both require an exact `instance` item so alarm, JVM, CPU, and agent facts bind to the same `instanceId`. `health-windows` returns deterministic health-state windows (begin/end/eventLevel/eventType), not representative traces; representative Trace entry stays with `recent-requests` + `investigate`.
 
 ## Local-only Surface
 

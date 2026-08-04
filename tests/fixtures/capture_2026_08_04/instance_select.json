@@ -1,0 +1,13 @@
+{
+  "code": 200,
+  "data": {
+    "totalElements": 4,
+    "content": [
+      {"id": 2751, "languageId": 1, "name": "sps-KylinV10SP3-Zgt-10-190-61-21-GFGS:8767(10.190.61.21)", "pureAlias": null, "originalName": null},
+      {"id": 2753, "languageId": 1, "name": "sps-KylinV10SP3-Zgt-10-190-61-22-GFGS:8767(10.190.61.22)", "pureAlias": null, "originalName": null},
+      {"id": 2642, "languageId": 1, "name": "SVS-kylinv10sp3-2403-XCZGT-10-189-6-36-XTGS:8767(10.189.6.36)", "pureAlias": null, "originalName": null},
+      {"id": 2644, "languageId": 1, "name": "SVS-kylinv10sp3-2403-XCZGT-10-189-6-37-XTGS:8767(10.189.6.37)", "pureAlias": null, "originalName": null}
+    ],
+    "fastQuery": false
+  }
+}

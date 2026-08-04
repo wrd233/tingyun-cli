@@ -34,7 +34,7 @@ def test_protocol_workflows_and_gap_dispositions_are_consistent():
 
     overlay = endpoints["capture_integration_2026_07_15"]
     assert overlay["scope"]["network_records"] == 502
-    assert endpoints["coverage"]["catalogued_endpoint_entries"] == len(endpoints["endpoints"]) == 400
+    assert endpoints["coverage"]["catalogued_endpoint_entries"] == len(endpoints["endpoints"]) == 401
     assert endpoints["coverage"]["identified_variants"] == sum(len(endpoint["variants"]) for endpoint in endpoints["endpoints"])
     deltas = {delta["path"]: delta for delta in overlay["endpoint_contract_deltas"]}
     assert deltas["/nalarm-api/query/event/pageList"]["body_kind"] == "json"

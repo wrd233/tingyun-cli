@@ -167,10 +167,10 @@ def test_candidate_trace_eligibility_and_execution_use_same_resolver(tmp_path):
     )
     tx_if, if_tx = artifact["data"]["items"]
 
-    assert tx_if["available_actions"] == ["investigate_trace"]
+    assert tx_if["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
     assert tx_if["navigation"] == {"status": "MISSING", "reason": "URL_NOT_VERIFIED"}
     assert "links" not in tx_if
-    assert "available_actions" not in if_tx
+    assert if_tx["available_actions"] == ["source_application_info", "source_health_windows"]
 
     store = RunStore(tmp_path)
     source_run_id = _write_candidate_run(store, request_type="TX,IF")
@@ -227,7 +227,7 @@ def test_trace_proof_does_not_create_unproven_navigation_urls():
         )
         item = artifact["data"]["items"][0]
 
-        assert item["available_actions"] == ["investigate_trace"]
+        assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
         assert "links" not in item
         assert item["navigation"] == {"status": "MISSING", "reason": "URL_NOT_VERIFIED"}
 

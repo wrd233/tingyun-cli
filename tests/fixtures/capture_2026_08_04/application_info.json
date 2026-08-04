@@ -1,0 +1,15 @@
+{
+  "requestId": "e5ecf7d8-d9f9-0892-374a-22fd21ee5288",
+  "status": 200,
+  "data": {
+    "applicationId": 1615,
+    "systemId": 1060,
+    "bizSystemName": "浙港通",
+    "applicationName": "[zgt]-com.nbport.tt.wmanage.WebManageServiceApplication",
+    "applicationDisplayName": "[zgt]-com.nbport.tt.wmanage.WebManageServiceApplication",
+    "language": "Java",
+    "technology": "Apache Tomcat",
+    "languageId": 1,
+    "techDesc": "Apache Tomcat(9.0.29),Java"
+  }
+}

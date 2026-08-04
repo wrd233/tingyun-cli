@@ -26,6 +26,16 @@ def action_contracts_for_item(item: Mapping[str, Any], *, source_run_id: Optiona
         else:
             reason = "ACTION_IDENTITY_INCOMPLETE" if missing else "UNRESOLVED_TRACE_ACTION_TYPE"
             blocked.append(_blocked("investigate_trace", "CORE_LIVE", action_input, reason, missing))
+        info_missing = _missing(identity, ["applicationId"])
+        if not info_missing:
+            available.append(_available("source_application_info", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("source_application_info", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", info_missing))
+        health_missing = _missing(identity, ["bizSystemId", "applicationId"])
+        if not health_missing:
+            available.append(_available("source_health_windows", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("source_health_windows", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", health_missing))
     elif kind == "trace":
         required = ["bizSystemId", "applicationId", "actionGuid", "traceId"]
         missing = _missing(identity, required)
@@ -33,10 +43,23 @@ def action_contracts_for_item(item: Mapping[str, Any], *, source_run_id: Optiona
             available.append(_available("inspect_call_tree", "CORE_LIVE", action_input))
         else:
             blocked.append(_blocked("inspect_call_tree", "CORE_LIVE", action_input, "ACTION_IDENTITY_INCOMPLETE", missing))
+        snapshot_missing = _missing(identity, ["bizSystemId", "traceId"])
+        if not snapshot_missing:
+            available.append(_available("source_trace_snapshot", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("source_trace_snapshot", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", snapshot_missing))
     elif kind == "trace_tree_node":
         required = ["bizSystemId", "treeId", "traceId", "queryTimestamp"]
         missing = _missing(identity, required)
-        for action in ("source_trace_exceptions", "source_trace_stack"):
+        for action in ("source_trace_exceptions", "source_trace_stack", "source_trace_sql"):
+            if not missing:
+                available.append(_available(action, "ADVANCED_READ_ONLY", action_input))
+            else:
+                blocked.append(_blocked(action, "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", missing))
+    elif kind == "instance":
+        required = ["bizSystemId", "applicationId", "instanceId"]
+        missing = _missing(identity, required)
+        for action in ("source_agent_version", "source_instance_cpu_chart", "source_jvm_chart"):
             if not missing:
                 available.append(_available(action, "ADVANCED_READ_ONLY", action_input))
             else:
@@ -110,5 +133,12 @@ def _cli_invocation(action: str) -> Dict[str, str]:
         "source_alarm_metric_series": "alarm-metric-series",
         "source_trace_exceptions": "trace-exceptions",
         "source_trace_stack": "trace-stack",
+        "source_trace_sql": "trace-sql-info",
+        "source_trace_snapshot": "trace-snapshot-info",
+        "source_application_info": "application-info",
+        "source_health_windows": "health-windows",
+        "source_agent_version": "agent-version",
+        "source_instance_cpu_chart": "instance-cpu-chart",
+        "source_jvm_chart": "jvm-chart",
     }.get(action)
     return {"command": "source", "capability": capability or action}

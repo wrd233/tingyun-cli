@@ -16,13 +16,20 @@ from .candidates import (
 from .config import Config
 from .http import ExecutionResult, HttpExecutor
 from .source_capabilities import (
+    agent_version_request,
     alarm_event_detail_request,
     alarm_events_request,
     alarm_metric_series_request,
+    application_info_request,
     application_instances_request,
     external_uri_request,
+    health_windows_request,
+    instance_cpu_chart_request,
+    jvm_chart_request,
     performance_timeseries_requests,
     recent_request_ranking_request,
+    trace_snapshot_request,
+    trace_sql_request,
     trace_exceptions_request,
     trace_stack_request,
 )
@@ -239,6 +246,8 @@ def run_source_capability(
     source_run_id: Optional[str] = None,
     source_item_ref: Optional[str] = None,
     ranking: str = "response",
+    event_type: str = "1,4,7",
+    chart: str = "heap",
     transport=None,
     clock=None,
 ) -> Dict[str, Any]:
@@ -248,6 +257,8 @@ def run_source_capability(
         "source_item_ref": source_item_ref,
         "time_context": time_context_value,
         "ranking": ranking,
+        "event_type": event_type,
+        "chart": chart,
     }
     try:
         source, time_context, request, artifact_name, artifact_kind, metadata = _validate_source_inputs(
@@ -257,6 +268,8 @@ def run_source_capability(
             source_item_ref,
             time_context_value,
             ranking=ranking,
+            event_type=event_type,
+            chart=chart,
             clock=clock,
         )
     except Blocked as exc:
@@ -383,6 +396,8 @@ def _validate_source_inputs(
     time_context_value: str,
     *,
     ranking: str,
+    event_type: str = "1,4,7",
+    chart: str = "heap",
     clock=None,
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any], Dict[str, Any], str, str, Dict[str, Any]]:
     if capability not in {
@@ -396,6 +411,13 @@ def _validate_source_inputs(
         "external_calls",
         "trace_exceptions",
         "trace_stack",
+        "jvm_chart",
+        "application_info",
+        "agent_version",
+        "instance_cpu_chart",
+        "health_windows",
+        "trace_sql",
+        "trace_snapshot",
     }:
         raise Blocked("CAPABILITY_NOT_EXPOSED")
     try:
@@ -411,7 +433,14 @@ def _validate_source_inputs(
         except (FileNotFoundError, KeyError) as exc:
             raise Blocked("INVALID_SOURCE_REF") from exc
     try:
-        request, artifact_name, artifact_kind, metadata = _source_request_for_capability(capability, source, time_context, ranking=ranking)
+        request, artifact_name, artifact_kind, metadata = _source_request_for_capability(
+            capability,
+            source,
+            time_context,
+            ranking=ranking,
+            event_type=event_type,
+            chart=chart,
+        )
     except ValueError as exc:
         code = str(exc)
         raise Blocked(code if code.isupper() else "SOURCE_IDENTITY_INCOMPLETE") from exc
@@ -426,11 +455,13 @@ def _source_request_for_capability(
     time_context: Dict[str, Any],
     *,
     ranking: str,
+    event_type: str = "1,4,7",
+    chart: str = "heap",
 ) -> Tuple[Dict[str, Any], str, str, Dict[str, Any]]:
     identity = (source or {}).get("wire_identity", {})
     parent = {"source_run_id": (source or {}).get("source_run_id"), "source_item_ref": (source or {}).get("item_ref")}
     if capability == "alarm_events":
-        return alarm_events_request(time_context), "alarm_events.json", "alarm_events", {"capability": "list_alarm_events", "page_size": 20}
+        return alarm_events_request(time_context, event_type=event_type), "alarm_events.json", "alarm_events", {"capability": "list_alarm_events", "page_size": 10, "event_type": event_type}
     if capability in {"performance_error_series", "performance_throughput_series"}:
         biz_id = identity.get("bizSystemId")
         if not biz_id:
@@ -471,6 +502,48 @@ def _source_request_for_capability(
         if capability == "trace_exceptions":
             return trace_exceptions_request(identity, time_context), "trace_exceptions.json", "trace_exceptions", metadata
         return trace_stack_request(identity, time_context), "trace_stack.json", "trace_stack", metadata
+    if capability == "jvm_chart":
+        if (source or {}).get("kind") != "instance":
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        required = ("bizSystemId", "applicationId", "instanceId")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return jvm_chart_request(chart, identity, time_context), "jvm_chart.json", "jvm_chart", {"capability": "read_jvm_chart", "chart": chart, "business_system_id": str(identity["bizSystemId"]), "application_id": str(identity["applicationId"]), "instance_id": str(identity["instanceId"]), **parent}
+    if capability == "application_info":
+        application_id = identity.get("applicationId")
+        if application_id in (None, ""):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return application_info_request(str(application_id)), "application_info.json", "application_info", {"capability": "read_application_info", "application_id": str(application_id), "business_system_id": identity.get("bizSystemId"), **parent}
+    if capability == "health_windows":
+        biz_id, app_id = identity.get("bizSystemId"), identity.get("applicationId")
+        if not biz_id or not app_id:
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return health_windows_request(str(biz_id), str(app_id), time_context), "health_windows.json", "health_windows", {"capability": "read_health_windows", "business_system_id": str(biz_id), "application_id": str(app_id), **parent}
+    if capability == "agent_version":
+        if (source or {}).get("kind") != "instance" or identity.get("instanceId") in (None, ""):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return agent_version_request(str(identity["instanceId"])), "agent_version.json", "agent_version", {"capability": "read_agent_version", "business_system_id": identity.get("bizSystemId"), "application_id": identity.get("applicationId"), "instance_id": str(identity["instanceId"]), **parent}
+    if capability == "instance_cpu_chart":
+        if (source or {}).get("kind") != "instance":
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        required = ("bizSystemId", "applicationId", "instanceId")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return instance_cpu_chart_request(identity, time_context), "instance_cpu_chart.json", "instance_cpu_chart", {"capability": "read_instance_cpu_chart", "business_system_id": str(identity["bizSystemId"]), "application_id": str(identity["applicationId"]), "instance_id": str(identity["instanceId"]), **parent}
+    if capability == "trace_sql":
+        if (source or {}).get("kind") != "trace_tree_node":
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        required = ("bizSystemId", "treeId", "traceId", "queryTimestamp")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return trace_sql_request(identity, time_context), "trace_sql.json", "trace_sql", {"capability": "read_trace_sql", "business_system_id": str(identity["bizSystemId"]), "trace_id": str(identity["traceId"]), "tree_id": str(identity["treeId"]), "query_timestamp": identity["queryTimestamp"], **parent}
+    if capability == "trace_snapshot":
+        if (source or {}).get("kind") != "trace":
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        required = ("bizSystemId", "traceId")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return trace_snapshot_request(identity, time_context), "trace_snapshot.json", "trace_snapshot", {"capability": "read_trace_snapshot", "business_system_id": str(identity["bizSystemId"]), "trace_id": str(identity["traceId"]), **parent}
     raise ValueError("CAPABILITY_NOT_EXPOSED")
 
 

@@ -16,6 +16,12 @@ A blocker contains `reason_code` and `missing_identity_fields`. It is not an inv
 - `TRACE_CANDIDATE_REQUIRED`: an alarm transaction target does not supply Candidate requestType and cannot jump directly to Trace.
 - `SOURCE_IDENTITY_INCOMPLETE`: an Advanced Source lacks its exact scoped input.
 
-Exact `trace_tree_node` items expose `source_trace_exceptions` and `source_trace_stack`, each with budget 1. Both consume the same treeId/traceId/bizSystemId/queryTimestamp evidence and explicit time context. Plain Trace items do not expose these actions.
+Exact `trace_tree_node` items expose `source_trace_exceptions`, `source_trace_stack`, and `source_trace_sql`, each with budget 1. All consume the same treeId/traceId/bizSystemId/queryTimestamp evidence and explicit time context. Plain Trace items do not expose these node actions.
+
+Plain Trace items expose `inspect_call_tree` (CORE_LIVE) and `source_trace_snapshot` (ADVANCED_READ_ONLY) when traceId/bizSystemId identity is complete; snapshot returns real URLs, action/instance context, timings and span/thread facts from `snapshotTimeInfo`.
+
+Business-system candidates expose `source_application_info` (applicationId) and `source_health_windows` (bizSystemId + applicationId) for system-understanding steps; `investigate_trace` remains separately gated by complete trace identity and the verified semantic resolver.
+
+Exact `instance` items expose `source_agent_version`, `source_instance_cpu_chart`, and `source_jvm_chart` (chart variant chosen by `--chart heap|gc|threads|session`), so alarm, JVM, CPU and agent facts bind to the same instanceId.
 
 `available_actions` means “can execute within the declared contract,” not “recommended,” “safe to auto-run,” or “likely root cause.” No Action Contract performs branching, retries a workflow, selects a node, or schedules another Action.

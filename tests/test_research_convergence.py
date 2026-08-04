@@ -14,9 +14,9 @@ def test_research_view_is_generated_from_canonical_ledgers_and_is_healthy():
 
     assert view["schema_version"] == 1
     assert view["kind"] == "tingyun_research_view"
-    assert view["summary"]["endpoint_count"] == 400
-    assert view["summary"]["variant_count"] == 442
-    assert view["summary"]["capability_count"] == 29
+    assert view["summary"]["endpoint_count"] == 401
+    assert view["summary"]["variant_count"] == 443
+    assert view["summary"]["capability_count"] == 36
     assert view["summary"]["workflow_count"] == 5
     assert view["health"]["status"] == "PASS"
     assert not [issue for issue in view["health"]["issues"] if issue["severity"] == "ERROR"]

@@ -436,7 +436,7 @@ def test_candidate_actions_and_links_require_complete_trace_identity():
     )
 
     complete, missing_app, missing_action, missing_type = artifact["data"]["items"]
-    assert complete["available_actions"] == ["investigate_trace"]
+    assert complete["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
     assert complete["links"] == [{
         "rel": "detail",
         "url": "/web/server/action/overview/biz-1/app-1/action-1",
@@ -446,8 +446,8 @@ def test_candidate_actions_and_links_require_complete_trace_identity():
     assert "navigation" in complete
     assert "available_actions" not in missing_app
     assert "links" not in missing_app
-    assert "available_actions" not in missing_action
-    assert "available_actions" not in missing_type
+    assert missing_action["available_actions"] == ["source_application_info", "source_health_windows"]
+    assert missing_type["available_actions"] == ["source_application_info", "source_health_windows"]
 
 
 def test_inspect_rejects_supported_metric_unavailable_for_all_rows(tmp_path):
@@ -642,7 +642,7 @@ def test_trace_evidence_exposes_verified_domains_without_claiming_independent_st
     assert item["wire_identity"]["actionGuid"] == "action-guid-1"
     assert item["wire_identity"]["traceId"] == "trace-1"
     assert item["source_refs"] == ["raw/response-0001.json"]
-    assert item["available_actions"] == ["inspect_call_tree"]
+    assert item["available_actions"] == ["inspect_call_tree", "source_trace_snapshot"]
     assert "stackTraces" not in json.dumps(trace)
 
 

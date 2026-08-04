@@ -16,13 +16,20 @@ ADVANCED_SOURCE_READ_ENDPOINTS = {
     ("POST", "/nalarm-api/event/traceList"),
     ("POST", "/nalarm-api/event/trace"),
     ("POST", "/nalarm-api/event/metric/chart"),
-    ("POST", "/server-api/graph/information"),
     ("POST", "/server-api/webaction/list/responseList"),
     ("POST", "/server-api/webaction/list/errorList"),
     ("POST", "/server-api/webaction/list/throughtList"),
     ("POST", "/server-api/application/ext/uriList"),
     ("POST", "/server-api/action/trace/detail/exceptions"),
     ("POST", "/server-api/action/trace/detail/stackTraces"),
+    ("POST", "/server-api/application/instance/select"),
+    ("POST", "/server-api/instance/jvm/chart"),
+    ("POST", "/server-api/graph/information"),
+    ("POST", "/server-api/action/trace/detail/queryAgentVersionInfo"),
+    ("POST", "/server-api/instance/cpu/chart"),
+    ("POST", "/server-api/health/simpleTrace"),
+    ("POST", "/server-api/action/trace/detail/traceSqlInfo"),
+    ("POST", "/server-api/action/trace/detail/snapshotTimeInfo"),
 }
 
 

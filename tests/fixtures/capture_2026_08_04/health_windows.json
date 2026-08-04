@@ -1,0 +1,8 @@
+{
+  "code": 200,
+  "data": [
+    {"beginTime": 1783059420000, "endTime": 1783062600000, "actualBeginTime": 1783059420000, "eventLevel": 0, "eventType": 0},
+    {"beginTime": 1783062600000, "endTime": 1783062780000, "actualBeginTime": 1783062600000, "eventLevel": 1, "eventType": 2},
+    {"beginTime": 1783062780000, "endTime": 1783080660000, "actualBeginTime": 1783059420000, "eventLevel": 0, "eventType": 0}
+  ]
+}

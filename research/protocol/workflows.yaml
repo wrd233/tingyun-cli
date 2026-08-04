@@ -675,6 +675,69 @@
       "uses": [],
       "semantic": "校验核心输出、hash、source-of-truth counts 与非空 Evidence Map；0 HTTP、0 Run。",
       "verification": "VERIFIED"
+    },
+    {
+      "id": "read_jvm_chart",
+      "title": "实例 JVM 图表",
+      "inputs": ["bizSystemId", "applicationId", "instanceId", "chart (heap|gc|threads|session)", "time_context"],
+      "outputs": ["platform chart key", "series name", "time points", "deterministic min/max/avg/point_count summary"],
+      "uses": ["ep_post_server_api_instance_jvm_chart"],
+      "semantic": "Capture 2026-07-05 观察到 Heap Used/Committed/Max、Threads Count、GC Count,Time、Session 四类请求；GC 请求不带 metricCategory，Threads 带 NULL。只挂载精确 instance item，禁止按名称猜实例。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_application_info",
+      "title": "应用元信息",
+      "inputs": ["applicationId"],
+      "outputs": ["language", "technology", "techDesc", "bizSystemName", "applicationName"],
+      "uses": ["ep_post_server_api_graph_information"],
+      "semantic": "graph/information?metric=application_info 稳定返回应用语言/技术栈/展示名；56 次观察、响应结构一致。不把该接口当实例列表。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_agent_version",
+      "title": "实例探针版本",
+      "inputs": ["instanceId"],
+      "outputs": ["agentVersion", "oneAgentVersion", "stackSnapshotEnabled", "os", "hostIp", "hostName", "idc", "instanceName"],
+      "uses": ["ep_post_server_api_action_trace_detail_queryagentversioninfo"],
+      "semantic": "queryAgentVersionInfo 以 instanceId 单参数返回 Java Agent / OneAgent 版本与运行环境；56 次观察、5 个 session，字段稳定。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_instance_cpu_chart",
+      "title": "实例 CPU 图表",
+      "inputs": ["bizSystemId", "applicationId", "instanceId", "time_context"],
+      "outputs": ["CPU使用率 series", "time points", "deterministic min/max/avg/point_count summary"],
+      "uses": ["ep_post_server_api_instance_cpu_chart"],
+      "semantic": "instance/cpu/chart 与 jvm-chart 同身份形状，name 固定为平台内部标识 Tyapm3ad6e1fc；单位 %。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_health_windows",
+      "title": "应用健康状态窗口",
+      "inputs": ["bizSystemId", "applicationId", "time_context"],
+      "outputs": ["begin/end/actualBeginTime", "eventLevel", "eventType", "event_level_counts"],
+      "uses": ["ep_post_server_api_health_simpletrace"],
+      "semantic": "health/simpleTrace 返回健康状态时间窗口而非代表性 Trace；代表性 Trace 入口仍由 recent-requests + investigate 承担。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_trace_sql",
+      "title": "Trace 节点 SQL 读取",
+      "inputs": ["treeId", "traceId", "bizSystemId", "queryTimestamp", "time_context"],
+      "outputs": ["sql text with platform parameter placeholders"],
+      "uses": ["ep_post_server_api_action_trace_detail_tracesqlinfo"],
+      "semantic": "traceSqlInfo 仅接受 exact trace_tree_node；观察响应只含 data.sql，不含耗时与数据源字段；参数以 ? 占位。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_trace_snapshot",
+      "title": "Trace 快照上下文",
+      "inputs": ["traceId", "bizSystemId", "optional queryTimestamp", "time_context"],
+      "outputs": ["真实 URL", "action/application/instance", "responseTime/duration/exclusiveTime", "thread 与 async span", "errorNames", "params"],
+      "uses": ["ep_post_server_api_action_trace_detail_snapshottimeinfo"],
+      "semantic": "snapshotTimeInfo 提供 Trace 的请求上下文与真实 URL（一等证据）；不是 JVM 快照。字段 tranceId 为平台原始命名。",
+      "verification": "VERIFIED"
     }
   ],
   "recipes": [

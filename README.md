@@ -85,6 +85,7 @@ Core Collect 始终保持 topology、response performance、request-overview can
 tingyun source performance-error-series --source-run-id run-... --source-item-ref item-0001 --time-context last_30m
 tingyun source performance-throughput-series --source-run-id run-... --source-item-ref item-0001 --time-context last_30m
 tingyun source alarm-events --time-context last_30m
+tingyun source alarm-events --time-context '2026-08-03 17:00..2026-08-04 17:00' --event-type 2,3,5,6
 tingyun source alarm-detail --source-run-id run-... --source-item-ref alarm-event-0001 --time-context last_30m
 tingyun source alarm-metric-series --source-run-id run-... --source-item-ref alarm-detail-0001 --time-context last_30m
 tingyun source recent-requests --source-run-id run-... --source-item-ref item-0001 --time-context last_30m --ranking response
@@ -92,9 +93,17 @@ tingyun source application-instances --source-run-id run-... --source-item-ref i
 tingyun source external-calls --source-run-id run-... --source-item-ref item-0001 --time-context last_30m
 tingyun source trace-exceptions --source-run-id run-... --source-item-ref trace-node-0001 --time-context last_30m
 tingyun source trace-stack --source-run-id run-... --source-item-ref trace-node-0001 --time-context last_30m
+tingyun source jvm-chart --source-run-id run-... --source-item-ref instance-0001 --time-context last_60m --chart heap
+tingyun source jvm-chart --source-run-id run-... --source-item-ref instance-0001 --time-context last_60m --chart gc
+tingyun source application-info --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source agent-version --source-run-id run-... --source-item-ref instance-0001 --time-context last_60m
+tingyun source instance-cpu-chart --source-run-id run-... --source-item-ref instance-0001 --time-context last_60m
+tingyun source health-windows --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source trace-sql-info --source-run-id run-... --source-item-ref trace-node-0001 --time-context last_60m
+tingyun source trace-snapshot-info --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
 ```
 
-除固定 page 1 / size 20 的 `alarm-events` 外，入口必须来自 `source_run_id + source_item_ref`。告警详情会保留数组型 parentGroup，并为每个 `metrics[]` 生成独立、可选的 metric identity；只有 `$$transaction` target 会保留 Capture 已证明的 actionId 关系。`trace-exceptions` 与 `trace-stack` 都只接受 Call Tree 产出的 exact `trace_tree_node` item，其身份由 Trace Detail 的 traceId/bizSystemId/queryTimestamp 与 Call Tree 的 treeId 组合；每次只读取一个显式节点，不从普通 Trace item 猜节点、不遍历树。Stack 的成功响应必须严格为 `data: array[string]`；HTTP 成功但结构漂移会生成带 `PROTOCOL_SHAPE_MISMATCH` 的 `FAILED` Artifact，而不是伪装成 `EMPTY`。只有 response ranking 的既有精确血缘且通过 main actionType resolver 时才会暴露 `investigate_trace`；error/throughput ranking 不继承该证明。
+除固定 page 1 / size 10 的 `alarm-events` 外，入口必须来自 `source_run_id + source_item_ref`。`alarm-events` 的 `--event-type` 默认 `1,4,7`（触发/告警事件），`2,3,5,6` 对应解除/恢复事件（如"解除告警"列表）；请求参数与 Capture 已验证的 UI 请求一致（`frequent=0`、endTime 带秒）。`application-instances` 使用 Capture 已验证的 `/server-api/application/instance/select`。`jvm-chart` 只接受 `instance` item，`--chart` 支持 `heap`（Used/Committed/Max）、`gc`（Collector Count/Time）、`threads`、`session`；响应按平台原始 chart key 归一化，每个 series 附带确定性的 min/max/avg/point_count 摘要。告警详情会保留数组型 parentGroup，并为每个 `metrics[]` 生成独立、可选的 metric identity；只有 `$$transaction` target 会保留 Capture 已证明的 actionId 关系。`trace-exceptions` 与 `trace-stack` 都只接受 Call Tree 产出的 exact `trace_tree_node` item，其身份由 Trace Detail 的 traceId/bizSystemId/queryTimestamp 与 Call Tree 的 treeId 组合；每次只读取一个显式节点，不从普通 Trace item 猜节点、不遍历树。Stack 的成功响应必须严格为 `data: array[string]`；HTTP 成功但结构漂移会生成带 `PROTOCOL_SHAPE_MISMATCH` 的 `FAILED` Artifact，而不是伪装成 `EMPTY`。只有 response ranking 的既有精确血缘且通过 main actionType resolver 时才会暴露 `investigate_trace`；error/throughput ranking 不继承该证明。
 
 每个成熟 Evidence Item 继续保留兼容的 `available_actions` 字符串列表，并新增 `action_contracts` 与 `action_blockers`：前者声明 Live/Advanced surface、精确输入和单次逻辑请求预算，后者声明缺失身份或未证明边界。`can` 仍不表示推荐或自动执行。
 
@@ -108,6 +117,10 @@ Candidate 可先用确定性匹配定位，Trace 样本可与聚合指标分开�
 tingyun inspect candidates match --run-id run-... --name "SpringController/example" --application "Example"
 tingyun depth trace-sample-assess --candidate candidates.json --candidate-item-ref item-0001 --trace trace.json --alarm-metric response_time
 ```
+
+## 黄金链路 Workflow
+
+四条高可读调查链路（业务系统理解、告警到原因、慢 Trace 深潜、实例运行状态）见 `docs/golden-chains/`；2026-08-04 在线验收账本见 `validation-analysis/2026-08-04-golden-chain-canary-ledger.md`。
 
 匹配只使用 exact/substring/route 等稳定规则，不使用模糊相似度、Embedding 或 LLM。DubboProvider + `TX,IF` 在缺少直接 Live proof 时不暴露 `investigate_trace`，并以 `UNRESOLVED_TRACE_ACTION_TYPE` 关闭。
 

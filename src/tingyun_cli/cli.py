@@ -121,10 +121,13 @@ def main(argv=None) -> int:
     source_sub = source.add_subparsers(dest="source_command", required=True)
     alarm_events = source_sub.add_parser("alarm-events")
     alarm_events.add_argument("--time-context", required=True)
-    for name in ("performance-error-series", "performance-throughput-series", "alarm-detail", "alarm-metric-series", "application-instances", "external-calls", "trace-exceptions", "trace-stack"):
+    alarm_events.add_argument("--event-type", default="1,4,7", help="Comma-separated alarm event types: 1,4,7 trigger; 2,3,5,6 resolve/recovery")
+    for name in ("performance-error-series", "performance-throughput-series", "alarm-detail", "alarm-metric-series", "application-instances", "external-calls", "trace-exceptions", "trace-stack", "jvm-chart", "application-info", "agent-version", "instance-cpu-chart", "health-windows", "trace-sql-info", "trace-snapshot-info"):
         source_parser = source_sub.add_parser(name)
         _add_source_identity_args(source_parser)
         source_parser.add_argument("--time-context", required=True)
+        if name == "jvm-chart":
+            source_parser.add_argument("--chart", choices=["heap", "gc", "threads", "session"], required=True)
     recent_requests = source_sub.add_parser("recent-requests")
     _add_source_identity_args(recent_requests)
     recent_requests.add_argument("--time-context", required=True)
@@ -192,6 +195,8 @@ def main(argv=None) -> int:
             source_item_ref=getattr(args, "source_item_ref", None),
             time_context_value=args.time_context,
             ranking=getattr(args, "ranking", "response"),
+            event_type=getattr(args, "event_type", "1,4,7"),
+            chart=getattr(args, "chart", "heap"),
         )
     else:
         result = export_sanitized_run(store, args.run_id, args.output)
@@ -226,6 +231,13 @@ def _source_capability_name(command_name: str) -> str:
         "external-calls": "external_calls",
         "trace-exceptions": "trace_exceptions",
         "trace-stack": "trace_stack",
+        "jvm-chart": "jvm_chart",
+        "application-info": "application_info",
+        "agent-version": "agent_version",
+        "instance-cpu-chart": "instance_cpu_chart",
+        "health-windows": "health_windows",
+        "trace-sql-info": "trace_sql",
+        "trace-snapshot-info": "trace_snapshot",
     }[command_name]
 
 

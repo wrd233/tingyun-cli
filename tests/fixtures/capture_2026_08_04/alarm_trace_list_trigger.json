@@ -1,0 +1,68 @@
+{
+  "code": 200,
+  "data": {
+    "totalElements": 1,
+    "pageNumber": 1,
+    "pageSize": 20,
+    "content": [
+      {
+        "id": 90000000000001,
+        "agreementId": 2033,
+        "policyId": 135,
+        "policyName": "浙港通-JVM",
+        "product": "$$apm",
+        "resourceId": "$$sapp1615",
+        "target": {
+          "key": "$$application_instance",
+          "value": "2751",
+          "valueText": "sps-KylinV10SP3-Zgt-10-190-61-21-GFGS:8767(10.190.61.21)",
+          "name": "应用实例"
+        },
+        "parentGroup": [
+          {"key": "$application_id", "value": "1615", "valueText": "[zgt]-com.nbport.tt.wmanage.WebManageServiceApplication", "name": "应用"},
+          {"key": "$biz_system_id", "value": "1060", "valueText": "浙港通", "name": "业务系统"}
+        ],
+        "alarmEventItems": [
+          {
+            "id": 90000000000002,
+            "eventTraceId": 90000000000001,
+            "relatedEventId": 90000000000003,
+            "eventType": 1,
+            "eventLevel": 1,
+            "beginTime": 1785840780000,
+            "ctime": 1785841011000,
+            "frequent": true,
+            "triggerType": true,
+            "alarmEventDetails": [
+              {
+                "id": 90000000000004,
+                "targetType": "$$application_instance",
+                "metric": "jvm_mem_utilization",
+                "conditionName": "A",
+                "threshold": 0.6,
+                "value": 0.6378,
+                "compareType": 1,
+                "beginTime": 1785840780000,
+                "ctime": 1785841011000
+              }
+            ],
+            "eventDetailContents": [
+              {"content": "告警级别:警告 A-堆内存使用率 大于 阈值(A-堆内存使用率: 63.78%>阈值：60%)"}
+            ]
+          }
+        ],
+        "description": ["告警级别:警告 A-堆内存使用率 大于 阈值(A-堆内存使用率: 63.78%>阈值：60%)"],
+        "eventStatus": 2,
+        "eventType": 1,
+        "eventLevel": 1,
+        "duration": 330,
+        "beginTime": 1785840780000,
+        "ctime": 1785841011000,
+        "mtime": 1785840840000,
+        "policyCheckMode": 1,
+        "ownerTrace": true,
+        "frequent": false
+      }
+    ]
+  }
+}

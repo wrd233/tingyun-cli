@@ -41,6 +41,20 @@ def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str
         unit = source.get("unit")
         items = [{"item_ref": f"series-point-{index:04d}", "item_type": "metric_series_point", "source_run_id": run_id, "source_refs": [raw_ref], **dict(point)} for index, point in enumerate(series, 1)]
         return items, {"metric": {"semantic": metric, "unit": unit, "aggregation": source.get("aggregation", "series"), "semantic_status": source.get("semantic_status", "UNKNOWN")}, "completeness": "BOUNDED" if items else "UNKNOWN"}
+    if kind == "jvm_chart":
+        return _jvm_chart(response, source, run_id, raw_ref), {"chart": source.get("chart"), "completeness": "BOUNDED"}
+    if kind == "application_info":
+        return _application_info(response, source, run_id, raw_ref), {"completeness": "BOUNDED"}
+    if kind == "agent_version":
+        return _agent_version(response, source, run_id, raw_ref), {"completeness": "BOUNDED"}
+    if kind == "instance_cpu_chart":
+        return _instance_cpu_chart(response, source, run_id, raw_ref), {"metric": "cpu_usage", "unit": "percent", "completeness": "BOUNDED"}
+    if kind == "health_windows":
+        return _health_windows(_extract_rows(response), source, run_id, raw_ref)
+    if kind == "trace_sql":
+        return _trace_sql(response, source, run_id, raw_ref), {"completeness": "BOUNDED" if response.get("data") else "EMPTY"}
+    if kind == "trace_snapshot":
+        return _trace_snapshot(_extract_rows(response), source, run_id, raw_ref)
     return [], {"completeness": "UNKNOWN"}
 
 
@@ -114,12 +128,256 @@ def _recent_requests(rows, source, run_id, raw_ref):
 def _instances(nodes, source, run_id, raw_ref):
     items = []
     for node in nodes:
-        node_type = str(node.get("type") or node.get("nodeType") or "").upper()
-        if "INSTANCE" not in node_type and not any(node.get(field) not in (None, "") for field in ("instanceId", "serverName", "agentId")):
-            continue
         instance_id = node.get("instanceId") or node.get("id")
+        name = node.get("name") or str(instance_id) if instance_id is not None else None
+        node_type = str(node.get("type") or node.get("nodeType") or "").upper()
+        has_explicit_type = node.get("type") or node.get("nodeType")
+        is_content_row = not has_explicit_type and instance_id not in (None, "") and name not in (None, "")
+        if "INSTANCE" not in node_type and not is_content_row and not any(node.get(field) not in (None, "") for field in ("serverName", "agentId")):
+            continue
         items.append({"item_ref": f"instance-{len(items)+1:04d}", "item_type": "instance", "kind": "instance", "name": node.get("name") or str(instance_id), "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "instance", "business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "wire_identity": {"bizSystemId": source["business_system_id"], "applicationId": source["application_id"], "instanceId": instance_id}, "available_actions": []})
     return items
+
+
+def _jvm_chart(response, source, run_id, raw_ref):
+    data = response.get("data")
+    charts = []
+    if isinstance(data, Mapping):
+        for chart_key, chart_body in data.items():
+            if not isinstance(chart_body, Mapping):
+                continue
+            chart_data = chart_body.get("data")
+            if not isinstance(chart_data, Mapping) or not isinstance(chart_data.get("series"), list):
+                continue
+            series = []
+            for raw_series in chart_data["series"]:
+                if not isinstance(raw_series, Mapping):
+                    continue
+                points = raw_series.get("data") or raw_series.get("points") or []
+                if not isinstance(points, list):
+                    points = []
+                numeric = [point.get("y") for point in points if isinstance(point, Mapping) and isinstance(point.get("y"), (int, float))]
+                summary = {}
+                if numeric:
+                    summary = {
+                        "min": min(numeric),
+                        "max": max(numeric),
+                        "avg": round(sum(numeric) / len(numeric), 4),
+                        "point_count": len(numeric),
+                    }
+                series.append({
+                    "name": raw_series.get("name"),
+                    "point_count": len(points),
+                    "summary": summary,
+                    "points": points,
+                })
+            charts.append({"chart": chart_key, "series": series, "series_count": len(series)})
+    items = [{
+        "item_ref": "jvm-chart-0001",
+        "item_type": "jvm_chart",
+        "kind": "jvm_chart",
+        "name": source.get("chart"),
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "scope": {"type": "instance", "business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "instance_id": source.get("instance_id"), "chart": source.get("chart")},
+        "source": {"capability": "read_jvm_chart", "chart": source.get("chart")},
+        "identity": {"business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "instance_id": source.get("instance_id"), "chart": source.get("chart")},
+        "wire_identity": {"bizSystemId": source.get("business_system_id"), "applicationId": source.get("application_id"), "instanceId": source.get("instance_id")},
+        "charts": charts,
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+    return items
+
+
+def _application_info(response, source, run_id, raw_ref):
+    data = response.get("data")
+    if not isinstance(data, Mapping) or not data.get("applicationId"):
+        return []
+    return [{
+        "item_ref": "application-info-0001",
+        "item_type": "application_info",
+        "kind": "application_info",
+        "name": data.get("applicationName") or data.get("applicationDisplayName"),
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "scope": {"type": "application", "business_system_id": str(data.get("systemId") or source.get("business_system_id")), "application_id": str(data.get("applicationId"))},
+        "source": {"capability": "read_application_info"},
+        "identity": {"business_system_id": str(data.get("systemId") or source.get("business_system_id")), "application_id": str(data.get("applicationId")), "biz_system_name": data.get("bizSystemName"), "application_name": data.get("applicationName")},
+        "wire_identity": {"bizSystemId": data.get("systemId"), "applicationId": data.get("applicationId")},
+        "attributes": {
+            "language": data.get("language"),
+            "language_id": data.get("languageId"),
+            "technology": data.get("technology"),
+            "tech_description": data.get("techDesc"),
+            "application_display_name": data.get("applicationDisplayName"),
+        },
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _agent_version(response, source, run_id, raw_ref):
+    instance_id = response.get("instanceId")
+    if instance_id in (None, ""):
+        return []
+    return [{
+        "item_ref": "agent-version-0001",
+        "item_type": "agent_version",
+        "kind": "agent_version",
+        "name": response.get("instanceName"),
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "scope": {"type": "instance", "business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "instance_id": str(instance_id)},
+        "source": {"capability": "read_agent_version"},
+        "identity": {"business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "instance_id": str(instance_id)},
+        "wire_identity": {"bizSystemId": source.get("business_system_id"), "applicationId": source.get("application_id"), "instanceId": str(instance_id)},
+        "agent": {
+            "java_agent_version": response.get("agentVersion"),
+            "one_agent_version": response.get("oneAgentVersion"),
+            "stack_snapshot_enabled": response.get("stackSnapshotEnabled"),
+            "os": response.get("os"),
+            "host_name": response.get("hostName"),
+            "host_ip": response.get("hostIp"),
+            "idc": response.get("idc"),
+            "instance_name": response.get("instanceName"),
+        },
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _instance_cpu_chart(response, source, run_id, raw_ref):
+    data = response.get("data")
+    series = []
+    if isinstance(data, Mapping) and isinstance(data.get("series"), list):
+        for raw_series in data["series"]:
+            if not isinstance(raw_series, Mapping):
+                continue
+            points = raw_series.get("data") or raw_series.get("points") or []
+            if not isinstance(points, list):
+                points = []
+            numeric = [point.get("y") for point in points if isinstance(point, Mapping) and isinstance(point.get("y"), (int, float))]
+            summary = {}
+            if numeric:
+                summary = {"min": min(numeric), "max": max(numeric), "avg": round(sum(numeric) / len(numeric), 4), "point_count": len(numeric)}
+            series.append({"name": raw_series.get("name"), "unit": "percent", "point_count": len(points), "summary": summary, "points": points})
+    if not series:
+        return []
+    return [{
+        "item_ref": "instance-cpu-chart-0001",
+        "item_type": "instance_cpu_chart",
+        "kind": "instance_cpu_chart",
+        "name": "CPU使用率",
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "scope": {"type": "instance", "business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "instance_id": source.get("instance_id"), "metric": "cpu_usage"},
+        "source": {"capability": "read_instance_cpu_chart"},
+        "identity": {"business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "instance_id": source.get("instance_id")},
+        "wire_identity": {"bizSystemId": source.get("business_system_id"), "applicationId": source.get("application_id"), "instanceId": source.get("instance_id")},
+        "series": series,
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _health_windows(rows, source, run_id, raw_ref):
+    items = []
+    level_counts = {}
+    for index, row in enumerate(rows, 1):
+        level = row.get("eventLevel")
+        level_counts[str(level)] = level_counts.get(str(level), 0) + 1
+        items.append({
+            "item_ref": f"health-window-{index:04d}",
+            "item_type": "health_window",
+            "kind": "health_window",
+            "name": f"window-{index:04d}",
+            "source_run_id": run_id,
+            "source_refs": [raw_ref],
+            "scope": {"type": "application", "business_system_id": source.get("business_system_id"), "application_id": source.get("application_id")},
+            "source": {"capability": "read_health_windows"},
+            "identity": {"business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "begin_time": row.get("beginTime"), "end_time": row.get("endTime")},
+            "wire_identity": {"bizSystemId": source.get("business_system_id"), "applicationId": source.get("application_id")},
+            "window": {
+                "begin_time": row.get("beginTime"),
+                "end_time": row.get("endTime"),
+                "actual_begin_time": row.get("actualBeginTime"),
+                "event_level": level,
+                "event_type": row.get("eventType"),
+            },
+            "available_actions": [],
+            "action_contracts": [],
+            "action_blockers": [],
+        })
+    return items, {"window_count": len(items), "event_level_counts": level_counts, "completeness": "BOUNDED" if items else "EMPTY"}
+
+
+def _trace_sql(response, source, run_id, raw_ref):
+    data = response.get("data")
+    if not isinstance(data, Mapping) or not data.get("sql"):
+        return []
+    return [{
+        "item_ref": "trace-sql-0001",
+        "item_type": "trace_sql",
+        "kind": "trace_sql",
+        "name": "sql-node",
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "scope": {"type": "trace_node", "trace_id": source.get("trace_id"), "tree_id": source.get("tree_id")},
+        "source": {"capability": "read_trace_sql"},
+        "identity": {"business_system_id": source.get("business_system_id"), "trace_id": source.get("trace_id"), "tree_id": source.get("tree_id"), "query_timestamp": source.get("query_timestamp")},
+        "wire_identity": {"bizSystemId": source.get("business_system_id"), "traceId": source.get("trace_id"), "treeId": source.get("tree_id"), "queryTimestamp": source.get("query_timestamp")},
+        "sql": data.get("sql"),
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _trace_snapshot(rows, source, run_id, raw_ref):
+    items = []
+    for index, row in enumerate(rows, 1):
+        items.append({
+            "item_ref": f"snapshot-span-{index:04d}",
+            "item_type": "trace_snapshot_span",
+            "kind": "trace_snapshot_span",
+            "name": row.get("actionName") or f"span-{index:04d}",
+            "source_run_id": run_id,
+            "source_refs": [raw_ref],
+            "scope": {"type": "trace", "trace_id": row.get("tranceId") or source.get("trace_id"), "business_system_id": row.get("bizSystemId") or source.get("business_system_id")},
+            "source": {"capability": "read_trace_snapshot"},
+            "identity": {"trace_id": row.get("tranceId") or source.get("trace_id"), "business_system_id": row.get("bizSystemId") or source.get("business_system_id"), "span_id": row.get("spanId"), "action_id": row.get("actionId"), "instance_id": row.get("instanceId")},
+            "wire_identity": {"bizSystemId": row.get("bizSystemId"), "traceId": row.get("tranceId"), "applicationId": row.get("applicationId"), "actionId": row.get("actionId"), "instanceId": row.get("instanceId"), "spanId": row.get("spanId")},
+            "span": {
+                "url": row.get("url"),
+                "method_name": row.get("methodName"),
+                "status_code": row.get("statusCode"),
+                "action_name": row.get("actionName"),
+                "application_name": row.get("applicationName"),
+                "instance_name": row.get("instanceName"),
+                "biz_system_name": row.get("bizSystemName"),
+                "thread_id": row.get("threadId"),
+                "thread_name": row.get("threadName"),
+                "is_async": row.get("isAsync"),
+                "response_time": row.get("responseTime"),
+                "duration": row.get("duration"),
+                "exclusive_time": row.get("exclusiveTime"),
+                "exclusive_time_percentage": row.get("exclusiveTimePercentage"),
+                "error_names": row.get("errorNames") or [],
+                "client_ip": row.get("clientIp"),
+                "external_ids": row.get("externalId") or [],
+                "snapshot": row.get("snapshot"),
+                "params": row.get("params"),
+            },
+            "available_actions": [],
+            "action_contracts": [],
+            "action_blockers": [],
+        })
+    return items, {"span_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
 
 
 def _external(rows, source, run_id, raw_ref):
@@ -204,7 +462,9 @@ def _parent_group(value):
 
 def _graph_nodes(response):
     data = response.get("data")
-    return [dict(node) for node in data.get("nodes", []) if isinstance(node, Mapping)] if isinstance(data, Mapping) else []
+    if isinstance(data, Mapping) and isinstance(data.get("nodes"), list):
+        return [dict(node) for node in data["nodes"] if isinstance(node, Mapping)]
+    return _extract_rows(response)
 
 
 def _target_name(row, fallback):

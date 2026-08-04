@@ -12,6 +12,7 @@ from tingyun_cli.source_capabilities import (
     alarm_events_request,
     application_instances_request,
     external_uri_request,
+    jvm_chart_request,
     performance_timeseries_requests,
     recent_request_ranking_request,
     trace_exceptions_request,
@@ -127,11 +128,15 @@ def test_source_request_builders_use_verified_read_endpoints_and_identity():
     ]
     assert requests[4]["path"] == "/nalarm-api/event/trace"
     assert requests[5]["path"] == "/nalarm-api/event/metric/chart"
-    assert requests[6]["path"] == "/server-api/graph/information"
+    assert requests[6]["path"] == "/server-api/application/instance/select"
     assert requests[7]["path"] == "/server-api/webaction/list/errorList"
     assert requests[9]["body"] == {"treeId": "tree-1", "traceId": "trace-1", "bizSystemId": "1061", "queryTimestamp": 1000, "timePeriod": "10", "endTime": "2026-07-08 08:50", "lang": "zh_CN"}
     assert requests[10]["path"] == "/server-api/action/trace/detail/stackTraces"
     assert requests[10]["body"] == requests[9]["body"]
+    jvm = jvm_chart_request("heap", {"bizSystemId": "1061", "applicationId": "1626", "instanceId": "server-1"}, time_context)
+    assert jvm["path"] == "/server-api/instance/jvm/chart"
+    assert jvm["body"]["metricName"] == "Used,Committed,Max"
+    assert jvm["body"]["instanceId"] == "server-1"
     assert_read_endpoint(requests[0]["method"], requests[0]["path"])
     for request in requests[1:]:
         assert request["runtime_surface"] == "ADVANCED_SOURCE"

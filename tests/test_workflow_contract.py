@@ -120,7 +120,7 @@ def test_collect_creates_core_evidence_run_with_request_overview_candidates(tmp_
     assert (run_path / "raw" / "request-0001.json").exists()
     assert (run_path / "raw" / "response-0003.json").exists()
     candidates = json.loads((run_path / "evidence" / "candidates.json").read_text())
-    assert candidates["data"]["items"][0]["available_actions"] == ["investigate_trace"]
+    assert candidates["data"]["items"][0]["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
     assert transport.requests[2]["path"] == "/server-api/graph/query/overview"
     assert transport.requests[2]["query"] == {"request_overview": "", "lang": "zh_CN"}
     assert transport.requests[2]["body"]["metric"] == "request_overview"
@@ -163,7 +163,7 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
     )
     trace_run = tmp_path / "runs" / trace_receipt["run_id"]
     trace = json.loads((trace_run / "evidence" / "trace.json").read_text())
-    assert trace["data"]["items"][0]["available_actions"] == ["inspect_call_tree"]
+    assert trace["data"]["items"][0]["available_actions"] == ["inspect_call_tree", "source_trace_snapshot"]
     assert trace["data"]["items"][0]["action_contracts"][0]["input"] == {
         "source_run_id": trace_receipt["run_id"],
         "source_item_ref": "item-0001",
@@ -200,7 +200,7 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
     assert call_tree["data"]["items"][1]["wire_identity"] == {"bizSystemId": "biz-1", "traceId": "trace-1", "treeId": "tree-error", "queryTimestamp": 1000}
     assert call_tree["data"]["items"][1]["source_run_id"] == call_tree_receipt["run_id"]
     assert call_tree["data"]["items"][1]["source_refs"] == ["raw/response-0001.json"]
-    assert call_tree["data"]["items"][1]["available_actions"] == ["source_trace_exceptions", "source_trace_stack"]
+    assert call_tree["data"]["items"][1]["available_actions"] == ["source_trace_exceptions", "source_trace_stack", "source_trace_sql"]
     assert call_tree["data"]["items"][1]["action_contracts"] == [
         {
             "action": "source_trace_exceptions",
@@ -216,6 +216,14 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
             "status": "AVAILABLE",
             "logical_request_budget": 1,
             "cli": {"command": "source", "capability": "trace-stack"},
+            "input": {"source_run_id": call_tree_receipt["run_id"], "source_item_ref": "trace-node-0002"},
+        },
+        {
+            "action": "source_trace_sql",
+            "surface": "ADVANCED_READ_ONLY",
+            "status": "AVAILABLE",
+            "logical_request_budget": 1,
+            "cli": {"command": "source", "capability": "trace-sql-info"},
             "input": {"source_run_id": call_tree_receipt["run_id"], "source_item_ref": "trace-node-0002"},
         },
     ]

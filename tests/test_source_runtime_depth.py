@@ -281,7 +281,7 @@ def test_source_capability_application_instances_normalizes_complete_instance_li
     run_path = tmp_path / "runs" / receipt["run_id"]
     artifact = json.loads((run_path / "evidence" / "instance_context.json").read_text())
 
-    assert transport.requests[0]["path"] == "/server-api/graph/information"
+    assert transport.requests[0]["path"] == "/server-api/application/instance/select"
     assert artifact["source"]["capability"] == "read_application_overview"
     assert artifact["data"]["instance_count"] == 2
     assert [item["identity"]["instance_id"] for item in artifact["data"]["items"]] == ["server1", "server2"]
@@ -490,7 +490,7 @@ def test_response_ranking_alone_can_expose_main_verified_trace_action(tmp_path):
     )
 
     item = json.loads((tmp_path / "runs" / receipt["run_id"] / "evidence" / "recent_requests.json").read_text())["data"]["items"][0]
-    assert item["available_actions"] == ["investigate_trace"]
+    assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
     assert item["source_run_id"] == receipt["run_id"]
     assert item["wire_identity"]["requestType"] == "TX,IF"
 
