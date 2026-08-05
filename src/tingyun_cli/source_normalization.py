@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Tuple
+import re
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .candidates import candidate_semantic_kind
 from .action_contracts import apply_action_contracts
+from .trace_url import build_trace_detail_url
 
 
 def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str, Any], *, run_id: str, raw_ref: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -57,6 +59,10 @@ def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str
         return _trace_snapshot(_extract_rows(response), source, run_id, raw_ref)
     if kind in {"alarm_rules", "external_traces", "error_smart_actions", "error_smart_exceptions", "trace_logs"}:
         return _rows_items(kind, _extract_rows(response), source, run_id, raw_ref)
+    if kind == "error_traces":
+        return _error_traces(_extract_rows(response), source, run_id, raw_ref)
+    if kind == "trace_locate":
+        return _trace_locate(response, source, run_id, raw_ref)
     if kind == "alarm_config_catalog":
         return _alarm_config_catalog(response, run_id, raw_ref), {"target_type_count": len((response.get("data") or {}).get("targetGroup") or []), "completeness": "BOUNDED"}
     if kind == "request_info":
@@ -420,6 +426,152 @@ def _rows_items(kind, rows, source, run_id, raw_ref):
             item["scope"] = {"type": "alarm_rule", "rule_id": row.get("id"), "business_system_id": row.get("targetParentId"), "business_system_name": row.get("targetParentName")}
         items.append(item)
     return items, {"item_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
+
+
+def _error_traces(rows, source, run_id, raw_ref):
+    items = []
+    for index, row in enumerate(rows, 1):
+        trace_guid = row.get("traceGuid") or row.get("actionGuid")
+        business_system_id = source.get("business_system_id") or row.get("bizSystemId")
+        application_id = source.get("application_id") or row.get("applicationId")
+        timestamp_trace = row.get("timestampTrace")
+        message = row.get("message") or ""
+        identity = {
+            "business_system_id": business_system_id,
+            "application_id": application_id,
+            "error_trace_id": row.get("id"),
+            "trace_guid": trace_guid,
+            "timestamp_trace": timestamp_trace,
+            "action_id": row.get("actionId"),
+            "instance_id": row.get("instanceId"),
+            "error_name": row.get("errorName"),
+        }
+        wire_identity = {
+            "bizSystemId": business_system_id,
+            "applicationId": application_id,
+            "actionType": row.get("actionType"),
+            "actionId": row.get("actionId"),
+            "traceGuid": trace_guid,
+            "timestampTrace": timestamp_trace,
+            "instanceId": row.get("instanceId"),
+        }
+        item = {
+            "item_ref": f"error-trace-{index:04d}",
+            "item_type": "error_trace",
+            "kind": "error_trace",
+            "name": row.get("actionName") or row.get("errorName") or trace_guid or f"error-trace-{index:04d}",
+            "source_run_id": run_id,
+            "source_refs": [raw_ref],
+            "scope": {
+                "type": "error_trace",
+                "business_system_id": business_system_id,
+                "application_id": application_id,
+                "trace_guid": trace_guid,
+            },
+            "source": {"capability": source.get("capability"), "error_name": source.get("error_name")},
+            "identity": identity,
+            "wire_identity": wire_identity,
+            "error": {
+                "name": row.get("errorName"),
+                "level": row.get("errorLevel"),
+                "mode": row.get("errorMode"),
+                "message": message,
+                "message_lose": row.get("messageLose"),
+                "cause_by": row.get("causeByMessage"),
+                "stacktrace_md5": row.get("stacktraceMd5"),
+                "client_ip": row.get("clientIp"),
+                "error_url": _error_url_from_message(message),
+            },
+            "attributes": dict(row),
+        }
+        apply_action_contracts(item)
+        items.append(item)
+    return items, {"item_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
+
+
+def _trace_locate(response, source, run_id, raw_ref):
+    data = response.get("data")
+    if not isinstance(data, Mapping) or data.get("id") in (None, ""):
+        return [], {
+            "completeness": "UNKNOWN",
+            "protocol_mismatch": {
+                "reason_code": "PROTOCOL_SHAPE_MISMATCH",
+                "expected": "data.id (numeric traceId)",
+                "actual_data_type": type(data).__name__,
+            },
+        }
+    trace_id = str(data["id"])
+    business_system_id = data.get("bizSystemId") or source.get("business_system_id")
+    application_id = data.get("applicationId") or source.get("application_id")
+    action_guid = data.get("actionGuid") or data.get("traceGuid") or source.get("trace_guid")
+    trace_detail_url = build_trace_detail_url(
+        trace_id=trace_id,
+        biz_system_id=business_system_id,
+        application_id=application_id,
+        action_guid=action_guid,
+        time_period=source.get("time_period"),
+        end_time=source.get("end_time"),
+        tab="log",
+    )
+    item = {
+        "item_ref": "trace-locate-0001",
+        "item_type": "trace_locate",
+        "kind": "trace_locate",
+        "name": data.get("actionName") or data.get("actionAlias") or trace_id,
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "scope": {
+            "type": "trace",
+            "business_system_id": business_system_id,
+            "application_id": application_id,
+            "trace_id": trace_id,
+            "action_guid": action_guid,
+        },
+        "source": {"capability": source.get("capability"), "query_timestamp": source.get("query_timestamp")},
+        "identity": {
+            "business_system_id": business_system_id,
+            "application_id": application_id,
+            "trace_id": trace_id,
+            "trace_guid": action_guid,
+            "action_id": data.get("actionId"),
+            "instance_id": data.get("instanceId"),
+        },
+        "wire_identity": {
+            "bizSystemId": business_system_id,
+            "applicationId": application_id,
+            "actionGuid": action_guid,
+            "traceId": trace_id,
+            "actionId": data.get("actionId"),
+            "actionType": data.get("actionType"),
+            "queryTimestamp": source.get("query_timestamp"),
+            "instanceId": data.get("instanceId"),
+        },
+        "resolved_trace": {
+            "status": data.get("status"),
+            "url": data.get("url") or data.get("uri"),
+            "instance_id": data.get("instanceId"),
+            "instance_name": data.get("instanceName"),
+            "application_name": data.get("applicationName"),
+            "action_name": data.get("actionName"),
+            "timestamp": data.get("timestamp"),
+            "resp_time_ms": data.get("respTime") or data.get("duration"),
+            "trace_detail_url": trace_detail_url,
+        },
+        "navigation": {"status": "SUCCESS", "verification": "CAPTURE_VERIFIED_TRACE_DETAIL_TEMPLATE", "url": trace_detail_url},
+        "attributes": dict(data),
+    }
+    apply_action_contracts(item)
+    return [item], {"completeness": "BOUNDED"}
+
+
+def _error_url_from_message(message: str) -> Optional[str]:
+    if not message:
+        return None
+    match = re.search(r"url:\s*(\S+)", message)
+    if match:
+        return match.group(1)
+    match = re.search(r"https?://\S+", message)
+    return match.group(0) if match else None
 
 
 def _row_identity(kind, row, source):

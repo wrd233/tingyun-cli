@@ -43,6 +43,8 @@ ADVANCED_SOURCE_READ_ENDPOINTS = {
     ("POST", "/nalarm-api/event/trace/triggerChartState"),
     ("POST", "/nalarm-api/event/trace/countState"),
     ("POST", "/server-api/data/logTrace/searchLogTrace"),
+    ("POST", "/server-api/errorTrace"),
+    ("POST", "/server-api/action/trace/detail"),
 }
 
 

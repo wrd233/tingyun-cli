@@ -2,7 +2,7 @@
 
 > Generated from the four canonical files in `research/protocol/`; do not edit by hand.
 
-Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **49**; workflows: **5**; gaps: **18**.
+Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **50**; workflows: **5**; gaps: **18**.
 
 ## Capability maturity and Runtime status
 
@@ -13,7 +13,7 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **49**; w
 | `compile_investigation_evidence` | VERIFIED | NOT_PROMOTED | 1 | 0 |
 | `get_trace_agent_context` | PARTIALLY_VERIFIED | NOT_PROMOTED | 1 | 1 |
 | `get_trace_call_tree` | VERIFIED | NOT_PROMOTED | 4 | 0 |
-| `get_trace_detail` | VERIFIED | NOT_PROMOTED | 4 | 5 |
+| `get_trace_detail` | VERIFIED | ADVANCED_READ_ONLY | 4 | 5 |
 | `get_trace_stack` | VERIFIED | ADVANCED_READ_ONLY | 2 | 1 |
 | `list_alarm_events` | VERIFIED | ADVANCED_READ_ONLY | 2 | 1 |
 | `list_business_systems` | VERIFIED | NOT_PROMOTED | 1 | 1 |
@@ -42,6 +42,7 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **49**; w
 | `read_business_topology` | VERIFIED | NOT_PROMOTED | 1 | 1 |
 | `read_error_smart_actions` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_error_smart_exceptions` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_error_traces` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_external_traces` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_health_level_statistics` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_health_windows` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |

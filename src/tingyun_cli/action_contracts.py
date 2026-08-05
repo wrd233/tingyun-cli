@@ -60,6 +60,24 @@ def action_contracts_for_item(item: Mapping[str, Any], *, source_run_id: Optiona
             available.append(_available("source_trace_logs", "ADVANCED_READ_ONLY", action_input))
         else:
             blocked.append(_blocked("source_trace_logs", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", logs_missing))
+    elif kind == "trace_locate":
+        required = ["bizSystemId", "applicationId", "actionGuid", "traceId"]
+        missing = _missing(identity, required)
+        if not missing:
+            available.append(_available("inspect_call_tree", "CORE_LIVE", action_input))
+            available.append(_available("source_trace_snapshot", "ADVANCED_READ_ONLY", action_input))
+            available.append(_available("source_trace_logs", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("inspect_call_tree", "CORE_LIVE", action_input, "ACTION_IDENTITY_INCOMPLETE", missing))
+            blocked.append(_blocked("source_trace_snapshot", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", missing))
+            blocked.append(_blocked("source_trace_logs", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", missing))
+    elif kind == "error_trace":
+        required = ["bizSystemId", "applicationId", "traceGuid", "timestampTrace"]
+        missing = _missing(identity, required)
+        if not missing:
+            available.append(_available("source_trace_locate", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("source_trace_locate", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", missing))
     elif kind == "trace_tree_node":
         required = ["bizSystemId", "treeId", "traceId", "queryTimestamp"]
         missing = _missing(identity, required)
@@ -163,5 +181,6 @@ def _cli_invocation(action: str) -> Dict[str, str]:
         "source_action_chart": "action-charts",
         "source_external_traces": "external-traces",
         "source_trace_logs": "trace-logs",
+        "source_trace_locate": "trace-locate",
     }.get(action)
     return {"command": "source", "capability": capability or action}

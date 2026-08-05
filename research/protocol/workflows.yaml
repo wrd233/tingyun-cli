@@ -855,6 +855,15 @@
       "uses": ["ep_post_server_api_data_logtrace_searchlogtrace"],
       "semantic": "searchLogTrace 按 traceId 检索关联应用日志；内容为原始日志行，敏感信息按证据策略处理。",
       "verification": "VERIFIED"
+    },
+    {
+      "id": "read_error_traces",
+      "title": "错误 Trace 列表读取",
+      "inputs": ["bizSystemId", "applicationId", "errorName", "time_context"],
+      "outputs": ["error trace rows", "traceGuid", "timestampTrace", "actionId", "instanceId", "error_url"],
+      "uses": ["ep_post_server_api_errortrace"],
+      "semantic": "errorTrace 按错误签名（errorName）列出具体错误 Trace；traceGuid+timestampTrace 是定位 Trace Detail 的精确入口。",
+      "verification": "VERIFIED"
     }
   ],
   "recipes": [

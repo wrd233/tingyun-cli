@@ -20,6 +20,7 @@ from tingyun_cli.source_capabilities import (
     application_instances_request,
     apm_profiles_request,
     error_smart_request,
+    error_traces_request,
     external_traces_request,
     external_uri_request,
     health_level_statistics_request,
@@ -31,6 +32,7 @@ from tingyun_cli.source_capabilities import (
     recent_request_ranking_request,
     request_info_request,
     trace_logs_request,
+    trace_locate_request,
     trace_snapshot_request,
     trace_sql_request,
     trace_exceptions_request,
@@ -110,6 +112,8 @@ def test_advanced_source_safety_surface_is_exactly_the_formal_recipe_paths():
         alarm_summary_request("count", time_context),
         alarm_summary_request("trigger", time_context),
         trace_logs_request({"traceId": "trace-1", "applicationId": "app-1"}, time_context),
+        error_traces_request("biz-1", "app-1", "HTTP ERROR CODE: 500", time_context),
+        trace_locate_request({"bizSystemId": "biz-1", "applicationId": "app-1", "actionType": "TX", "traceGuid": "guid-1", "timestampTrace": 1000}, time_context),
     ]
     actual = {(request["method"], request["path"]) for request in requests}
 

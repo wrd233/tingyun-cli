@@ -29,6 +29,7 @@ from .source_capabilities import (
     application_instances_request,
     apm_profiles_request,
     error_smart_request,
+    error_traces_request,
     external_traces_request,
     external_uri_request,
     health_level_statistics_request,
@@ -40,6 +41,7 @@ from .source_capabilities import (
     recent_request_ranking_request,
     request_info_request,
     trace_logs_request,
+    trace_locate_request,
     trace_snapshot_request,
     trace_sql_request,
     trace_exceptions_request,
@@ -260,6 +262,7 @@ def run_source_capability(
     ranking: str = "response",
     event_type: str = "1,4,7",
     chart: str = "heap",
+    error_name: Optional[str] = None,
     transport=None,
     clock=None,
 ) -> Dict[str, Any]:
@@ -271,6 +274,7 @@ def run_source_capability(
         "ranking": ranking,
         "event_type": event_type,
         "chart": chart,
+        "error_name": error_name,
     }
     try:
         source, time_context, request, artifact_name, artifact_kind, metadata = _validate_source_inputs(
@@ -282,6 +286,7 @@ def run_source_capability(
             ranking=ranking,
             event_type=event_type,
             chart=chart,
+            error_name=error_name,
             clock=clock,
         )
     except Blocked as exc:
@@ -410,6 +415,7 @@ def _validate_source_inputs(
     ranking: str,
     event_type: str = "1,4,7",
     chart: str = "heap",
+    error_name: Optional[str] = None,
     clock=None,
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any], Dict[str, Any], str, str, Dict[str, Any]]:
     if capability not in {
@@ -443,6 +449,8 @@ def _validate_source_inputs(
         "health_level_statistics",
         "alarm_summary",
         "trace_logs",
+        "error_traces",
+        "trace_locate",
     }:
         raise Blocked("CAPABILITY_NOT_EXPOSED")
     try:
@@ -465,6 +473,7 @@ def _validate_source_inputs(
             ranking=ranking,
             event_type=event_type,
             chart=chart,
+            error_name=error_name,
         )
     except ValueError as exc:
         code = str(exc)
@@ -482,6 +491,7 @@ def _source_request_for_capability(
     ranking: str,
     event_type: str = "1,4,7",
     chart: str = "heap",
+    error_name: Optional[str] = None,
 ) -> Tuple[Dict[str, Any], str, str, Dict[str, Any]]:
     identity = (source or {}).get("wire_identity", {})
     parent = {"source_run_id": (source or {}).get("source_run_id"), "source_item_ref": (source or {}).get("item_ref")}
@@ -620,6 +630,30 @@ def _source_request_for_capability(
         if (source or {}).get("kind") != "trace" or identity.get("traceId") in (None, ""):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         return trace_logs_request(identity, time_context), "trace_logs.json", "trace_logs", {"capability": "read_trace_logs", "business_system_id": identity.get("bizSystemId"), "trace_id": str(identity["traceId"]), **parent}
+    if capability == "error_traces":
+        biz_id, app_id = identity.get("bizSystemId"), identity.get("applicationId")
+        if not biz_id or not app_id:
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        if not error_name:
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return error_traces_request(str(biz_id), str(app_id), error_name, time_context), "error_traces.json", "error_traces", {"capability": "read_error_traces", "business_system_id": str(biz_id), "application_id": str(app_id), "error_name": error_name, **parent}
+    if capability == "trace_locate":
+        if (source or {}).get("kind") != "error_trace":
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        required = ("traceGuid", "timestampTrace")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        metadata = {
+            "capability": "read_trace_locate",
+            "business_system_id": identity.get("bizSystemId"),
+            "application_id": identity.get("applicationId"),
+            "trace_guid": str(identity["traceGuid"]),
+            "query_timestamp": identity["timestampTrace"],
+            "time_period": time_context["endpoint"]["timePeriod"],
+            "end_time": time_context["endpoint"]["endTime"],
+            **parent,
+        }
+        return trace_locate_request(identity, time_context), "trace_locate.json", "trace_locate", metadata
     raise ValueError("CAPABILITY_NOT_EXPOSED")
 
 

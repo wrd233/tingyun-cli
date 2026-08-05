@@ -377,6 +377,45 @@ def trace_logs_request(identity: Mapping[str, Any], time_context: Mapping[str, A
     })
 
 
+def error_traces_request(biz_system_id: str, application_id: str, error_name: str, time_context: Mapping[str, Any], *, page_size: int = 100) -> Dict[str, Any]:
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_errortrace",
+        "method": "POST",
+        "path": "/server-api/errorTrace",
+        "body_kind": "form",
+        "body": {
+            "errorName": error_name,
+            "bizSystemId": str(biz_system_id),
+            "applicationId": str(application_id),
+            "endTime": _end_time_seconds(time_context),
+            "timePeriod": str(time_context["endpoint"]["timePeriod"]),
+            "pageNumber": "1",
+            "pageSize": str(page_size),
+            "lang": "zh_CN",
+        },
+    })
+
+
+def trace_locate_request(identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_action_trace_detail",
+        "method": "POST",
+        "path": "/server-api/action/trace/detail",
+        "body_kind": "form",
+        "body": {
+            "bizSystemId": str(identity.get("bizSystemId") or ""),
+            "applicationId": str(identity.get("applicationId") or ""),
+            "actionType": str(identity.get("actionType") or "TX"),
+            "traceGuid": str(identity["traceGuid"]),
+            "queryTimestamp": identity["timestampTrace"],
+            "timePeriod": str(time_context["endpoint"]["timePeriod"]),
+            "endTime": _end_time_seconds(time_context),
+            "lang": "zh_CN",
+        },
+        "variant_id": "locate_by_guid",
+    })
+
+
 def recent_request_ranking_request(biz_system_id: str, time_context: Mapping[str, Any], *, ranking: str) -> Dict[str, Any]:
     endpoints = {
         "response": ("ep_post_server_api_webaction_list_responselist", "/server-api/webaction/list/responseList"),

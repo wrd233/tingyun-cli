@@ -36,6 +36,8 @@ ADVANCED_COMMANDS = (
     "instance-agent-check",
     "health-level-statistics",
     "trace-logs",
+    "error-traces",
+    "trace-locate",
     "alarm-rules",
     "alarm-config-catalog",
     "apm-profiles",

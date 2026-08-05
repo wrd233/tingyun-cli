@@ -6,7 +6,7 @@
     },
     {
       "path": "workflows.yaml",
-      "sha256": "f29eae858936abc3b1bcc16fd93ecc44c0fcd5dddf5dc865dcf2baadf1c769a3"
+      "sha256": "21eea79c45f2f355f41bb6043fa9107f58980aeec0820e80b38cd1d8207282ff"
     },
     {
       "path": "gaps-and-conflicts.md",
@@ -113,8 +113,24 @@
         "gap_runtime_to_trace_list"
       ],
       "id": "get_trace_detail",
-      "runtime_promotions": [],
-      "runtime_status": "NOT_PROMOTED",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "read_trace_locate",
+          "endpoint_id": "ep_post_server_api_action_trace_detail",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "get_trace_detail",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "variant": [
+              "locate_by_guid"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
       "title": "Trace Detail 读取",
       "verification": "VERIFIED",
       "workflow_ids": [
@@ -854,6 +870,30 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_server_api_errortrace"
+      ],
+      "fingerprint": "f48dd8d39160008579498e575c784138c04061a270e6dfd91f5ac2ead3d32be3",
+      "gap_ids": [],
+      "id": "read_error_traces",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "read_error_traces",
+          "endpoint_id": "ep_post_server_api_errortrace",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "read_error_traces",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "错误 Trace 列表读取",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_server_api_external_trace"
       ],
       "fingerprint": "cedf0e7defdc6b6a0a651b61599016f9dc884de9803573b6d11424c618e33693",
@@ -1243,7 +1283,7 @@
   "distributions": {
     "capability_verification": {
       "PARTIALLY_VERIFIED": 7,
-      "VERIFIED": 42
+      "VERIFIED": 43
     },
     "endpoint_access": {
       "READ": 318,
@@ -1266,7 +1306,7 @@
       "SPLIT": 1
     },
     "runtime_status": {
-      "ADVANCED_READ_ONLY": 33,
+      "ADVANCED_READ_ONLY": 35,
       "CORE_LIVE_VALIDATED": 1,
       "REJECTED": 1,
       "RESEARCH_ONLY": 2
@@ -5348,7 +5388,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "read_error_traces"
+      ],
       "fingerprint": "f0b4d1341f999dcc5a1f2c894ba3d66bc1e22fa6a8fca5a8f5df1a1c40716f8d",
       "gap_ids": [],
       "id": "ep_post_server_api_errortrace",
@@ -7831,6 +7873,7 @@
       "read_application_info",
       "read_error_smart_actions",
       "read_error_smart_exceptions",
+      "read_error_traces",
       "read_external_traces",
       "read_health_level_statistics",
       "read_health_windows",
@@ -8049,7 +8092,6 @@
       "ep_post_server_api_error_smart_settings_load_pages",
       "ep_post_server_api_errorlist",
       "ep_post_server_api_errortop10",
-      "ep_post_server_api_errortrace",
       "ep_post_server_api_errortypeamount",
       "ep_post_server_api_graph_component_querydatabasegraph",
       "ep_post_server_api_graph_component_querynosqlgraph",
@@ -8417,10 +8459,10 @@
   ],
   "schema_version": 1,
   "summary": {
-    "capability_count": 49,
+    "capability_count": 50,
     "endpoint_count": 401,
     "gap_count": 18,
-    "runtime_promotion_count": 37,
+    "runtime_promotion_count": 39,
     "variant_count": 443,
     "workflow_count": 5
   },

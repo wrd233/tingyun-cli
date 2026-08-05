@@ -39,6 +39,8 @@ def promotion_matrix() -> Dict[str, Dict[str, Any]]:
         _advanced("read_alarm_summary", "ep_post_nalarm_api_event_trace_triggerchartstate", "read_alarm_summary", variants={"chart": ["trigger", "count"]}),
         _advanced("read_alarm_summary_count", "ep_post_nalarm_api_event_trace_countstate", "read_alarm_summary", variants={"chart": ["count"]}),
         _advanced("read_trace_logs", "ep_post_server_api_data_logtrace_searchlogtrace", "read_trace_logs"),
+        _advanced("read_error_traces", "ep_post_server_api_errortrace", "read_error_traces"),
+        _advanced("read_trace_locate", "ep_post_server_api_action_trace_detail", "get_trace_detail", variants={"variant": ["locate_by_guid"]}),
         _research("list_component_operations", "list_component_operations", "uneven DB/NoSQL/MQ evidence depth", safety="READ"),
         _research("overview.max", "read_performance_timeseries", "unit and aggregation semantics are not confirmed", safety="READ"),
         _rejected("manage_alarm_rules", "manage_alarm_rules", "Tingyun mutation is forbidden", safety="WRITE"),

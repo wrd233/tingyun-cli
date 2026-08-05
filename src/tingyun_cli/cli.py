@@ -19,6 +19,7 @@ from .storage import RunStore
 from .triage import analyze_external_dependencies, classify_request_path, cluster_error_signatures
 from .trace_sample_assessment import assess_trace_sample, candidate_from_evidence
 from .system_model import SystemModelError, compile_system_model, diff_system_models, validate_system_model
+from .trace_url import build_trace_detail_url
 from .workflows import workflow_plan
 
 
@@ -86,6 +87,15 @@ def main(argv=None) -> int:
     peak.add_argument("--request-budget", type=int, default=3)
     cluster = depth_sub.add_parser("cluster-errors")
     cluster.add_argument("--input", type=Path, required=True)
+    trace_url = depth_sub.add_parser("trace-url")
+    trace_url.add_argument("--trace-id", required=True)
+    trace_url.add_argument("--biz-system-id", required=True)
+    trace_url.add_argument("--application-id")
+    trace_url.add_argument("--action-guid")
+    trace_url.add_argument("--time-period", type=int)
+    trace_url.add_argument("--end-time")
+    trace_url.add_argument("--tab", default="log")
+    trace_url.add_argument("--host")
     compare = depth_sub.add_parser("compare-windows")
     compare.add_argument("--before", type=Path, required=True)
     compare.add_argument("--incident", type=Path, required=True)
@@ -122,10 +132,12 @@ def main(argv=None) -> int:
     alarm_events = source_sub.add_parser("alarm-events")
     alarm_events.add_argument("--time-context", required=True)
     alarm_events.add_argument("--event-type", default="1,4,7", help="Comma-separated alarm event types: 1,4,7 trigger; 2,3,5,6 resolve/recovery")
-    for name in ("performance-error-series", "performance-throughput-series", "alarm-detail", "alarm-metric-series", "application-instances", "external-calls", "trace-exceptions", "trace-stack", "jvm-chart", "application-info", "agent-version", "instance-cpu-chart", "health-windows", "trace-sql-info", "trace-snapshot-info", "request-info", "action-charts", "apdex-series", "external-traces", "error-smart-actions", "error-smart-exceptions", "instance-agent-check", "health-level-statistics", "trace-logs"):
+    for name in ("performance-error-series", "performance-throughput-series", "alarm-detail", "alarm-metric-series", "application-instances", "external-calls", "trace-exceptions", "trace-stack", "jvm-chart", "application-info", "agent-version", "instance-cpu-chart", "health-windows", "trace-sql-info", "trace-snapshot-info", "request-info", "action-charts", "apdex-series", "external-traces", "error-smart-actions", "error-smart-exceptions", "instance-agent-check", "health-level-statistics", "trace-logs", "error-traces", "trace-locate"):
         source_parser = source_sub.add_parser(name)
         _add_source_identity_args(source_parser)
         source_parser.add_argument("--time-context", required=True)
+        if name == "error-traces":
+            source_parser.add_argument("--error-name", required=True, help="Exact error signature name, e.g. HTTP ERROR CODE: 500")
         if name == "jvm-chart":
             source_parser.add_argument("--chart", choices=["heap", "gc", "threads", "session"], required=True)
         if name == "action-charts":
@@ -204,6 +216,7 @@ def main(argv=None) -> int:
             ranking=getattr(args, "ranking", "response"),
             event_type=getattr(args, "event_type", "1,4,7"),
             chart=getattr(args, "chart", "heap"),
+            error_name=getattr(args, "error_name", None),
         )
     else:
         result = export_sanitized_run(store, args.run_id, args.output)
@@ -254,6 +267,8 @@ def _source_capability_name(command_name: str) -> str:
         "instance-agent-check": "instance_agent_check",
         "health-level-statistics": "health_level_statistics",
         "trace-logs": "trace_logs",
+        "error-traces": "error_traces",
+        "trace-locate": "trace_locate",
         "alarm-rules": "alarm_rules",
         "alarm-config-catalog": "alarm_config_catalog",
         "apm-profiles": "apm_profiles",
@@ -264,6 +279,23 @@ def _source_capability_name(command_name: str) -> str:
 def _run_depth_command(args, *, data_root=None) -> dict:
     if args.depth_command == "promotion-matrix":
         return {"schema_version": 1, "command": "depth promotion-matrix", "status": "SUCCESS", "actual_request_count": 0, "capabilities": promotion_matrix()}
+    if args.depth_command == "trace-url":
+        return {
+            "schema_version": 1,
+            "command": "depth trace-url",
+            "status": "SUCCESS",
+            "actual_request_count": 0,
+            "trace_detail_url": build_trace_detail_url(
+                trace_id=args.trace_id,
+                biz_system_id=args.biz_system_id,
+                application_id=args.application_id,
+                action_guid=args.action_guid,
+                time_period=args.time_period,
+                end_time=args.end_time,
+                tab=args.tab,
+                host=args.host,
+            ),
+        }
     if args.depth_command == "trace-candidates":
         rows = adapt_evidence(_read_json(args.input), "candidate_items")
         items = trace_candidates_from_rows(rows, scope=json.loads(args.scope), source=json.loads(args.source), time_window=json.loads(args.time_window))
