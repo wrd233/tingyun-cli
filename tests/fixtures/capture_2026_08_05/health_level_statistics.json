@@ -1,0 +1,20 @@
+{
+ "code": 200,
+ "data": {
+  "bizSystem": {
+   "normal": 1,
+   "warn": 0,
+   "criteria": 0
+  },
+  "application": {
+   "normal": 7,
+   "warn": 0,
+   "criteria": 0
+  },
+  "instance": {
+   "normal": 42,
+   "warn": 0,
+   "criteria": 0
+  }
+ }
+}

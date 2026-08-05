@@ -1,0 +1,13 @@
+{
+ "status": 200,
+ "data": {
+  "applicationId": 1633,
+  "applicationName": "[zgb]-com.nbport.zgb.portal.PortalWebApplication",
+  "applicationDisplayName": "[zgb]-com.nbport.zgb.portal.PortalWebApplication",
+  "systemId": 1064,
+  "bizSystemName": "浙港办",
+  "actionName": "SpringController/news/tmyNews",
+  "actionDisplayName": "SpringController/news/tmyNews",
+  "labelDtoList": []
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "code": 200,
+ "data": {
+  "totalElements": 1,
+  "content": [
+   {
+    "timestamp": "1784117245181",
+    "content": "[onesite-web] 2026-07-15 20:07:25.036 [http-nio-8280-exec-24] ERROR [traceId:ae333f9926f84b139de0b05b0c2a45c3] c.n.o.w.c.e.GlobalExceptionHandler - [handleException,72] -  [tingyun.app_id:1619,tingyun.trace_id:e9b9fb1470323495,tingyun.span_id:e9b9fb1470323495] ; nested exception is: ",
+    "severityText": "ERROR"
+   }
+  ]
+ }
+}

@@ -120,7 +120,7 @@ def test_collect_creates_core_evidence_run_with_request_overview_candidates(tmp_
     assert (run_path / "raw" / "request-0001.json").exists()
     assert (run_path / "raw" / "response-0003.json").exists()
     candidates = json.loads((run_path / "evidence" / "candidates.json").read_text())
-    assert candidates["data"]["items"][0]["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
+    assert candidates["data"]["items"][0]["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
     assert transport.requests[2]["path"] == "/server-api/graph/query/overview"
     assert transport.requests[2]["query"] == {"request_overview": "", "lang": "zh_CN"}
     assert transport.requests[2]["body"]["metric"] == "request_overview"
@@ -163,7 +163,7 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
     )
     trace_run = tmp_path / "runs" / trace_receipt["run_id"]
     trace = json.loads((trace_run / "evidence" / "trace.json").read_text())
-    assert trace["data"]["items"][0]["available_actions"] == ["inspect_call_tree", "source_trace_snapshot"]
+    assert trace["data"]["items"][0]["available_actions"] == ["inspect_call_tree", "source_trace_snapshot", "source_trace_logs"]
     assert trace["data"]["items"][0]["action_contracts"][0]["input"] == {
         "source_run_id": trace_receipt["run_id"],
         "source_item_ref": "item-0001",

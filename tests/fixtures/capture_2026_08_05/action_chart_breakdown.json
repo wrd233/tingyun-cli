@@ -1,0 +1,42 @@
+{
+ "requestId": "54c967d9-8a57-9909-c083-30786fa64516",
+ "status": 200,
+ "data": {
+  "series": [
+   {
+    "name": "总耗时占比",
+    "type": "pie",
+    "data": [
+     {
+      "y": 93.54,
+      "value": 93.54,
+      "name": "External",
+      "display": "93.54"
+     },
+     {
+      "y": 6.37,
+      "value": 6.37,
+      "name": "Code",
+      "display": "6.37"
+     },
+     {
+      "y": 0.1,
+      "value": 0.1,
+      "name": "Redis",
+      "display": "0.10"
+     }
+    ],
+    "yAxis": 0,
+    "xAxis": 0,
+    "zIndex": 0
+   }
+  ],
+  "tooltip": "{\"backgroundColor\":null,\"borderColor\":null,\"borderWidth\":0,\"followPointer\":true,\"footerFormat\":\"</ul></div></div></div>\",\"headerFormat\":\"<div class='bubble-box'><div class='bubble-wrap pad-10'><div class='bubble-time'>{point.point.options.header}</div><div><ul>\",\"padding\":0,\"pointFormat\":\"<li><span class='bubble-main-left pull-left'>{series.name}:</span><span class='bubble-main-right pull-right'>{point.display} {point.series.userOptions.tooltip.valueSuffix}</span></li>\",\"shadow\":false,\"shared\":true,\"useHTML\":true}",
+  "yAxis": [
+   {
+    "tickUnit": " ms",
+    "opposite": false
+   }
+  ]
+ }
+}

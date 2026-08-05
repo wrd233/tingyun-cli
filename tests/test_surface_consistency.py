@@ -27,6 +27,19 @@ ADVANCED_COMMANDS = (
     "health-windows",
     "trace-sql-info",
     "trace-snapshot-info",
+    "request-info",
+    "action-charts",
+    "apdex-series",
+    "external-traces",
+    "error-smart-actions",
+    "error-smart-exceptions",
+    "instance-agent-check",
+    "health-level-statistics",
+    "trace-logs",
+    "alarm-rules",
+    "alarm-config-catalog",
+    "apm-profiles",
+    "alarm-summary",
 )
 
 

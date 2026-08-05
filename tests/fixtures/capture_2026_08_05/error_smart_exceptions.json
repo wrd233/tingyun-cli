@@ -1,0 +1,72 @@
+{
+ "code": 200,
+ "data": {
+  "totalElements": 5,
+  "content": [
+   {
+    "beginTime": 1784113260000,
+    "endTime": 1784117160000,
+    "duration": 65,
+    "traceCount": 46,
+    "userCount": 0,
+    "actionCount": 1,
+    "instanceCount": 1,
+    "applicationCount": 1,
+    "tracePercent": 0.4299,
+    "happenRate": 0.57,
+    "errorName": "HTTP ERROR CODE: 400",
+    "errorLevel": "ER",
+    "errorMode": "HTTP Error Code",
+    "count": 46,
+    "applicationId": 1619,
+    "applications": [
+     {
+      "id": null,
+      "applicationId": 1619,
+      "applicationInstanceId": null,
+      "inspectType": null,
+      "type": null,
+      "name": "[edi]-com.nbport.onesite.OneSiteWebApplication",
+      "version": null,
+      "className": null,
+      "methodName": null
+     }
+    ],
+    "instanceName": "NULL",
+    "aggregationId": "2089817777=2120111069=1513229=48=48"
+   },
+   {
+    "beginTime": 1784115780000,
+    "endTime": 1784115780000,
+    "duration": 0,
+    "traceCount": 4,
+    "userCount": 0,
+    "actionCount": 1,
+    "instanceCount": 1,
+    "applicationCount": 1,
+    "tracePercent": 0.0374,
+    "happenRate": 0.05,
+    "errorName": "io.jsonwebtoken.MalformedJwtException",
+    "errorLevel": "ER",
+    "errorMode": "Uncaught Exception",
+    "count": 4,
+    "applicationId": 1619,
+    "applications": [
+     {
+      "id": null,
+      "applicationId": 1619,
+      "applicationInstanceId": null,
+      "inspectType": null,
+      "type": null,
+      "name": "[edi]-com.nbport.onesite.OneSiteWebApplication",
+      "version": null,
+      "className": null,
+      "methodName": null
+     }
+    ],
+    "instanceName": "NULL",
+    "aggregationId": "-1428405974=1456115268=1513229=48=48"
+   }
+  ]
+ }
+}

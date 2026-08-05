@@ -36,6 +36,13 @@ def action_contracts_for_item(item: Mapping[str, Any], *, source_run_id: Optiona
             available.append(_available("source_health_windows", "ADVANCED_READ_ONLY", action_input))
         else:
             blocked.append(_blocked("source_health_windows", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", health_missing))
+        request_info_missing = _missing(identity, ["applicationId", "actionId"])
+        if not request_info_missing:
+            available.append(_available("source_request_info", "ADVANCED_READ_ONLY", action_input))
+            available.append(_available("source_action_chart", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("source_request_info", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", request_info_missing))
+            blocked.append(_blocked("source_action_chart", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", request_info_missing))
     elif kind == "trace":
         required = ["bizSystemId", "applicationId", "actionGuid", "traceId"]
         missing = _missing(identity, required)
@@ -48,6 +55,11 @@ def action_contracts_for_item(item: Mapping[str, Any], *, source_run_id: Optiona
             available.append(_available("source_trace_snapshot", "ADVANCED_READ_ONLY", action_input))
         else:
             blocked.append(_blocked("source_trace_snapshot", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", snapshot_missing))
+        logs_missing = _missing(identity, ["traceId"])
+        if not logs_missing:
+            available.append(_available("source_trace_logs", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("source_trace_logs", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", logs_missing))
     elif kind == "trace_tree_node":
         required = ["bizSystemId", "treeId", "traceId", "queryTimestamp"]
         missing = _missing(identity, required)
@@ -64,6 +76,13 @@ def action_contracts_for_item(item: Mapping[str, Any], *, source_run_id: Optiona
                 available.append(_available(action, "ADVANCED_READ_ONLY", action_input))
             else:
                 blocked.append(_blocked(action, "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", missing))
+    elif kind == "external_dependency":
+        required = ["bizSystemId", "applicationId", "componentName"]
+        missing = _missing(identity, required)
+        if not missing:
+            available.append(_available("source_external_traces", "ADVANCED_READ_ONLY", action_input))
+        else:
+            blocked.append(_blocked("source_external_traces", "ADVANCED_READ_ONLY", action_input, "SOURCE_IDENTITY_INCOMPLETE", missing))
     elif kind == "alarm_event":
         missing = _missing(identity, ["alarmEventId"])
         if not missing:
@@ -140,5 +159,9 @@ def _cli_invocation(action: str) -> Dict[str, str]:
         "source_agent_version": "agent-version",
         "source_instance_cpu_chart": "instance-cpu-chart",
         "source_jvm_chart": "jvm-chart",
+        "source_request_info": "request-info",
+        "source_action_chart": "action-charts",
+        "source_external_traces": "external-traces",
+        "source_trace_logs": "trace-logs",
     }.get(action)
     return {"command": "source", "capability": capability or action}

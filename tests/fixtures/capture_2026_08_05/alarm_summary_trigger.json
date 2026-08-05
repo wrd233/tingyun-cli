@@ -1,0 +1,53 @@
+{
+ "code": 200,
+ "data": {
+  "series": [
+   {
+    "name": "apm.alarm.event.status.warn",
+    "type": "column",
+    "data": [
+     {
+      "x": 1784109600000,
+      "data": "null",
+      "y": 0,
+      "tooltip": "{\"title\":\"07-15 18:00--07-15 20:00\",\"data\":[{\"title\":\"apm.alarm.event.status.warn\",\"value\":0,\"unit\":\"apm.alarm.event.status.unit.count\",\"scale\":0}]}"
+     },
+     {
+      "x": 1784116800000,
+      "data": "null",
+      "y": 2,
+      "tooltip": "{\"title\":\"07-15 20:00--07-15 22:00\",\"data\":[{\"title\":\"apm.alarm.event.status.warn\",\"value\":2,\"unit\":\"apm.alarm.event.status.unit.count\",\"scale\":0}]}"
+     }
+    ],
+    "yAxis": 0,
+    "zIndex": 0
+   },
+   {
+    "name": "apm.alarm.event.status.critical",
+    "type": "column",
+    "data": [
+     {
+      "x": 1784109600000,
+      "data": "null",
+      "y": 4,
+      "tooltip": "{\"title\":\"07-15 18:00--07-15 20:00\",\"data\":[{\"title\":\"apm.alarm.event.status.critical\",\"value\":4,\"unit\":\"apm.alarm.event.status.unit.count\",\"scale\":0}]}"
+     },
+     {
+      "x": 1784116800000,
+      "data": "null",
+      "y": 0,
+      "tooltip": "{\"title\":\"07-15 20:00--07-15 22:00\",\"data\":[{\"title\":\"apm.alarm.event.status.critical\",\"value\":0,\"unit\":\"apm.alarm.event.status.unit.count\",\"scale\":0}]}"
+     }
+    ],
+    "yAxis": 0,
+    "zIndex": 0
+   }
+  ],
+  "yAxis": [
+   {
+    "tickUnit": "apm.alarm.event.status.unit.count",
+    "opposite": false
+   }
+  ]
+ }
+}

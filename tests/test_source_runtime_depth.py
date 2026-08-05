@@ -490,7 +490,7 @@ def test_response_ranking_alone_can_expose_main_verified_trace_action(tmp_path):
     )
 
     item = json.loads((tmp_path / "runs" / receipt["run_id"] / "evidence" / "recent_requests.json").read_text())["data"]["items"][0]
-    assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
+    assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
     assert item["source_run_id"] == receipt["run_id"]
     assert item["wire_identity"]["requestType"] == "TX,IF"
 

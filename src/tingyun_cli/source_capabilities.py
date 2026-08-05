@@ -135,6 +135,248 @@ def trace_snapshot_request(identity: Mapping[str, Any], time_context: Mapping[st
     })
 
 
+def alarm_rules_request() -> Dict[str, Any]:
+    return _advanced({
+        "endpoint_id": "ep_post_nalarm_api_config_setting_pagelist",
+        "method": "POST",
+        "path": "/nalarm-api/config/setting/pageList",
+        "body_kind": "form",
+        "body": {
+            "pageNumber": "1",
+            "pageSize": "100",
+            "resourceProducts": "$$apm,$$brs,$$app,$$mp,$$infra",
+            "searchText": "",
+            "policyTmplFlag": "0",
+            "lang": "zh_CN",
+        },
+    })
+
+
+def alarm_config_catalog_request() -> Dict[str, Any]:
+    return _advanced({
+        "endpoint_id": "ep_post_nalarm_api_config_setting_initview",
+        "method": "POST",
+        "path": "/nalarm-api/config/setting/initView",
+        "body_kind": "form",
+        "body": {"policyTmplFlag": "0", "lang": "zh_CN"},
+    })
+
+
+def request_info_request(identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    endpoint = time_context["endpoint"]
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_graph_information",
+        "method": "POST",
+        "path": "/server-api/graph/information",
+        "query": {"request_info": None, "lang": "zh_CN"},
+        "body_kind": "json",
+        "body": {
+            "metric": "request_info",
+            "applicationId": identity["applicationId"],
+            "actionId": identity["actionId"],
+            "labels": {"actionTypes": [identity.get("requestType") or "TX"]},
+            "endTime": endpoint["endTime"],
+            "timePeriod": str(endpoint["timePeriod"]),
+            "lang": "zh_CN",
+        },
+        "variant_id": "request_info",
+    })
+
+
+ACTION_CHART_VARIANTS = {
+    "request_trace_type": {
+        "metric": "request_trace_type",
+        "include_time": False,
+        "zoom_time": True,
+        "labels_keys": ("actionIds", "actionTypes"),
+    },
+    "response_time_breakdown": {
+        "metric": "response_time_breakdown",
+        "include_time": True,
+        "series_type": "pie",
+        "labels_keys": ("applicationIds", "actionTypes", "actionIds"),
+    },
+    "throughput_diagram": {
+        "metric": "throughput_diagram",
+        "include_time": True,
+        "zoom_time": True,
+        "labels_keys": ("actionIds", "actionTypes"),
+    },
+}
+
+
+def action_chart_request(chart: str, identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    variant = ACTION_CHART_VARIANTS.get(chart)
+    if variant is None:
+        raise ValueError("UNSUPPORTED_SOURCE_VARIANT")
+    labels = {
+        "actionIds": [identity["actionId"]],
+        "actionTypes": [identity.get("requestType") or "TX"],
+        "applicationIds": [identity["applicationId"]],
+    }
+    body = {
+        "metric": variant["metric"],
+        "labels": {key: labels[key] for key in variant["labels_keys"]},
+        "lang": "zh_CN",
+    }
+    if variant.get("series_type"):
+        body["seriesType"] = variant["series_type"]
+    if variant.get("zoom_time"):
+        body["zoomTime"] = True
+    if variant.get("include_time"):
+        body["timePeriod"] = str(time_context["endpoint"]["timePeriod"])
+        body["endTime"] = time_context["endpoint"]["endTime"]
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_graph_query_diagram",
+        "method": "POST",
+        "path": "/server-api/graph/query/diagram",
+        "query": {"metric": variant["metric"], "lang": "zh_CN"},
+        "body_kind": "json",
+        "body": body,
+        "variant_id": f"diagram_{chart}",
+    })
+
+
+def apdex_series_request(biz_system_id: str, time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    endpoint = time_context["endpoint"]
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_application_charts_apdex",
+        "method": "POST",
+        "path": "/server-api/application/charts/apdex",
+        "body_kind": "form",
+        "body": {
+            "timePeriod": str(endpoint["timePeriod"]),
+            "endTime": endpoint["endTime"],
+            "businessType": "BIZ_SYSTEM",
+            "bizSystemId": biz_system_id,
+            "lang": "zh_CN",
+        },
+    })
+
+
+def external_traces_request(identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    endpoint = time_context["endpoint"]
+    body = {
+        "bizSystemId": str(identity["bizSystemId"]),
+        "applicationId": str(identity["applicationId"]),
+        "componentType": str(identity.get("componentType") or "External"),
+        "componentSubtype": str(identity.get("componentSubtype") or "http"),
+        "componentName": str(identity["componentName"]),
+        "pageNumber": "1",
+        "pageSize": "20",
+        "timePeriod": str(endpoint["timePeriod"]),
+        "endTime": endpoint["endTime"],
+        "lang": "zh_CN",
+    }
+    if identity.get("opName") not in (None, ""):
+        body["opName"] = str(identity["opName"])
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_external_trace",
+        "method": "POST",
+        "path": "/server-api/External/trace",
+        "body_kind": "form",
+        "body": body,
+    })
+
+
+def error_smart_request(kind: str, biz_system_id: str, biz_system_name: str, application_id: str | None, time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    endpoint = time_context["endpoint"]
+    resolved = time_context.get("resolved") or {}
+    path = "/server-api/error/smart/action/list" if kind == "actions" else "/server-api/error/smart/errorAndException/list"
+    endpoint_id = "ep_post_server_api_error_smart_action_list" if kind == "actions" else "ep_post_server_api_error_smart_errorandexception_list"
+    body = {
+        "bizSystemId": str(biz_system_id),
+        "bizSystemName": biz_system_name,
+        "timePeriod": str(endpoint["timePeriod"]),
+        "endTime": endpoint["endTime"],
+        "beginTime": _format_minute(resolved["start_epoch_ms"]) if resolved.get("start_epoch_ms") else endpoint["endTime"],
+        "localeOptionContent": "undefined",
+        "errorLevel": "ER",
+        "errorFilter": "0",
+        "lang": "zh_CN",
+    }
+    if application_id:
+        body["applicationId"] = str(application_id)
+    if kind == "exceptions":
+        body["groupByActionId"] = "false"
+    return _advanced({"endpoint_id": endpoint_id, "method": "POST", "path": path, "body_kind": "form", "body": body})
+
+
+def apm_profiles_request() -> Dict[str, Any]:
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_apm_profile_search",
+        "method": "POST",
+        "path": "/server-api/apm/profile/search",
+        "body_kind": "form",
+        "body": {"onlyCollect": "false", "lang": "zh_CN"},
+    })
+
+
+def instance_agent_check_request(application_id: str) -> Dict[str, Any]:
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_data_instance_istingyunagent",
+        "method": "POST",
+        "path": "/server-api/data/instance/isTingYunAgent",
+        "body_kind": "form",
+        "body": {"applicationId": str(application_id), "lang": "zh_CN"},
+    })
+
+
+def health_level_statistics_request(biz_system_id: str, time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    endpoint = time_context["endpoint"]
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_health_healthlevelstatistics",
+        "method": "POST",
+        "path": "/server-api/health/healthLevelStatistics",
+        "body_kind": "form",
+        "body": {"timePeriod": str(endpoint["timePeriod"]), "bizSystemId": str(biz_system_id), "endTime": endpoint["endTime"], "lang": "zh_CN"},
+    })
+
+
+def alarm_summary_request(chart: str, time_context: Mapping[str, Any], *, event_type: str = "1,4,7") -> Dict[str, Any]:
+    if chart not in {"trigger", "count"}:
+        raise ValueError("UNSUPPORTED_SOURCE_VARIANT")
+    path = "/nalarm-api/event/trace/triggerChartState" if chart == "trigger" else "/nalarm-api/event/trace/countState"
+    endpoint_id = "ep_post_nalarm_api_event_trace_triggerchartstate" if chart == "trigger" else "ep_post_nalarm_api_event_trace_countstate"
+    endpoint = time_context["endpoint"]
+    return _advanced({
+        "endpoint_id": endpoint_id,
+        "method": "POST",
+        "path": path,
+        "body_kind": "form",
+        "body": {
+            "pageNumber": "1",
+            "pageSize": "10",
+            "timePeriod": str(endpoint["timePeriod"]),
+            "endTime": _end_time_seconds(time_context),
+            "eventType": event_type,
+            "frequent": "0",
+            "lang": "zh_CN",
+        },
+        "variant_id": f"chart_{chart}",
+    })
+
+
+def trace_logs_request(identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    resolved = time_context.get("resolved") or {}
+    return _advanced({
+        "endpoint_id": "ep_post_server_api_data_logtrace_searchlogtrace",
+        "method": "POST",
+        "path": "/server-api/data/logTrace/searchLogTrace",
+        "body_kind": "json",
+        "body": {
+            "applicationId": identity.get("applicationId") or "",
+            "traceId": identity["traceId"],
+            "startTime": resolved.get("start_epoch_ms") or 0,
+            "endTime": resolved.get("end_epoch_ms") or 0,
+            "pageNum": 1,
+            "pageSize": 100,
+            "sortOrder": "desc",
+            "lang": "zh_CN",
+        },
+    })
+
+
 def recent_request_ranking_request(biz_system_id: str, time_context: Mapping[str, Any], *, ranking: str) -> Dict[str, Any]:
     endpoints = {
         "response": ("ep_post_server_api_webaction_list_responselist", "/server-api/webaction/list/responseList"),
@@ -194,6 +436,10 @@ def _end_time_seconds(time_context: Mapping[str, Any]) -> str:
     if end_epoch_ms is None:
         return time_context["endpoint"]["endTime"]
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(int(end_epoch_ms) / 1000))
+
+
+def _format_minute(end_epoch_ms) -> str:
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(int(end_epoch_ms) / 1000))
 
 
 def _business_chart_request(endpoint_id: str, path: str, biz_system_id: str, time_context: Mapping[str, Any], *, advanced: bool = True) -> Dict[str, Any]:

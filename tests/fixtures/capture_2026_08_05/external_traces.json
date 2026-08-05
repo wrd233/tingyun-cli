@@ -1,0 +1,48 @@
+{
+ "code": 200,
+ "data": {
+  "totalElements": 31,
+  "content": [
+   {
+    "id": "908835",
+    "timestamp": 1783243380000,
+    "bizSystemId": 1062,
+    "applicationId": 1619,
+    "instanceId": 2670,
+    "actionType": "TX",
+    "actionId": 11303,
+    "componentType": 4,
+    "componentSubtype": "http",
+    "componentName": "10.120.2.108:9988",
+    "opName": "/ctos/jy/import/statistics",
+    "respTime": 2839,
+    "actionGuid": "7b57b09e78b52340",
+    "fnNo": 9,
+    "timestampTrace": 1783243386000,
+    "appInstance": "[edi]-com.nbport.onesite.OneSiteWebApplication / SVS-ubuntu2204-ediweb-nginx3-10-190-2-4-XTGS:8280",
+    "actionName": "SpringController/matou/wenzhou/import/statistics (POST)",
+    "actionAlias": "SpringController/matou/wenzhou/import/statistics (POST)"
+   },
+   {
+    "id": "884968",
+    "timestamp": 1783193820000,
+    "bizSystemId": 1062,
+    "applicationId": 1619,
+    "instanceId": 2670,
+    "actionType": "TX",
+    "actionId": 11303,
+    "componentType": 4,
+    "componentSubtype": "http",
+    "componentName": "10.120.2.108:9988",
+    "opName": "/ctos/jy/import/statistics",
+    "respTime": 2440,
+    "actionGuid": "2f1b5e85978397ec",
+    "fnNo": 9,
+    "timestampTrace": 1783193844000,
+    "appInstance": "[edi]-com.nbport.onesite.OneSiteWebApplication / SVS-ubuntu2204-ediweb-nginx3-10-190-2-4-XTGS:8280",
+    "actionName": "SpringController/matou/wenzhou/import/statistics (POST)",
+    "actionAlias": "SpringController/matou/wenzhou/import/statistics (POST)"
+   }
+  ]
+ }
+}

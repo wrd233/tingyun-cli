@@ -101,6 +101,19 @@ tingyun source instance-cpu-chart --source-run-id run-... --source-item-ref inst
 tingyun source health-windows --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
 tingyun source trace-sql-info --source-run-id run-... --source-item-ref trace-node-0001 --time-context last_60m
 tingyun source trace-snapshot-info --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source request-info --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source action-charts --source-run-id run-... --source-item-ref item-0001 --time-context last_60m --chart response_time_breakdown
+tingyun source apdex-series --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source external-traces --source-run-id run-... --source-item-ref external-dependency-0001 --time-context last_60m
+tingyun source error-smart-actions --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source error-smart-exceptions --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source instance-agent-check --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source health-level-statistics --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source trace-logs --source-run-id run-... --source-item-ref item-0001 --time-context last_60m
+tingyun source alarm-rules --time-context last_60m
+tingyun source alarm-config-catalog --time-context last_60m
+tingyun source apm-profiles --time-context last_60m
+tingyun source alarm-summary --time-context last_60m --chart trigger
 ```
 
 除固定 page 1 / size 10 的 `alarm-events` 外，入口必须来自 `source_run_id + source_item_ref`。`alarm-events` 的 `--event-type` 默认 `1,4,7`（触发/告警事件），`2,3,5,6` 对应解除/恢复事件（如"解除告警"列表）；请求参数与 Capture 已验证的 UI 请求一致（`frequent=0`、endTime 带秒）。`application-instances` 使用 Capture 已验证的 `/server-api/application/instance/select`。`jvm-chart` 只接受 `instance` item，`--chart` 支持 `heap`（Used/Committed/Max）、`gc`（Collector Count/Time）、`threads`、`session`；响应按平台原始 chart key 归一化，每个 series 附带确定性的 min/max/avg/point_count 摘要。告警详情会保留数组型 parentGroup，并为每个 `metrics[]` 生成独立、可选的 metric identity；只有 `$$transaction` target 会保留 Capture 已证明的 actionId 关系。`trace-exceptions` 与 `trace-stack` 都只接受 Call Tree 产出的 exact `trace_tree_node` item，其身份由 Trace Detail 的 traceId/bizSystemId/queryTimestamp 与 Call Tree 的 treeId 组合；每次只读取一个显式节点，不从普通 Trace item 猜节点、不遍历树。Stack 的成功响应必须严格为 `data: array[string]`；HTTP 成功但结构漂移会生成带 `PROTOCOL_SHAPE_MISMATCH` 的 `FAILED` Artifact，而不是伪装成 `EMPTY`。只有 response ranking 的既有精确血缘且通过 main actionType resolver 时才会暴露 `investigate_trace`；error/throughput ranking 不继承该证明。

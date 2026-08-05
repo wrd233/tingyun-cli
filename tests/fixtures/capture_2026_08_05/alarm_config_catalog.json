@@ -1,0 +1,246 @@
+{
+ "code": 200,
+ "data": {
+  "targetGroup": [
+   {
+    "targetCode": "$$app_ue",
+    "groups": [
+     {
+      "targetType": "$$app_ue",
+      "groupCode": "$app_version_id",
+      "groupName": "版本",
+      "nameEn": "Application Version",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_ue",
+      "groupCode": "$manufacturer_model_id",
+      "groupName": "设备型号",
+      "nameEn": "Device",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_ue",
+      "groupCode": "$os_id",
+      "groupName": "操作系统",
+      "nameEn": "OS",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_ue",
+      "groupCode": "$user_id",
+      "groupName": "VIP用户",
+      "nameEn": "VIP",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     }
+    ]
+   },
+   {
+    "targetCode": "$$mop",
+    "groups": [
+     {
+      "targetType": "$$mop",
+      "groupCode": "$city_id",
+      "groupName": "城市",
+      "nameEn": "City",
+      "product": "$$mp",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$mop",
+      "groupCode": "$country_id",
+      "groupName": "区域",
+      "nameEn": "Country",
+      "product": "$$mp",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$mop",
+      "groupCode": "$isp_id",
+      "groupName": "运营商",
+      "nameEn": "ISP",
+      "product": "$$mp",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$mop",
+      "groupCode": "$region_id",
+      "groupName": "省份",
+      "nameEn": "Region",
+      "product": "$$mp",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     }
+    ]
+   },
+   {
+    "targetCode": "$$app_net",
+    "groups": [
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$cdn_id",
+      "groupName": "CDN厂商",
+      "nameEn": "CDN厂商",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$city_id",
+      "groupName": "城市",
+      "nameEn": "City",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$country_id",
+      "groupName": "区域",
+      "nameEn": "Country",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$isp_id",
+      "groupName": "运营商",
+      "nameEn": "ISP",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$manufacturer_model_id",
+      "groupName": "设备型号",
+      "nameEn": "Device",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$os_id",
+      "groupName": "操作系统",
+      "nameEn": "OS",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$region_id",
+      "groupName": "省份",
+      "nameEn": "Region",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     },
+     {
+      "targetType": "$$app_net",
+      "groupCode": "$user_id",
+      "groupName": "VIP用户",
+      "nameEn": "VIP",
+      "product": "$$app",
+      "agreementId": 0,
+      "status": 1,
+      "ctime": 1654503999000,
+      "cuser": 0,
+      "mtime": 1654504003000,
+      "muser": 0,
+      "environment": 0
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -738,6 +738,123 @@
       "uses": ["ep_post_server_api_action_trace_detail_snapshottimeinfo"],
       "semantic": "snapshotTimeInfo 提供 Trace 的请求上下文与真实 URL（一等证据）；不是 JVM 快照。字段 tranceId 为平台原始命名。",
       "verification": "VERIFIED"
+    },
+    {
+      "id": "read_alarm_rules",
+      "title": "告警规则清单",
+      "inputs": [],
+      "outputs": ["rule id/name/product", "target parent and target type", "duration/waitTime", "metrics", "status"],
+      "uses": ["ep_post_nalarm_api_config_setting_pagelist"],
+      "semantic": "pageList 一次返回全部非模板告警规则；pageSize=100 单请求覆盖（实测 80 条）。不含阈值/通知人明细。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_alarm_config_catalog",
+      "title": "告警可配目标目录",
+      "inputs": [],
+      "outputs": ["targetCode", "groupCode/groupName per target", "product"],
+      "uses": ["ep_post_nalarm_api_config_setting_initview"],
+      "semantic": "initView 返回全部可监控目标类型及其分组维度（版本/实例/城市/运营商/VIP 等）。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_request_info",
+      "title": "事务上下文信息",
+      "inputs": ["applicationId", "actionId", "requestType", "time_context"],
+      "outputs": ["actionName", "actionDisplayName", "bizSystemName", "labelDtoList"],
+      "uses": ["ep_post_server_api_graph_information"],
+      "semantic": "graph/information 的 request_info 变体（查询参数 request_info）返回事务级上下文；与 application_info 同端点不同变体。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_action_chart",
+      "title": "事务图表",
+      "inputs": ["applicationId", "actionId", "requestType", "chart variant", "time_context"],
+      "outputs": ["series", "points", "min/max/avg summary"],
+      "uses": ["ep_post_server_api_graph_query_diagram"],
+      "semantic": "query/diagram 的 request_trace_type/response_time_breakdown/throughput_diagram 变体（9 个协议变体中的 3 个已证明）；response_time_breakdown 提供响应时间构成。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_apdex_series",
+      "title": "业务系统 Apdex 序列",
+      "inputs": ["bizSystemId", "time_context"],
+      "outputs": ["Apdex series", "min/max/avg summary"],
+      "uses": ["ep_post_server_api_application_charts_apdex"],
+      "semantic": "application/charts/apdex 与 response/error/throught 同形状，补全性能系列。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_external_traces",
+      "title": "外部组件 Trace 列表",
+      "inputs": ["bizSystemId", "applicationId", "componentType", "componentSubtype", "componentName", "optional opName", "time_context"],
+      "outputs": ["external trace rows", "instanceId", "actionType", "timestamp"],
+      "uses": ["ep_post_server_api_external_trace"],
+      "semantic": "External/trace 按外部组件列出调用 Trace，衔接 external-calls 与 investigate。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_error_smart_actions",
+      "title": "智能错误-事务列表",
+      "inputs": ["bizSystemId", "optional bizSystemName/applicationId", "time_context"],
+      "outputs": ["action error aggregates", "count/errorCount/slowCount"],
+      "uses": ["ep_post_server_api_error_smart_action_list"],
+      "semantic": "error/smart/action/list 提供错误事务聚合（错误率/慢调用计数），是错误聚合→Trace 的桥。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_error_smart_exceptions",
+      "title": "智能错误-异常聚合",
+      "inputs": ["bizSystemId", "optional bizSystemName/applicationId", "time_context"],
+      "outputs": ["error/exception aggregates", "traceCount", "begin/end time"],
+      "uses": ["ep_post_server_api_error_smart_errorandexception_list"],
+      "semantic": "error/smart/errorAndException/list 提供错误与异常聚合窗口（traceCount/userCount）。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_apm_profiles",
+      "title": "内存/CPU 分析配置",
+      "inputs": [],
+      "outputs": ["profile settings object"],
+      "uses": ["ep_post_server_api_apm_profile_search"],
+      "semantic": "apm/profile/search 返回内存/CPU 分析入口的当前配置；不启动任何分析。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_instance_agent_check",
+      "title": "实例探针在位检查",
+      "inputs": ["applicationId"],
+      "outputs": ["agent_present boolean"],
+      "uses": ["ep_post_server_api_data_instance_istingyunagent"],
+      "semantic": "isTingYunAgent 按 applicationId 返回探针在位状态（message true/false）。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_health_level_statistics",
+      "title": "健康等级统计",
+      "inputs": ["bizSystemId", "time_context"],
+      "outputs": ["bizSystem/application/instance normal/warn/criteria counts"],
+      "uses": ["ep_post_server_api_health_healthlevelstatistics"],
+      "semantic": "healthLevelStatistics 汇总业务系统/应用/实例的健康等级计数，补 health-windows。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_alarm_summary",
+      "title": "告警态势统计",
+      "inputs": ["chart (trigger|count)", "time_context", "event_type"],
+      "outputs": ["trigger series or status counts 1/2/3"],
+      "uses": ["ep_post_nalarm_api_event_trace_triggerchartstate", "ep_post_nalarm_api_event_trace_countstate"],
+      "semantic": "triggerChartState/countState 提供告警触发趋势与按状态计数。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_trace_logs",
+      "title": "Trace 关联日志",
+      "inputs": ["traceId", "optional applicationId", "time_context"],
+      "outputs": ["log rows with timestamp and content"],
+      "uses": ["ep_post_server_api_data_logtrace_searchlogtrace"],
+      "semantic": "searchLogTrace 按 traceId 检索关联应用日志；内容为原始日志行，敏感信息按证据策略处理。",
+      "verification": "VERIFIED"
     }
   ],
   "recipes": [

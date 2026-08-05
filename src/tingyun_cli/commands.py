@@ -16,18 +16,30 @@ from .candidates import (
 from .config import Config
 from .http import ExecutionResult, HttpExecutor
 from .source_capabilities import (
+    action_chart_request,
     agent_version_request,
+    alarm_config_catalog_request,
+    alarm_rules_request,
+    alarm_summary_request,
     alarm_event_detail_request,
     alarm_events_request,
     alarm_metric_series_request,
+    apdex_series_request,
     application_info_request,
     application_instances_request,
+    apm_profiles_request,
+    error_smart_request,
+    external_traces_request,
     external_uri_request,
+    health_level_statistics_request,
     health_windows_request,
+    instance_agent_check_request,
     instance_cpu_chart_request,
     jvm_chart_request,
     performance_timeseries_requests,
     recent_request_ranking_request,
+    request_info_request,
+    trace_logs_request,
     trace_snapshot_request,
     trace_sql_request,
     trace_exceptions_request,
@@ -418,6 +430,19 @@ def _validate_source_inputs(
         "health_windows",
         "trace_sql",
         "trace_snapshot",
+        "alarm_rules",
+        "alarm_config_catalog",
+        "request_info",
+        "action_chart",
+        "apdex_series",
+        "external_traces",
+        "error_smart_actions",
+        "error_smart_exceptions",
+        "apm_profiles",
+        "instance_agent_check",
+        "health_level_statistics",
+        "alarm_summary",
+        "trace_logs",
     }:
         raise Blocked("CAPABILITY_NOT_EXPOSED")
     try:
@@ -425,7 +450,7 @@ def _validate_source_inputs(
     except ValueError as exc:
         raise Blocked("UNSUPPORTED_TIME_SHAPE") from exc
     source = None
-    if capability != "alarm_events":
+    if capability not in {"alarm_events", "alarm_rules", "alarm_config_catalog", "apm_profiles", "alarm_summary"}:
         if not source_run_id or not source_item_ref:
             raise Blocked("SOURCE_IDENTITY_INCOMPLETE")
         try:
@@ -544,6 +569,57 @@ def _source_request_for_capability(
         if any(identity.get(field) in (None, "") for field in required):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         return trace_snapshot_request(identity, time_context), "trace_snapshot.json", "trace_snapshot", {"capability": "read_trace_snapshot", "business_system_id": str(identity["bizSystemId"]), "trace_id": str(identity["traceId"]), **parent}
+    if capability in {"alarm_rules", "alarm_config_catalog", "apm_profiles"}:
+        if capability == "alarm_rules":
+            return alarm_rules_request(), "alarm_rules.json", "alarm_rules", {"capability": "read_alarm_rules"}
+        if capability == "alarm_config_catalog":
+            return alarm_config_catalog_request(), "alarm_config_catalog.json", "alarm_config_catalog", {"capability": "read_alarm_config_catalog"}
+        return apm_profiles_request(), "apm_profiles.json", "apm_profiles", {"capability": "read_apm_profiles"}
+    if capability == "request_info":
+        required = ("applicationId", "actionId")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return request_info_request(identity, time_context), "request_info.json", "request_info", {"capability": "read_request_info", "business_system_id": identity.get("bizSystemId"), "application_id": str(identity["applicationId"]), "action_id": str(identity["actionId"]), **parent}
+    if capability == "action_chart":
+        required = ("applicationId", "actionId")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return action_chart_request(chart, identity, time_context), "action_chart.json", "action_chart", {"capability": "read_action_chart", "chart": chart, "business_system_id": identity.get("bizSystemId"), "application_id": str(identity["applicationId"]), "action_id": str(identity["actionId"]), **parent}
+    if capability == "apdex_series":
+        biz_id = identity.get("bizSystemId")
+        if not biz_id:
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return apdex_series_request(str(biz_id), time_context), "apdex_series.json", "apdex_series", {"capability": "read_apdex_series", "business_system_id": str(biz_id), **parent}
+    if capability == "external_traces":
+        if (source or {}).get("kind") != "external_dependency":
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        required = ("bizSystemId", "applicationId", "componentName")
+        if any(identity.get(field) in (None, "") for field in required):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return external_traces_request(identity, time_context), "external_traces.json", "external_traces", {"capability": "read_external_traces", "business_system_id": str(identity["bizSystemId"]), "application_id": str(identity["applicationId"]), "component_name": str(identity["componentName"]), **parent}
+    if capability in {"error_smart_actions", "error_smart_exceptions"}:
+        biz_id = identity.get("bizSystemId")
+        if not biz_id:
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        kind = "actions" if capability == "error_smart_actions" else "exceptions"
+        request = error_smart_request(kind, str(biz_id), str(identity.get("bizSystemName") or ""), identity.get("applicationId"), time_context)
+        return request, f"{capability}.json", capability, {"capability": "read_error_smart_actions" if capability == "error_smart_actions" else "read_error_smart_exceptions", "business_system_id": str(biz_id), **parent}
+    if capability == "instance_agent_check":
+        application_id = identity.get("applicationId")
+        if application_id in (None, ""):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return instance_agent_check_request(str(application_id)), "instance_agent_check.json", "instance_agent_check", {"capability": "read_instance_agent_check", "application_id": str(application_id), "business_system_id": identity.get("bizSystemId"), **parent}
+    if capability == "health_level_statistics":
+        biz_id = identity.get("bizSystemId")
+        if not biz_id:
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return health_level_statistics_request(str(biz_id), time_context), "health_level_statistics.json", "health_level_statistics", {"capability": "read_health_level_statistics", "business_system_id": str(biz_id), **parent}
+    if capability == "alarm_summary":
+        return alarm_summary_request(chart, time_context), "alarm_summary.json", "alarm_summary", {"capability": "read_alarm_summary", "chart": chart}
+    if capability == "trace_logs":
+        if (source or {}).get("kind") != "trace" or identity.get("traceId") in (None, ""):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        return trace_logs_request(identity, time_context), "trace_logs.json", "trace_logs", {"capability": "read_trace_logs", "business_system_id": identity.get("bizSystemId"), "trace_id": str(identity["traceId"]), **parent}
     raise ValueError("CAPABILITY_NOT_EXPOSED")
 
 

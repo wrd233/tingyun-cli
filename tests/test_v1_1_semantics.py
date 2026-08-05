@@ -34,12 +34,12 @@ def test_candidate_semantics_make_web_composite_eligible_and_dubbo_unresolved():
     assert web["semantic_kind"] == "WEB_TRANSACTION"
     assert web["labels"]["requestType"] == "TX,IF"
     assert web["wire_identity"]["requestType"] == "TX,IF"
-    assert web["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows"]
+    assert web["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
     assert resolve_verified_trace_action_type(web["semantic_kind"], "TX,IF") == "TX"
 
     assert dubbo["semantic_kind"] == "DUBBO_PROVIDER_INTERFACE"
     assert "investigate_trace" not in dubbo.get("available_actions", [])
-    assert dubbo["available_actions"] == ["source_application_info", "source_health_windows"]
+    assert dubbo["available_actions"] == ["source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
     assert resolve_verified_trace_action_type(dubbo["semantic_kind"], "TX,IF") is None
     assert dubbo["action_resolution"]["reason_code"] == "UNRESOLVED_TRACE_ACTION_TYPE"
 

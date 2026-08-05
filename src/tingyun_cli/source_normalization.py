@@ -55,6 +55,24 @@ def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str
         return _trace_sql(response, source, run_id, raw_ref), {"completeness": "BOUNDED" if response.get("data") else "EMPTY"}
     if kind == "trace_snapshot":
         return _trace_snapshot(_extract_rows(response), source, run_id, raw_ref)
+    if kind in {"alarm_rules", "external_traces", "error_smart_actions", "error_smart_exceptions", "trace_logs"}:
+        return _rows_items(kind, _extract_rows(response), source, run_id, raw_ref)
+    if kind == "alarm_config_catalog":
+        return _alarm_config_catalog(response, run_id, raw_ref), {"target_type_count": len((response.get("data") or {}).get("targetGroup") or []), "completeness": "BOUNDED"}
+    if kind == "request_info":
+        return _request_info(response, source, run_id, raw_ref), {"completeness": "BOUNDED"}
+    if kind == "action_chart":
+        return _chart_item(response, source, run_id, raw_ref, "action_chart", source.get("chart")), {"completeness": "BOUNDED"}
+    if kind == "apdex_series":
+        return _chart_item(response, source, run_id, raw_ref, "apdex_series", "apdex"), {"metric": "apdex", "completeness": "BOUNDED"}
+    if kind == "apm_profiles":
+        return _apm_profiles(response, source, run_id, raw_ref), {"completeness": "BOUNDED"}
+    if kind == "instance_agent_check":
+        return _instance_agent_check(response, source, run_id, raw_ref), {"completeness": "BOUNDED"}
+    if kind == "health_level_statistics":
+        return _health_level_statistics(response, source, run_id, raw_ref), {"completeness": "BOUNDED"}
+    if kind == "alarm_summary":
+        return _alarm_summary(response, source, run_id, raw_ref), {"chart": source.get("chart"), "completeness": "BOUNDED"}
     return [], {"completeness": "UNKNOWN"}
 
 
@@ -378,6 +396,227 @@ def _trace_snapshot(rows, source, run_id, raw_ref):
             "action_blockers": [],
         })
     return items, {"span_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
+
+
+def _rows_items(kind, rows, source, run_id, raw_ref):
+    items = []
+    for index, row in enumerate(rows, 1):
+        item = {
+            "item_ref": f"{kind}-{index:04d}",
+            "item_type": kind,
+            "kind": kind,
+            "name": row.get("name") or row.get("actionName") or row.get("traceId") or f"{kind}-{index:04d}",
+            "source_run_id": run_id,
+            "source_refs": [raw_ref],
+            "source": {"capability": source.get("capability")},
+            "identity": _row_identity(kind, row, source),
+            "wire_identity": _row_wire(kind, row, source),
+            "attributes": dict(row),
+            "available_actions": [],
+            "action_contracts": [],
+            "action_blockers": [],
+        }
+        if kind == "alarm_rules" and row.get("id") is not None:
+            item["scope"] = {"type": "alarm_rule", "rule_id": row.get("id"), "business_system_id": row.get("targetParentId"), "business_system_name": row.get("targetParentName")}
+        items.append(item)
+    return items, {"item_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
+
+
+def _row_identity(kind, row, source):
+    if kind == "alarm_rules":
+        return {"rule_id": row.get("id"), "business_system_id": row.get("targetParentId"), "business_system_name": row.get("targetParentName"), "name": row.get("name")}
+    if kind == "external_traces":
+        return {"trace_id": row.get("id") or row.get("traceId"), "business_system_id": row.get("bizSystemId"), "application_id": row.get("applicationId"), "instance_id": row.get("instanceId")}
+    if kind == "error_smart_actions":
+        return {"business_system_id": source.get("business_system_id"), "action_id": row.get("actionId") or row.get("actionCode"), "name": row.get("actionName") or row.get("name")}
+    if kind == "error_smart_exceptions":
+        return {"business_system_id": source.get("business_system_id"), "name": row.get("exceptionName") or row.get("errorName") or row.get("name"), "begin_time": row.get("beginTime")}
+    if kind == "trace_logs":
+        return {"trace_id": source.get("trace_id"), "business_system_id": source.get("business_system_id"), "timestamp": row.get("timestamp")}
+    return {}
+
+
+def _row_wire(kind, row, source):
+    if kind == "external_traces":
+        return {"bizSystemId": row.get("bizSystemId"), "applicationId": row.get("applicationId"), "instanceId": row.get("instanceId"), "actionType": row.get("actionType")}
+    if kind == "error_smart_actions":
+        return {"bizSystemId": source.get("business_system_id"), "actionId": row.get("actionId") or row.get("actionCode")}
+    if kind == "trace_logs":
+        return {"traceId": source.get("trace_id"), "bizSystemId": source.get("business_system_id"), "applicationId": row.get("applicationId")}
+    return {}
+
+
+def _alarm_config_catalog(response, run_id, raw_ref):
+    data = response.get("data") or {}
+    items = []
+    for index, target in enumerate(data.get("targetGroup") or [], 1):
+        items.append({
+            "item_ref": f"alarm-target-{index:04d}",
+            "item_type": "alarm_target_group",
+            "kind": "alarm_target_group",
+            "name": target.get("targetCode"),
+            "source_run_id": run_id,
+            "source_refs": [raw_ref],
+            "source": {"capability": "read_alarm_config_catalog"},
+            "identity": {"target_code": target.get("targetCode"), "product": target.get("product")},
+            "attributes": {"target_code": target.get("targetCode"), "groups": target.get("groups") or [], "product": target.get("product")},
+            "available_actions": [],
+            "action_contracts": [],
+            "action_blockers": [],
+        })
+    return items
+
+
+def _request_info(response, source, run_id, raw_ref):
+    data = response.get("data")
+    if not isinstance(data, Mapping) or not data.get("actionName"):
+        return []
+    return [{
+        "item_ref": "request-info-0001",
+        "item_type": "request_info",
+        "kind": "request_info",
+        "name": data.get("actionName"),
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "source": {"capability": "read_request_info"},
+        "identity": {"business_system_id": data.get("systemId") or source.get("business_system_id"), "application_id": data.get("applicationId") or source.get("application_id"), "action_id": data.get("actionId") or source.get("action_id")},
+        "wire_identity": {"bizSystemId": data.get("systemId") or source.get("business_system_id"), "applicationId": data.get("applicationId") or source.get("application_id"), "actionId": data.get("actionId") or source.get("action_id")},
+        "attributes": {
+            "action_name": data.get("actionName"),
+            "action_display_name": data.get("actionDisplayName"),
+            "application_name": data.get("applicationName"),
+            "biz_system_name": data.get("bizSystemName"),
+            "labels": data.get("labelDtoList") or [],
+        },
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _chart_item(response, source, run_id, raw_ref, kind, chart_name):
+    data = response.get("data")
+    series = []
+    if isinstance(data, Mapping) and isinstance(data.get("series"), list):
+        for raw_series in data["series"]:
+            if not isinstance(raw_series, Mapping):
+                continue
+            points = raw_series.get("data") or raw_series.get("points") or []
+            if not isinstance(points, list):
+                points = []
+            numeric = [point.get("y") for point in points if isinstance(point, Mapping) and isinstance(point.get("y"), (int, float))]
+            summary = {}
+            if numeric:
+                summary = {"min": min(numeric), "max": max(numeric), "avg": round(sum(numeric) / len(numeric), 4), "point_count": len(numeric)}
+            series.append({"name": raw_series.get("name"), "type": raw_series.get("type"), "point_count": len(points), "summary": summary, "points": points})
+    if not series:
+        return []
+    return [{
+        "item_ref": f"{kind}-0001",
+        "item_type": kind,
+        "kind": kind,
+        "name": chart_name,
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "source": {"capability": source.get("capability"), "chart": source.get("chart")},
+        "identity": {"business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "action_id": source.get("action_id")},
+        "scope": {"type": "chart", "chart": chart_name, "business_system_id": source.get("business_system_id")},
+        "series": series,
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _apm_profiles(response, source, run_id, raw_ref):
+    data = response.get("data")
+    if not isinstance(data, Mapping):
+        return []
+    return [{
+        "item_ref": "apm-profiles-0001",
+        "item_type": "apm_profiles",
+        "kind": "apm_profiles",
+        "name": "profile-settings",
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "source": {"capability": "read_apm_profiles"},
+        "identity": {},
+        "attributes": dict(data),
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _instance_agent_check(response, source, run_id, raw_ref):
+    data = response.get("data")
+    message = data.get("message") if isinstance(data, Mapping) else None
+    if message is None:
+        return []
+    return [{
+        "item_ref": "instance-agent-check-0001",
+        "item_type": "instance_agent_check",
+        "kind": "instance_agent_check",
+        "name": "agent-check",
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "source": {"capability": "read_instance_agent_check"},
+        "identity": {"application_id": source.get("application_id"), "business_system_id": source.get("business_system_id")},
+        "wire_identity": {"applicationId": source.get("application_id"), "bizSystemId": source.get("business_system_id")},
+        "attributes": {"agent_present": str(message).lower() == "true", "message": message},
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _health_level_statistics(response, source, run_id, raw_ref):
+    data = response.get("data")
+    if not isinstance(data, Mapping):
+        return []
+    return [{
+        "item_ref": "health-level-statistics-0001",
+        "item_type": "health_level_statistics",
+        "kind": "health_level_statistics",
+        "name": "health-levels",
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "source": {"capability": "read_health_level_statistics"},
+        "identity": {"business_system_id": source.get("business_system_id")},
+        "wire_identity": {"bizSystemId": source.get("business_system_id")},
+        "attributes": {"biz_system": data.get("bizSystem") or {}, "application": data.get("application") or {}, "instance": data.get("instance") or {}, "action": data.get("action") or {}},
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
+
+
+def _alarm_summary(response, source, run_id, raw_ref):
+    data = response.get("data")
+    attributes = {}
+    series = []
+    if isinstance(data, Mapping) and isinstance(data.get("series"), list):
+        series = [{"name": raw.get("name"), "type": raw.get("type"), "points": raw.get("data") or []} for raw in data["series"] if isinstance(raw, Mapping)]
+        attributes["series"] = series
+    elif isinstance(data, Mapping):
+        counts = {key: value for key, value in data.items() if key not in {"series", "success", "code", "status", "msg", "noTran"}}
+        attributes["counts"] = counts
+    if not attributes:
+        return []
+    return [{
+        "item_ref": "alarm-summary-0001",
+        "item_type": "alarm_summary",
+        "kind": "alarm_summary",
+        "name": source.get("chart"),
+        "source_run_id": run_id,
+        "source_refs": [raw_ref],
+        "source": {"capability": "read_alarm_summary", "chart": source.get("chart")},
+        "identity": {"chart": source.get("chart")},
+        "attributes": attributes,
+        "available_actions": [],
+        "action_contracts": [],
+        "action_blockers": [],
+    }]
 
 
 def _external(rows, source, run_id, raw_ref):

@@ -30,6 +30,19 @@ ADVANCED_SOURCE_READ_ENDPOINTS = {
     ("POST", "/server-api/health/simpleTrace"),
     ("POST", "/server-api/action/trace/detail/traceSqlInfo"),
     ("POST", "/server-api/action/trace/detail/snapshotTimeInfo"),
+    ("POST", "/nalarm-api/config/setting/pageList"),
+    ("POST", "/nalarm-api/config/setting/initView"),
+    ("POST", "/server-api/apm/profile/search"),
+    ("POST", "/server-api/graph/query/diagram"),
+    ("POST", "/server-api/application/charts/apdex"),
+    ("POST", "/server-api/External/trace"),
+    ("POST", "/server-api/error/smart/action/list"),
+    ("POST", "/server-api/error/smart/errorAndException/list"),
+    ("POST", "/server-api/data/instance/isTingYunAgent"),
+    ("POST", "/server-api/health/healthLevelStatistics"),
+    ("POST", "/nalarm-api/event/trace/triggerChartState"),
+    ("POST", "/nalarm-api/event/trace/countState"),
+    ("POST", "/server-api/data/logTrace/searchLogTrace"),
 }
 
 

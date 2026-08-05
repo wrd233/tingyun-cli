@@ -1,0 +1,12 @@
+{
+ "data": {
+  "1": 2,
+  "2": 4,
+  "3": 0
+ },
+ "success": true,
+ "code": 200,
+ "status": 200,
+ "msg": null,
+ "noTran": false
+}

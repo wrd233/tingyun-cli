@@ -19,7 +19,7 @@ class UrlLibTransport:
     def send(self, request: Dict[str, Any]) -> Dict[str, Any]:
         url = self.config.base_url + request["path"]
         if request.get("query"):
-            url += "?" + urllib.parse.urlencode(request["query"])
+            url += "?" + urllib.parse.urlencode({key: value for key, value in request["query"].items() if value is not None})
         body = request.get("body")
         headers = {"Accept": "application/json"}
         data = None

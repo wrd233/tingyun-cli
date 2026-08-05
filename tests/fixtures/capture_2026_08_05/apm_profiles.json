@@ -1,0 +1,12 @@
+{
+ "status": 200,
+ "data": {
+  "userId": null,
+  "enableMetricAbbr": false,
+  "abbrLength": 0,
+  "prefixPartNumber": 0,
+  "foldExclusiveTime": 0,
+  "spanFilter": null,
+  "serviceFlowShowApp": 0
+ }
+}

@@ -2,7 +2,7 @@
 
 > Generated from the four canonical files in `research/protocol/`; do not edit by hand.
 
-Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **36**; workflows: **5**; gaps: **18**.
+Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **49**; workflows: **5**; gaps: **18**.
 
 ## Capability maturity and Runtime status
 
@@ -29,15 +29,28 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **36**; w
 | `manage_business_settings` | PARTIALLY_VERIFIED | NOT_PROMOTED | 0 | 1 |
 | `match_investigation_candidate` | VERIFIED | NOT_PROMOTED | 1 | 0 |
 | `normalize_candidate_semantics` | VERIFIED | NOT_PROMOTED | 1 | 1 |
+| `read_action_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_agent_version` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_alarm_config_catalog` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_alarm_event_detail` | VERIFIED | ADVANCED_READ_ONLY | 1 | 2 |
+| `read_alarm_rules` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_alarm_summary` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_apdex_series` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_apm_profiles` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_application_info` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_application_overview` | VERIFIED | ADVANCED_READ_ONLY | 1 | 2 |
 | `read_business_topology` | VERIFIED | NOT_PROMOTED | 1 | 1 |
+| `read_error_smart_actions` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_error_smart_exceptions` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_external_traces` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_health_level_statistics` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_health_windows` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_instance_agent_check` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_instance_cpu_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_jvm_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_performance_timeseries` | VERIFIED | ADVANCED_READ_ONLY+CORE_LIVE_VALIDATED+RESEARCH_ONLY | 1 | 0 |
+| `read_request_info` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `read_trace_logs` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_trace_snapshot` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_trace_sql` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `resolve_action_context` | PARTIALLY_VERIFIED | NOT_PROMOTED | 1 | 2 |

@@ -122,12 +122,19 @@ def main(argv=None) -> int:
     alarm_events = source_sub.add_parser("alarm-events")
     alarm_events.add_argument("--time-context", required=True)
     alarm_events.add_argument("--event-type", default="1,4,7", help="Comma-separated alarm event types: 1,4,7 trigger; 2,3,5,6 resolve/recovery")
-    for name in ("performance-error-series", "performance-throughput-series", "alarm-detail", "alarm-metric-series", "application-instances", "external-calls", "trace-exceptions", "trace-stack", "jvm-chart", "application-info", "agent-version", "instance-cpu-chart", "health-windows", "trace-sql-info", "trace-snapshot-info"):
+    for name in ("performance-error-series", "performance-throughput-series", "alarm-detail", "alarm-metric-series", "application-instances", "external-calls", "trace-exceptions", "trace-stack", "jvm-chart", "application-info", "agent-version", "instance-cpu-chart", "health-windows", "trace-sql-info", "trace-snapshot-info", "request-info", "action-charts", "apdex-series", "external-traces", "error-smart-actions", "error-smart-exceptions", "instance-agent-check", "health-level-statistics", "trace-logs"):
         source_parser = source_sub.add_parser(name)
         _add_source_identity_args(source_parser)
         source_parser.add_argument("--time-context", required=True)
         if name == "jvm-chart":
             source_parser.add_argument("--chart", choices=["heap", "gc", "threads", "session"], required=True)
+        if name == "action-charts":
+            source_parser.add_argument("--chart", choices=["request_trace_type", "response_time_breakdown", "throughput_diagram"], required=True)
+    for name in ("alarm-rules", "alarm-config-catalog", "apm-profiles", "alarm-summary"):
+        source_parser = source_sub.add_parser(name)
+        source_parser.add_argument("--time-context", required=True)
+        if name == "alarm-summary":
+            source_parser.add_argument("--chart", choices=["trigger", "count"], required=True)
     recent_requests = source_sub.add_parser("recent-requests")
     _add_source_identity_args(recent_requests)
     recent_requests.add_argument("--time-context", required=True)
@@ -238,6 +245,19 @@ def _source_capability_name(command_name: str) -> str:
         "health-windows": "health_windows",
         "trace-sql-info": "trace_sql",
         "trace-snapshot-info": "trace_snapshot",
+        "request-info": "request_info",
+        "action-charts": "action_chart",
+        "apdex-series": "apdex_series",
+        "external-traces": "external_traces",
+        "error-smart-actions": "error_smart_actions",
+        "error-smart-exceptions": "error_smart_exceptions",
+        "instance-agent-check": "instance_agent_check",
+        "health-level-statistics": "health_level_statistics",
+        "trace-logs": "trace_logs",
+        "alarm-rules": "alarm_rules",
+        "alarm-config-catalog": "alarm_config_catalog",
+        "apm-profiles": "apm_profiles",
+        "alarm-summary": "alarm_summary",
     }[command_name]
 
 
