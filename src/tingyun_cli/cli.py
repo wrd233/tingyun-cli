@@ -12,8 +12,10 @@ from .config import load_config
 from .evidence_adapter import adapt_evidence
 from .evidence_composition import CompositionError, compile_evidence
 from .evidence_validation import validate_compiled_dir
+from .local_navigation import LocalNavigationError, can_item, local_status, recent_runs, show_item, show_run
 from .narrowing import adaptive_window_narrow, locate_peak
 from .promotion import promotion_matrix
+from .refs import EvidenceRef, EvidenceRefError
 from .selection import select_trace, trace_candidates_from_rows
 from .storage import RunStore
 from .triage import analyze_external_dependencies, classify_request_path, cluster_error_signatures
@@ -21,6 +23,18 @@ from .trace_sample_assessment import assess_trace_sample, candidate_from_evidenc
 from .system_model import SystemModelError, compile_system_model, diff_system_models, validate_system_model
 from .trace_url import build_trace_detail_url
 from .workflows import workflow_plan
+
+
+DEPRECATED_DEPTH_COMMANDS = {
+    "trace-candidates": "Use normalized acquisition Evidence Items and item show.",
+    "select-trace": "Let the Agent select from bounded Evidence candidates.",
+    "narrow-window": "Let the Agent choose follow-up windows from explicit evidence.",
+    "triage-path": "Move request-path triage into Agent guidance.",
+    "locate-peak": "Let the Agent choose a peak while preserving metric semantics.",
+    "cluster-errors": "Move candidate clustering into Agent analysis.",
+    "analyze-external": "Move external-dependency candidate analysis into Agent guidance.",
+    "workflow-plan": "Use the Golden Chain guides; the CLI is not a workflow planner.",
+}
 
 
 def main(argv=None) -> int:
@@ -33,14 +47,12 @@ def main(argv=None) -> int:
     discover.add_argument("--query", default="")
 
     collect = sub.add_parser("collect", help="Core Live read-only evidence collection")
-    collect.add_argument("--source-run-id", required=True)
-    collect.add_argument("--source-item-ref", required=True)
+    _add_source_identity_args(collect)
     collect.add_argument("--time-context", required=True)
     collect.add_argument("--plan-only", action="store_true")
 
     investigate = sub.add_parser("investigate", help="Core Live read-only investigation")
-    investigate.add_argument("--source-run-id", required=True)
-    investigate.add_argument("--source-item-ref", required=True)
+    _add_source_identity_args(investigate)
     investigate.add_argument("--action", required=True)
 
     inspect = sub.add_parser("inspect", help="Local-only Candidate inspection")
@@ -60,6 +72,23 @@ def main(argv=None) -> int:
     export = sub.add_parser("sanitized-export", help="Local-only identity-sanitized handoff")
     export.add_argument("--run-id", required=True)
     export.add_argument("--output", type=Path, required=True)
+
+    status_parser = sub.add_parser("status", help="Local-only runtime and data-root status")
+
+    run_parser = sub.add_parser("run", help="Local-only Run navigation")
+    run_sub = run_parser.add_subparsers(dest="run_command", required=True)
+    run_recent = run_sub.add_parser("recent")
+    run_recent.add_argument("--limit", type=int, default=20)
+    run_show = run_sub.add_parser("show")
+    run_show.add_argument("run_id")
+
+    item_parser = sub.add_parser("item", help="Local-only Evidence Item navigation")
+    item_sub = item_parser.add_subparsers(dest="item_command", required=True)
+    item_show = item_sub.add_parser("show")
+    item_show.add_argument("--from", dest="typed_ref", required=True)
+
+    can_parser = sub.add_parser("can", help="Local-only executable action projection")
+    can_parser.add_argument("--from", dest="typed_ref", required=True)
 
     depth = sub.add_parser("depth", help="Local-only deterministic investigation primitives")
     depth_sub = depth.add_subparsers(dest="depth_command", required=True)
@@ -153,17 +182,49 @@ def main(argv=None) -> int:
     recent_requests.add_argument("--ranking", choices=["response", "error", "throughput"], default="response")
 
     args = parser.parse_args(argv)
+    if args.command in {"collect", "investigate"} or (
+        args.command == "source" and hasattr(args, "source_run_id")
+    ):
+        _normalize_source_identity(parser, args)
     if args.command == "depth":
         data_root = None
         if args.depth_command in {"evidence-compile", "system-model-compile"}:
             data_root = load_config(args.config, data_root=args.data_root).data_root
         try:
             result = _run_depth_command(args, data_root=data_root)
+            if args.depth_command in DEPRECATED_DEPTH_COMMANDS:
+                result["deprecation"] = {
+                    "status": "DEPRECATED_COMPATIBILITY_ENTRY",
+                    "replacement": DEPRECATED_DEPTH_COMMANDS[args.depth_command],
+                }
         except (CompositionError, SystemModelError) as exc:
             result = {"schema_version": 1, "command": f"depth {args.depth_command}", "status": "BLOCKED", "reason_code": exc.code, "message": str(exc), "actual_request_count": 0}
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
     config = load_config(args.config, data_root=args.data_root)
+    if args.command in {"status", "run", "item", "can"}:
+        try:
+            if args.command == "status":
+                result = local_status(config)
+            elif args.command == "run" and args.run_command == "recent":
+                result = recent_runs(config.data_root, limit=args.limit)
+            elif args.command == "run":
+                result = show_run(config.data_root, args.run_id)
+            elif args.command == "item":
+                result = show_item(config.data_root, args.typed_ref)
+            else:
+                result = can_item(config.data_root, args.typed_ref)
+        except LocalNavigationError as exc:
+            result = {
+                "schema_version": 1,
+                "command": "item show" if args.command == "item" else args.command if args.command != "run" else f"run {args.run_command}",
+                "status": "LOCAL_ERROR",
+                "reason_code": exc.reason_code,
+                "message": str(exc),
+                "actual_request_count": 0,
+            }
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return 0
     if args.command == "inspect":
         run_path = config.data_root / "runs" / args.run_id
         try:
@@ -235,8 +296,27 @@ def _inspect_reason_code(message: str) -> str:
 
 
 def _add_source_identity_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--source-run-id", required=True)
-    parser.add_argument("--source-item-ref", required=True)
+    parser.add_argument("--from", dest="typed_ref")
+    parser.add_argument("--source-run-id")
+    parser.add_argument("--source-item-ref")
+
+
+def _normalize_source_identity(parser: argparse.ArgumentParser, args) -> None:
+    typed_ref = getattr(args, "typed_ref", None)
+    source_run_id = getattr(args, "source_run_id", None)
+    source_item_ref = getattr(args, "source_item_ref", None)
+    if typed_ref and (source_run_id or source_item_ref):
+        parser.error("--from cannot be combined with --source-run-id or --source-item-ref")
+    if typed_ref:
+        try:
+            ref = EvidenceRef.parse(typed_ref)
+        except EvidenceRefError as exc:
+            parser.error(str(exc))
+        args.source_run_id = ref.run_id
+        args.source_item_ref = ref.item_ref
+        return
+    if not source_run_id or not source_item_ref:
+        parser.error("provide --from or both --source-run-id and --source-item-ref")
 
 
 def _source_capability_name(command_name: str) -> str:

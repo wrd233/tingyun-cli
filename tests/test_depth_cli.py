@@ -52,6 +52,7 @@ def test_depth_select_trace_cli_uses_explicit_strategy_and_provenance(tmp_path):
     assert output["command"] == "depth select-trace"
     assert output["selected"]["trace_id"] == "slow"
     assert output["selected"]["selection"]["strategy"] == "slowest"
+    assert output["deprecation"]["status"] == "DEPRECATED_COMPATIBILITY_ENTRY"
 
 
 def test_depth_narrow_and_triage_cli_are_local_json_views(tmp_path):

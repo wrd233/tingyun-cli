@@ -1,111 +1,66 @@
-# Agent Operating Guide
+# Agent Operating Contract
 
 ## 从这里开始
 
-1. 先读本文件建立 Runtime 心智模型。
-2. 判断能力成熟度、相关 Workflow/Gap 或 Runtime promotion 时，读 `research/generated/research-index.json`；不要扫描 6 万行 Endpoint ledger。
-3. Live 调查只使用 Evidence Item 的 `available_actions`；同时读取 `action_contracts` 的 surface/input/budget 和 `action_blockers` 的 reason/missing fields。
-4. 调查级合并使用 Evidence Composition；跨多个显式 Run 的系统级认知使用 System Model。两者都不自动执行 Live 请求。
+1. 用 `tingyun status` 确认本地配置状态；它不会访问服务端或显示凭据。
+2. 用 Acquire 命令获取 Evidence：`discover`、`collect`、`investigate`、按需 `source`。
+3. 用 `run recent` / `run show` 查看 Run，用 `item show --from ...` 查看对象，用 `can --from ...` 查看可执行动作。
+4. 只在需要深度审计时直接打开 `evidence/*.json` 或 `raw/*.json`。
 
-## 五层入口
-
-- Core Golden Path：`discover -> collect -> inspect candidates -> investigate_trace -> inspect_call_tree`，其中 Live 命令只读服务端并创建不可变 Run。
-- Advanced Source：`source ...`，一次执行一个显式 READ recipe 并创建 SOURCE Run。
-- Local Investigation Depth：`depth ...`，0 HTTP、0 Run。
-- Workflow Plans：`depth workflow-plan ...`，只输出计划、预算和 blocker，不执行计划。
-- Deterministic Evidence Composition / System Model：`depth evidence-compile/evidence-validate` 生成调查级 Evidence Map；`depth system-model-compile/system-model-validate/system-model-diff` 生成和比较系统级快照。全部 0 HTTP、0 Run。
-
-## Alarm-driven exact investigation
-
-```text
-Alarm Seed
--> exact historical Window
--> collect
--> inspect candidates match
--> exact source_run_id + item_ref
--> investigate_trace
--> trace-sample-assess
--> inspect_call_tree
--> evidence-compile
--> evidence-validate
-```
-
-Manifest 必须显式绑定 Seed、Incident、Window 和每个 Run；不要按名称连接。错目标 Trace 即使 HTTP 成功，也只能进入 rejected audit，不能进入 Incident Evidence Map。正常 Trace 样本与异常 Candidate aggregate 可以同时成立，必须保留为 counter-signal。
+默认心智模型只有三类：Acquire、Read / Navigate、Optional Deterministic Local Tools。不要先学习内部 Core/Advanced/Depth/Workflow/Composition/Model 分层。
 
 ## Golden Path
 
-1. 先运行 `discover`，得到 Discovery Run。
-2. 读取 Receipt 中的 `manifest_path`。
-3. 从 `evidence/targets.json` 选择一个 `business_system_candidate` 的 `item_ref`。
-4. 用 `collect --source-run-id ... --source-item-ref ... --time-context ...` 生成 Core Evidence Run。
-5. 先读 `manifest.json`，再读 `identity.json`、`topology.json`、`performance.json`、`candidates.json`。
-   - `PARTIAL` Run 仍是可审计结果；逐个读取 Artifact status 和 `coverage.json`，不要丢弃成功证据。
-   - `FAILED` Artifact 表示该 step 已尝试并有 raw response/error 支撑；`EMPTY` 才表示成功查询后的无数据。
-6. 如需本地排序或筛选，使用 `inspect candidates all/top/filter`。
-7. 只从 Evidence Item 的 `available_actions` 中 exact 选择 Action；执行前核对同 item 的 `action_contracts[].input`、surface 和 `logical_request_budget`。若没有 Action，读取 `action_blockers`，不得自行补身份。
-8. 用 `investigate --source-run-id ... --source-item-ref ... --action ...` 生成 Child Run。
-9. Candidate 的 `source_run_id` 指向创建它的 Collect Run。直接复制 `inspect` 输出中的 `source_run_id + item_ref`，不要改成父 Discovery Run。
-10. 只有 Core 证据不足时才显式调用 `source`；每次只选一个 source recipe，读取其独立 SOURCE Run。
-11. 对已有 Evidence 做 narrowing、selection、compare、diff、triage 或 workflow planning 时使用 `depth`；这些命令 0 HTTP、0 Run。
+```text
+discover
+-> run show
+-> item show
+-> collect --from <run/item> --time-context <window>
+-> run show
+-> inspect candidates / item show / can
+-> investigate --from <run/item> --action <available-action>
+-> inspect_call_tree（若当前 Trace 可以）
+```
+
+`--from run-.../item-...` 是 `source_run_id + source_item_ref` 的严格语法糖。旧双参数仍兼容；不得混用。Candidate 的 declaring Run 是创建它的 Collect/SOURCE Run，不能替换成更早的 Discovery Run。
 
 ## 必须遵守
 
-- 不要传裸 `bizSystemId`、`applicationId`、`actionId`、`traceId` 作为调查入口。
-- 不要通过名称模糊匹配补身份。
-- 不要把 `available_actions` 理解成推荐，只表示 `can`。
-- 不要把 Candidate 的 `row_count == 1000` 当作全量证明。
-- 不要把 CLI 的 `SUCCESS/PARTIAL/BLOCKED` 当作诊断结论。
-- 不要要求 CLI 输出报告或根因判断。
-- 不要把 `error_rate` 当 ratio；CLI 中 5% 写作 `--value 5`。
-- 不要把 Trace proof 当成 Navigation proof。`BG` 和 `TX,IF` 可有 `investigate_trace`，但没有独立 route proof 时没有内部 URL。
-- 不要把 Advanced Source 当成 Core Golden Path，也不要声称新 source 全部 Live-Proven。
-- 不要把 `overview.max` 解释成单请求最大耗时；它仍为 UNKNOWN。
-- 不要把 fixed-duration cluster 当根因；它只是 candidate signal。
+- 不传裸 `bizSystemId`、`applicationId`、`actionId`、`traceId` 或 `instanceId` 作为普通调查入口。
+- 不按名称、展示顺序、IP 文本或相近时间猜身份。
+- 只执行当前 Item 的 `available_actions`，并核对 `action_contracts` 与 `action_blockers`。
+- `can` 只表示能够执行，不表示 priority、recommendation、next best action 或 likely cause。
+- `FAILED` 表示请求/语义失败；`EMPTY` 表示成功但无数据；`PARTIAL` 的成功 Artifact 仍可消费。
+- `error_rate` 单位是 percent；5% 写作 `5`。
+- Trace proof 与 Navigation proof 分开；没有独立 route proof 就不输出内部 URL。
+- Candidate `row_count == 1000` 不是全量证明；Source 不自动翻页或 fan-out。
+- CLI 的 `SUCCESS/PARTIAL/BLOCKED` 是执行/证据状态，不是系统健康或 RCA 结论。
 
-## 读取顺序
+## 何时使用 Advanced Source
 
-每个 Run 先读：
+Core Evidence 不足，且当前 Item 的 Action Contract 明确允许时，调用一个 `source` recipe。每次只选择一个目标，不扫描所有应用、实例、Trace 或树节点。
 
-```text
-manifest.json
-coverage.json
-```
+- application/instance/JVM 系列必须保持同一 exact identity 与重叠窗口。
+- trace exceptions/stack/SQL 只接受 Call Tree 当前 Run 声明的 exact `trace_tree_node`。
+- response ranking 的已验证 lineage 可继续 Trace；error/throughput ranking 不继承该证明。
+- `alarm-events` 等少数全局入口仍是显式有界 recipe，不创建通用搜索器。
 
-再根据 `manifest.artifacts[]` 读取：
+完整 source 参考见 `docs/reference/source-commands.md`；四条调查骨架见 `docs/golden-chains/`。
 
-```text
-evidence/*.json
-```
+## Optional deterministic local tools
 
-只有需要审计请求/响应时才读：
+保留的工具只在程序必须保证确定性时使用：verified URL render、strict compare/diff、Trace sample semantic assessment、Evidence Composition、System Model compile/validate/diff。
 
-```text
-raw/*.json
-```
+Evidence Composition 绑定显式 Incident/Window/Run/Item lineage；System Model 从显式 Run refs 生成 byte-stable observation snapshot。二者均 0 HTTP、0 LLM、0 新 Run，不执行 Workflow、不生成 RCA；System Model 的缺失语义固定为 `NOT_OBSERVED_IN_AFTER_INPUTS`。
 
-## Stable Actions
+旧的 selection、window choice、triage、clustering、external analysis 与 workflow-plan `depth` 命令仅保留兼容入口并标记 deprecated；新 Agent 应根据 Evidence 与 Golden Chain guidance 自己做这些调查选择。
 
-当前 Runtime Stable Surface：
+## 安全和请求克制
 
-- `investigate_trace`：只从具备 `bizSystemId`、`applicationId`、`actionId`、`requestType` 的 Candidate Item 读取 Trace Detail。
-- `inspect_call_tree`：只从具备 `bizSystemId`、`applicationId`、`actionGuid`、`traceId` 的 Trace Item 读取 Call Tree。
+- Core Collect 固定 3 个逻辑请求；Advanced Source 固定单 recipe。
+- retry/auth replay attempt 分别保存，`live_request_count` 是实际 raw request attempt 数。
+- 无 generic endpoint runner、无自动 fan-out、无写操作、无 LLM、无 workflow engine。
+- 缺少 `TINGYUN_AUTHORIZATION` 时 Live 命令在 HTTP 前生成 `BLOCKED / AUTH_NOT_CONFIGURED`。
+- stale `.inflight` 由 Live command startup 冻结；纯本地导航与 `status` 不修改它。
 
-Advanced Read-only Source Surface：performance error/throughput series、alarm events/detail/metric、recent request rankings、application instances、external calls、trace exceptions、exact node stack。它们只通过固定 source recipe 进入，不是 generic endpoint runner。
-
-Local-only Surface：promotion matrix、trace candidates/selection、window narrowing/peak、path/error triage、window/instance/tree compare、external candidate analysis，以及五个 bounded workflow plans。
-
-SQL、Logs、NoSQL、MQ 等保留在研究协议中；独立 Stack 只在 exact `trace_tree_node` 上以 `source trace-stack` 晋升，不允许普通 Trace、猜 node 或 fan-out。
-
-## System Model 使用边界
-
-- Manifest 必须显式列出 `run_refs`、`snapshot_id`、`as_of` 和 freshness threshold。
-- Compile 只接受 Run manifest 声明的 Artifact，核对 status、Raw refs 和可追溯身份。
-- 稳定归属关系标记 `STABLE_OWNERSHIP_OBSERVATION`；Trace/Call Tree/External 等运行边标记 `WINDOWED_RUNTIME_OBSERVATION` 并携带 time context。
-- Diff 的 `not_observed` 只表示 after inputs 未观察到，禁止解释为删除、下线或根因。
-- Model 的 `PARTIAL/STALE/UNKNOWN` 是证据覆盖语义，不是系统健康诊断。
-
-`investigate_trace` 使用 semantic kind + requestType resolver：Web `WEB -> WEB`、Web `TX -> TX`、Web `TX,IF -> TX`、Background `BG -> BG`。DubboProvider `TX,IF` 和其他未知 composite 不猜测，也不暴露 action。
-
-即使旧 Run 中某个 Item 手工包含 `available_actions`，`investigate` 仍会在发起 HTTP 前重新校验 action-specific wire identity 和 resolver；不完整或未验证则生成 `BLOCKED / ACTION_IDENTITY_INCOMPLETE`，且 `live_request_count = 0`。
-
-默认生产 transport 缺少 `TINGYUN_AUTHORIZATION` 时，Live command 会在 HTTP 前返回 `BLOCKED / AUTH_NOT_CONFIGURED`。CLI startup 会自动冻结 confirmed stale `.inflight/` Run，但不会冻结 active owner PID。
+需要判断协议成熟度、Runtime promotion、Workflow 或 Gap 时读 `research/generated/research-index.json`；Current Truth 层级见 README，历史材料不覆盖当前代码、schema 与 contract。

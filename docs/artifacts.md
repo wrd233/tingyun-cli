@@ -11,6 +11,8 @@ run-.../
 └── evidence/
 ```
 
+`run-meta.json` is intentionally absent from new finalized Runs. It exists only under `.inflight/run-.../` for owner PID and stale recovery, and is removed before final publication. Readers remain compatible with old finalized Runs that contain it.
+
 ## manifest.json
 
 Manifest 是控制面和 Artifact Index。它记录 Run 类型、来源、时间、整体状态、Artifact 列表、Coverage 路径和请求数。
@@ -77,3 +79,9 @@ Candidate `source_run_id` 属于创建它的 Collect Run。Agent 可直接复制
 SOURCE Evidence Item 的 `source_run_id` 指向创建该 Item 的当前 SOURCE Run；父链保存在 Manifest `source` 和 Artifact `source.continuation_from`。Source payload 的完整上游响应只保存在 `raw/response-*.json`，Normalized Evidence 只提升保守字段并用 `source_refs` / `derived_from` 指向 Raw。
 
 Source list completeness 只在可证明 total 已覆盖时为 `FULL`；其余使用 `BOUNDED` 或 `UNKNOWN`，不自动翻页。
+
+## Local navigation
+
+`run show` is the bounded control-plane view over Manifest, Coverage presence and Artifact summaries. `item show` resolves items only from Manifest-declared Evidence paths; duplicate refs across Artifacts return `AMBIGUOUS_ITEM_REF`. These views never print Raw bodies or full Candidate datasets.
+
+`manifest.json`、`coverage.json` 与 `preflight.json` 本轮不合并。它们的依赖与 Storage v2 前置条件记录在 `docs/optional/storage-v2-decision.md`；Raw attempt 文件和领域 Evidence 物理布局同样保持不变。

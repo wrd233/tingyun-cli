@@ -89,7 +89,7 @@ def test_advanced_allowlist_paths_have_promotion_rows():
 
 def test_docs_mention_every_advanced_command():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    surface = (ROOT / "docs" / "runtime-surface.md").read_text(encoding="utf-8")
+    reference = (ROOT / "docs" / "reference" / "source-commands.md").read_text(encoding="utf-8")
+    assert "docs/reference/source-commands.md" in readme
     for command in ADVANCED_COMMANDS:
-        assert command in readme, f"README missing {command}"
-        assert command in surface, f"runtime-surface.md missing {command}"
+        assert command in reference, f"source-commands.md missing {command}"

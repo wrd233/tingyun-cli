@@ -1,25 +1,42 @@
-# Runtime Surface
+# Canonical Runtime Surface
 
-## Core Agent Surface
+This file is the canonical high-level Runtime inventory. Endpoint details live in `research/protocol/`; Agent sequencing lives in `AGENT.md` and `docs/golden-chains/`.
 
-`discover`, three-request `collect`, `inspect candidates`, `investigate_trace`, `inspect_call_tree`, and `sanitized-export`. This is the default mental model and scoped Live-validated Golden Path.
+## 1. Acquire
 
-## Advanced Read-only Source Surface
+`discover`, `collect`, `investigate`, and `source` are the only server-reading namespaces. They create immutable Runs, preserve Raw-before-Normalized provenance, and use the existing safety, pacing, retry, auth replay and request-budget contracts.
 
-`performance-error-series`, `performance-throughput-series`, `alarm-events`/`alarm-detail`/`alarm-metric-series`, `alarm-rules`, `alarm-config-catalog`, `alarm-summary`, `recent-requests`, `application-instances`, `application-info`, `request-info`, `action-charts`, `agent-version`, `jvm-chart`, `instance-cpu-chart`, `apdex-series`, `health-windows`, `health-level-statistics`, `external-calls`, `external-traces`, `error-smart-actions`, `error-smart-exceptions`, `apm-profiles`, `instance-agent-check`, node-scoped `trace-exceptions`/`trace-stack`/`trace-sql-info`, `trace-snapshot-info`, `trace-logs`, `error-traces`, and `trace-locate`. Each invocation is one fixed READ recipe and one immutable SOURCE Run. Exceptions, stack, and SQL require an exact Call Tree `trace_tree_node` item; trace snapshot and trace logs require an exact Trace item; external traces require an `external_dependency` item with component identity; `error-traces` requires an explicit `error_name` and returns paged error trace rows; `trace-locate` requires an `error_trace` item with `traceGuid`/`timestampTrace` and emits the verified trace-detail URL; no node guessing, automatic loops, or fanout.
+- Core Golden Path: `discover -> collect (3 logical requests) -> investigate_trace -> inspect_call_tree`.
+- Advanced Source: one explicit fixed READ recipe, one logical request, one SOURCE Run.
+- Continuation identity: `source_run_id + source_item_ref`, preferably serialized as strict `--from run-id/item-ref`.
+- No generic endpoint executor, fan-out, workflow execution, identity guessing or WRITE path.
 
-`alarm-events` accepts `--event-type 1,4,7` (trigger) or `2,3,5,6` (resolve/recovery). `jvm-chart` accepts `--chart heap|gc|threads|session` and `instance-cpu-chart` reads the CPU series; both require an exact `instance` item so alarm, JVM, CPU, and agent facts bind to the same `instanceId`. `health-windows` returns deterministic health-state windows (begin/end/eventLevel/eventType), not representative traces; representative Trace entry stays with `recent-requests` + `investigate`.
+## 2. Read / Navigate
 
-## Local-only Surface
+`status`, `run recent`, `run show`, `item show`, `can`, `inspect candidates`, and `sanitized-export` are local views/tools. They perform 0 HTTP and create 0 Run. Navigation commands do not write `runs.jsonl`, create `.inflight`, read auth values, mutate Runs, or freeze stale inflight work.
 
-Promotion matrix, Candidate exact matching, trace candidates/selection and sample assessment, Evidence Envelope adaptation, window narrowing/peak, path/error triage, window/instance/call-tree comparison, external candidate analysis, corrections, five workflow plans, and System Model compile/validate/diff. These perform 0 HTTP and create 0 Run.
+- `run recent` uses the append-only index and tolerates malformed/old entries.
+- `run show` projects control-plane and bounded Artifact summaries without printing Raw or full datasets.
+- `item show` resolves a strict Run-bound item only through Manifest-declared Evidence Artifacts.
+- `can` projects existing `available_actions`, `action_contracts`, and blockers; it never recommends.
 
-## Deterministic Evidence Composition Surface
+## 3. Optional Deterministic Local Tools
 
-`depth evidence-compile` reads one formal Investigation Manifest and immutable Runs into a new compiled directory. `depth evidence-validate` verifies the product and its hashes. Both perform 0 HTTP, create 0 Run, and do not mutate data-root, `.inflight`, or `runs.jsonl`. They compile evidence and readiness only; report generation is not a runtime surface.
+These stay outside the default Agent mental model because their value is program-enforced determinism:
 
-`depth system-model-compile` reads one formal System Model Manifest plus explicit immutable Run refs into a snapshot. `system-model-validate` verifies hashes, endpoints, evidence refs and time semantics; `system-model-diff` reports added, changed and not-observed facts. These reuse existing evidence semantics and never interpret absence as deletion.
+- verified Trace URL rendering;
+- strict metric/window and Call Tree comparison;
+- Trace sample semantic assessment used by Evidence Composition;
+- Evidence Composition compile/validate for explicit investigation lineage, hashes and readiness;
+- System Model compile/validate/diff for explicit Run-backed snapshots, freshness, conflict and `NOT_OBSERVED_IN_AFTER_INPUTS` semantics;
+- protocol/research promotion matrix and schema validation.
+
+All are 0 HTTP and create 0 Run. They do not choose priorities, recommend investigation steps or produce RCA.
+
+## Deprecated compatibility surface
+
+The following `depth` entries remain callable for backward compatibility but are removed from the default Agent surface: trace candidate conversion/selection, window narrowing/peak choice, path triage, error clustering, external candidate analysis and workflow plans. Their output includes `DEPRECATED_COMPATIBILITY_ENTRY`. Decisions and rationale are recorded in `docs/optional/local-depth-audit.md`.
 
 ## Research-only or rejected
 
-Trace search/list, alarm event-center queries, transaction error analysis/export, component operations with uneven evidence, ambiguous `overview.max`, generic endpoint execution, unbounded scans, and all writes. None enters production safety. Stack is promoted only as the exact-node `trace-stack` recipe; every unbound or fan-out form remains rejected. Protocol verification does not imply Runtime promotion.
+Trace search/list, generic alarm/event queries, transaction export/write operations, ambiguous `overview.max`, generic endpoint execution, unbounded scans, automatic workflows and all writes remain outside production Runtime. Protocol knowledge does not imply Runtime promotion.

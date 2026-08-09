@@ -38,7 +38,7 @@ tingyun discover --query "name"
 ## Collect
 
 ```bash
-tingyun collect --source-run-id run-... --source-item-ref item-0001 --time-context last_30m
+tingyun collect --from run-.../item-0001 --time-context last_30m
 ```
 
 输入必须来自 Discovery Run 的 target item。Core Evidence 固定为 identity、topology、performance、candidates。
@@ -56,7 +56,7 @@ tingyun collect --source-run-id run-... --source-item-ref item-0001 --time-conte
 ## Investigate
 
 ```bash
-tingyun investigate --source-run-id run-... --source-item-ref item-0001 --action investigate_trace
+tingyun investigate --from run-.../item-0001 --action investigate_trace
 ```
 
 Action 必须 exact 出现在 Source Item 的 `available_actions` 中。
@@ -69,6 +69,24 @@ CLI 还会在发起 HTTP 前重新校验该 Action 的必要 wire identity：
 - `inspect_call_tree`：`bizSystemId`、`applicationId`、`actionGuid`、`traceId`
 
 校验失败生成 `BLOCKED / ACTION_IDENTITY_INCOMPLETE`，不访问服务端。
+
+## Typed Evidence Ref and continuation compatibility
+
+Canonical text form is `run-id/item-ref`. Parsing is strict: the Run portion must start with `run-`, both portions use safe reference characters, and a bare item or extra path segment is rejected. `--from` is accepted by `collect`, `investigate` and identity-bound `source` commands, then normalized to the existing `source_run_id + source_item_ref` pair. The legacy pair remains supported; mixing forms is an argparse error.
+
+This is a UX abstraction only. It does not permit naked wire IDs, name lookup or alternative lineage.
+
+## Local navigation
+
+```bash
+tingyun status
+tingyun run recent --limit 20
+tingyun run show run-...
+tingyun item show --from run-.../item-0001
+tingyun can --from run-.../item-0001
+```
+
+All are machine-readable, 0 HTTP, 0 new Run, 0 `.inflight`, 0 index writes and 0 Run mutation. They do not load or print auth values. `run recent` is index-first and tolerant of a malformed entry; `run show` returns bounded Artifact summaries; `item show` only searches Manifest-declared Evidence Artifacts and reports ambiguity; `can` projects existing actions/contracts/blockers without recommendation.
 
 ## Inspect
 
@@ -90,9 +108,9 @@ tingyun inspect candidates filter --run-id run-... --metric error_rate --operato
 
 SOURCE Run 使用现有目录布局和状态语义。response ranking 可在完整、精确、已验证 identity 下暴露 `investigate_trace`；error/throughput ranking 不继承 responseList 的 Trace lineage。`trace-exceptions` 与 `trace-stack` 只接受 exact `trace_tree_node`，各执行一个逻辑请求；普通 Trace 和自动 fan-out 都会在 HTTP 前阻塞。
 
-## Local Depth and Workflow Plans
+## Optional deterministic local tools and deprecated compatibility entries
 
-`depth` 命令只读输入 JSON并输出确定性 JSON。它们不创建 data root、Run 或 index，不访问 token/HTTP。`workflow-plan` 只描述 integrated capability、availability、request cost、budget 和 blocker；`RESEARCH_ONLY` step 的 request cost 固定为 0，且不会假装可执行。
+`depth` 命令只读输入 JSON并输出确定性 JSON。它们不创建 data root、Run 或 index，不访问 token/HTTP。Verified URL、strict compare/diff、Trace semantic assessment、Evidence Composition 和 System Model 保留为 Optional tools。Selection/window/triage/clustering/external analysis/workflow-plan 入口仅为兼容保留，输出 `DEPRECATED_COMPATIBILITY_ENTRY`；新 Agent 应使用 Evidence 和 Golden Chain guidance。
 
 `system-model-compile/validate/diff` 也属于 Local Depth。Compile 只读取显式 Run refs 和其声明 Artifact，输出独立快照目录；Validate/Diff 不加载 transport。System Model diff 的缺失语义固定为 `NOT_OBSERVED_IN_AFTER_INPUTS`。
 

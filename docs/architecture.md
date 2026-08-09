@@ -5,7 +5,7 @@
 ```text
 discover
   -> Discovery Run
-  -> Agent selects source item
+  -> run show / item show / can
 collect
   -> Core Evidence Run
   -> Agent reads identity/topology/performance/candidates
@@ -15,33 +15,31 @@ investigate
 source (advanced, explicit)
   -> one fixed read recipe
   -> SOURCE Run
-depth / workflow plan (local)
-  -> deterministic JSON
+optional deterministic local tools
+  -> integrity / schema / unit / route guarantees
   -> 0 HTTP / 0 Run
 ```
 
 CLI 负责安全、准确、克制地获取事实并保存证据。Agent 负责判断哪些事实重要、如何组合分析、下一步查什么以及何时停止。
 
-当前实现状态是 `Core Golden Path Live-Validated + Integrated Investigation Depth`。该 wording 不把 Advanced Source 泛化为 Live-Proven。
+当前默认心智模型收敛为 Acquire、Read / Navigate、Optional Deterministic Local Tools。Advanced Source 不泛化为 Live-Proven。
 
 ## Runtime Boundary
 
-Runtime 只暴露：
+Runtime 高层只暴露：
 
 ```text
 discover
 collect
 investigate
-inspect
 source
-depth
-plan-only
-sanitized-export
+status / run / item / can / inspect
+optional deterministic local tools
 ```
 
 底层 Endpoint / Capability / Variant 是协议和 Recipe 内部构件，不作为默认 Agent Surface。
 
-`source` 是单 recipe 的高级只读 acquisition namespace；`depth` 是纯本地 namespace。两者都不改变默认 Agent Golden Path。
+`source` 是单 recipe 的高级只读 acquisition namespace；旧 `depth` 中只有程序必须保证的确定性能力保留为 Optional surface，其余调查选择仅兼容保留并 deprecated。
 
 ## Source Model
 
@@ -52,6 +50,8 @@ source_run_id + source_item_ref
 ```
 
 `item_ref` 是 Run-local opaque reference。完整身份是 `run_id + item_ref`。
+
+CLI 推荐把它严格序列化为 `run-id/item-ref` 并通过 `--from` 传递；内部立即归一化回相同双字段，不建立第二套身份。
 
 ## Available Actions
 
@@ -94,3 +94,5 @@ HTTP execution returns a small execution result to the command layer. Normalized
 Core Collect 固定三个逻辑请求。error/throughput series 通过独立 source recipe 获取，避免默认请求量从 3 隐式增加到 5。
 
 CLI startup runs a quick `.inflight/` recovery pass. Stale inflight Runs are frozen as `INTERRUPTED`; active owner PIDs are left untouched. Deterministic local validation runs before auth preparation and live-lock acquisition, so invalid source/time/action input is not hidden by `LIVE_EXECUTION_BUSY`.
+
+Pure local navigation and `status` do not run startup recovery because their contract forbids Run mutation. `run-meta.json` remains present while inflight, then is removed before both ordinary and interrupted Runs are finalized.

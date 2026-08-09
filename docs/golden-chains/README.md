@@ -16,7 +16,7 @@
 - 条件调用：链路中的 source 按证据选择，不是全部执行。
 - 终态明确：证据足以回答问题时停止；无法证明的部分明确标为"需人工确认"。
 
-在线请求账本见 `../../validation-analysis/2026-08-04-golden-chain-canary-ledger.md`。
+在线请求账本见 `../history/validation/2026-08-04-golden-chain-canary-ledger.md`；当前状态见 `../../validation/current-status.md`。
 
 ## 已评估但未接入（2026-08-04）
 

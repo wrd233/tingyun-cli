@@ -91,6 +91,10 @@ class RunStore:
         if destination.exists():
             raise FileExistsError(f"run already exists: {run.run_id}")
         os.replace(run.path, destination)
+        # PID/owner metadata is useful only while a Run is inflight.  Remove it
+        # after the atomic move so a failed move cannot discard recovery data.
+        # Durable command/run type facts live in the manifest and index.
+        (destination / "run-meta.json").unlink(missing_ok=True)
         manifest_path = destination / "manifest.json"
         if manifest_path.exists():
             manifest = self.read_json(manifest_path)
