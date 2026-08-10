@@ -12,7 +12,9 @@ from .config import load_config
 from .evidence_adapter import adapt_evidence
 from .evidence_composition import CompositionError, compile_evidence
 from .evidence_validation import validate_compiled_dir
+from .item_catalog import safe_run_path
 from .local_navigation import LocalNavigationError, can_item, local_status, recent_runs, show_item, show_run
+from .projection import display_for_item, navigation_for_item, sanitize_projection
 from .narrowing import adaptive_window_narrow, locate_peak
 from .promotion import promotion_matrix
 from .refs import EvidenceRef, EvidenceRefError
@@ -247,21 +249,34 @@ def main(argv=None) -> int:
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
     if args.command == "inspect":
-        run_path = config.data_root / "runs" / args.run_id
         try:
+            run_path = safe_run_path(config.data_root, args.run_id)
             if args.mode == "all":
-                result = inspect_candidates_all(run_path)
+                result = _inspect_candidates_result(
+                    inspect_candidates_all(run_path), mode=args.mode, run_id=args.run_id
+                )
             elif args.mode == "top":
-                result = inspect_candidates_top(run_path, metric=args.metric, limit=args.limit)
+                result = _inspect_candidates_result(
+                    inspect_candidates_top(run_path, metric=args.metric, limit=args.limit),
+                    mode=args.mode,
+                    run_id=args.run_id,
+                )
             elif args.mode == "filter":
-                result = inspect_candidates_filter(run_path, metric=args.metric, operator=args.operator, value=args.value)
+                result = _inspect_candidates_result(
+                    inspect_candidates_filter(run_path, metric=args.metric, operator=args.operator, value=args.value),
+                    mode=args.mode,
+                    run_id=args.run_id,
+                )
             else:
                 if not args.name:
                     raise ValueError("candidate name is required")
                 artifact = _read_json(run_path / "evidence" / "candidates.json")
-                result = match_candidates(artifact, run_id=args.run_id, name=args.name, application=args.application, route_fragment=args.route_fragment, request_type=args.request_type)
+                matched = match_candidates(artifact, run_id=args.run_id, name=args.name, application=args.application, route_fragment=args.route_fragment, request_type=args.request_type)
+                result = _inspect_match_result(
+                    matched, artifact=artifact, run_id=args.run_id
+                )
         except ValueError as exc:
-            result = {"schema_version": 1, "command": "inspect", "status": "LOCAL_ERROR", "reason_code": _inspect_reason_code(str(exc)), "message": str(exc)}
+            result = {"schema_version": 2, "command": f"inspect candidates {args.mode}", "status": "LOCAL_ERROR", "reason_code": getattr(exc, "reason_code", _inspect_reason_code(str(exc))), "message": str(exc), "actual_request_count": 0}
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
     store = RunStore(config.data_root)
@@ -421,6 +436,57 @@ def _run_depth_command(args, *, data_root=None) -> dict:
 
 def _read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _inspect_match_result(result, *, artifact, run_id):
+    data = artifact.get("data") if isinstance(artifact, dict) else None
+    items = data.get("items") if isinstance(data, dict) else []
+    by_ref = {
+        item.get("item_ref"): item
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("item_ref"), str)
+    }
+    matches = []
+    for match in result.get("matches", []):
+        item = by_ref.get(match.get("item_ref"), {})
+        item_ref = match.get("item_ref")
+        matches.append({
+            **match,
+            "ref": f"{run_id}/{item_ref}",
+            "kind": item.get("kind") or item.get("item_type") or "candidate",
+            "identity": item.get("wire_identity", {}),
+            "display": display_for_item(item),
+            "evidence_ref": "evidence/candidates.json",
+            "navigation": navigation_for_item(item),
+        })
+    return sanitize_projection({
+        **result,
+        "schema_version": 2,
+        "command": "inspect candidates match",
+        "status": "SUCCESS",
+        "source": {
+            "run_id": run_id,
+            "evidence_ref": "evidence/candidates.json",
+            "kind": artifact.get("kind", "candidates"),
+        },
+        "matches": matches,
+        "actual_request_count": 0,
+    })
+
+
+def _inspect_candidates_result(result, *, mode, run_id):
+    return sanitize_projection({
+        **result,
+        "schema_version": 2,
+        "command": f"inspect candidates {mode}",
+        "status": "SUCCESS",
+        "source": {
+            "run_id": run_id,
+            "evidence_ref": "evidence/candidates.json",
+            "kind": "candidates",
+        },
+        "actual_request_count": 0,
+    })
 
 
 def _items_from_json(data):

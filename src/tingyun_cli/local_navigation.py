@@ -14,7 +14,13 @@ from .item_catalog import (
     declared_run_file_path,
     resolve_item as catalog_resolve_item,
 )
-from .projection import bounded_projection, display_for_item, facts_for_item, sanitize_projection
+from .projection import (
+    bounded_projection,
+    display_for_item,
+    facts_for_item,
+    navigation_for_item,
+    sanitize_projection,
+)
 from .refs import EvidenceRef, EvidenceRefError
 from .transitions import TRANSITION_CONTRACT_VERSION, evaluate_item_transitions
 
@@ -111,9 +117,15 @@ def show_run(data_root: Path, run_id: str, *, item_preview: int = 3) -> Dict[str
             "run_type": manifest.get("run_type"),
             "command": manifest.get("command"),
             "overall": manifest.get("overall", "UNKNOWN"),
+            "created_at": manifest.get("created_at") or _indexed_run_timestamp(
+                Path(data_root), run_id
+            ),
             "source": bounded_projection(manifest.get("source")),
             "action": bounded_projection(manifest.get("action")),
             "time_context": bounded_projection(manifest.get("time_context")),
+            "requested_time_context": bounded_projection(
+                manifest.get("requested_time_context") or manifest.get("time_context")
+            ),
             "live_request_count": manifest.get("live_request_count", 0),
             "manifest_path": str(manifest_path),
             "coverage_path": str(coverage_path) if coverage_path else None,
@@ -129,6 +141,12 @@ def show_run(data_root: Path, run_id: str, *, item_preview: int = 3) -> Dict[str
 def show_item(data_root: Path, typed_ref: str) -> Dict[str, Any]:
     ref, item, artifact, evidence_ref, manifest = resolve_item(data_root, typed_ref)
     projection = evaluate_item_transitions(item, str(ref))
+    requested_time_context = (
+        item.get("requested_time_context")
+        or artifact.get("requested_time_context")
+        or item.get("time_context")
+        or artifact.get("time_context")
+    )
     return sanitize_projection({
         "schema_version": 2,
         "command": "item show",
@@ -139,7 +157,10 @@ def show_item(data_root: Path, typed_ref: str) -> Dict[str, Any]:
         "display": display_for_item(item),
         "facts": facts_for_item(item),
         "lineage": bounded_projection(_source_lineage(item, artifact, manifest, ref)),
-        "time_context": bounded_projection(item.get("time_context") or artifact.get("time_context")),
+        "requested_time_context": bounded_projection(requested_time_context),
+        "observed_time": bounded_projection(_observed_time(item)),
+        # Compatibility alias for pre-v2 consumers. It always means the requested window.
+        "time_context": bounded_projection(requested_time_context),
         "navigation": bounded_projection(_navigation(item)),
         "evidence_ref": evidence_ref,
         "runtime_version": __version__,
@@ -245,6 +266,20 @@ def _recent_entry(data_root: Path, entry: Mapping[str, Any], warnings: List[Dict
     return result
 
 
+def _indexed_run_timestamp(data_root: Path, run_id: str) -> Any:
+    index_path = data_root / "runs.jsonl"
+    if not index_path.is_file():
+        return None
+    for line in reversed(index_path.read_text(encoding="utf-8").splitlines()):
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(entry, Mapping) and entry.get("run_id") == run_id:
+            return entry.get("timestamp")
+    return None
+
+
 def _safe_run_path(data_root: Path, run_id: str) -> Path:
     try:
         EvidenceRef(run_id, "item-placeholder")
@@ -280,6 +315,8 @@ def _source_lineage(item: Mapping[str, Any], artifact: Mapping[str, Any], manife
         "source_item_ref": item.get("source_item_ref"),
         "source_refs": item.get("source_refs", []),
     }
+    if isinstance(item.get("trace_sample"), Mapping):
+        lineage["trace_sample"] = dict(item["trace_sample"])
     source = artifact.get("source")
     if isinstance(source, dict):
         lineage["artifact_source"] = source
@@ -289,41 +326,23 @@ def _source_lineage(item: Mapping[str, Any], artifact: Mapping[str, Any], manife
     return lineage
 
 
-def _navigation(item: Mapping[str, Any]) -> Any:
-    navigation = item.get("navigation")
-    if isinstance(navigation, Mapping) and _verified_navigation(navigation):
-        result = dict(navigation)
-        links = item.get("links")
-        if "url" not in result and links:
-            verified_links = _verified_links(links)
-            if verified_links:
-                result["links"] = verified_links
-        return result
-    verified_links = _verified_links(item.get("links"))
-    if verified_links:
-        return {"status": "SUCCESS", "links": verified_links}
+def _observed_time(item: Mapping[str, Any]) -> Any:
+    observed = item.get("observed_time")
+    if observed not in (None, {}):
+        return observed
+    trace_sample = item.get("trace_sample")
+    if isinstance(trace_sample, Mapping) and trace_sample.get("observed_time") not in (None, {}):
+        return trace_sample["observed_time"]
+    identity = item.get("wire_identity")
+    if isinstance(identity, Mapping):
+        for field in ("queryTimestamp", "timestampTrace"):
+            if identity.get(field) not in (None, ""):
+                return {"timestamp_epoch_ms": identity[field]}
     return None
 
 
-def _verified_navigation(value: Mapping[str, Any]) -> bool:
-    return value.get("status") == "SUCCESS" and value.get("verification") in {
-        "LIVE_OBSERVED",
-        "DERIVED_FROM_VERIFIED_ROUTE",
-        "CAPTURE_VERIFIED",
-        "CAPTURE_VERIFIED_TRACE_DETAIL_TEMPLATE",
-    }
-
-
-def _verified_links(value: Any) -> List[Dict[str, Any]]:
-    rows = value if isinstance(value, list) else [value]
-    return [
-        dict(row)
-        for row in rows
-        if isinstance(row, Mapping)
-        and row.get("url")
-        and row.get("verification")
-        in {"LIVE_OBSERVED", "DERIVED_FROM_VERIFIED_ROUTE", "CAPTURE_VERIFIED"}
-    ]
+def _navigation(item: Mapping[str, Any]) -> Any:
+    return navigation_for_item(item)
 
 
 def _status_counts(declarations: Iterable[Mapping[str, Any]]) -> Dict[str, int]:

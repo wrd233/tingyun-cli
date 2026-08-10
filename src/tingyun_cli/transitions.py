@@ -96,6 +96,7 @@ def _source_spec(
     capability: str,
     required_identity: Tuple[str, ...],
     required_parameters: Tuple[str, ...] = ("time_context",),
+    predicate: Optional[str] = None,
 ) -> TransitionSpec:
     return TransitionSpec(
         transition_id=transition_id,
@@ -105,6 +106,7 @@ def _source_spec(
         capability=capability,
         required_identity=required_identity,
         required_parameters=required_parameters,
+        predicate=predicate,
     )
 
 
@@ -383,6 +385,28 @@ _TRANSITIONS = (
         "application-instances",
         ("bizSystemId", "applicationId"),
     ),
+    _source_spec(
+        "source_agent_version",
+        "alarm_detail",
+        "agent-version",
+        ("bizSystemId", "applicationId", "instanceId"),
+        predicate="verified_instance_target",
+    ),
+    _source_spec(
+        "source_instance_cpu_chart",
+        "alarm_detail",
+        "instance-cpu-chart",
+        ("bizSystemId", "applicationId", "instanceId"),
+        predicate="verified_instance_target",
+    ),
+    _source_spec(
+        "source_jvm_chart",
+        "alarm_detail",
+        "jvm-chart",
+        ("bizSystemId", "applicationId", "instanceId"),
+        ("time_context", "chart"),
+        predicate="verified_instance_target",
+    ),
     TransitionSpec(
         transition_id="investigate_trace",
         consumes_kind="alarm_detail",
@@ -440,6 +464,11 @@ def evaluate_item_transitions(item: Mapping[str, Any], ref: str) -> Dict[str, An
     blocked = []
     for spec in _TRANSITIONS:
         if spec.consumes_kind != kind:
+            continue
+        if (
+            spec.predicate == "verified_instance_target"
+            and wire_identity.get("targetType") != "$$application_instance"
+        ):
             continue
         missing = tuple(
             field for field in spec.required_identity if wire_identity.get(field) in (None, "", [])

@@ -51,9 +51,62 @@ def test_evidence_ref_is_strict_and_canonical():
     assert ref.run_id == "run-20260810-123"
     assert ref.item_ref == "item-0001"
     assert str(ref) == "run-20260810-123/item-0001"
-    for invalid in ("item-0001", "run-a/", "run-a/item/extra", "other/item", "run-a/../secret"):
+    legacy = EvidenceRef.parse("2024-legacy-import/item-0001")
+    assert legacy.run_id == "2024-legacy-import"
+    for invalid in ("item-0001", "run-a/", "run-a/item/extra", "run-a/../secret", "/absolute/item"):
         with pytest.raises(EvidenceRefError):
             EvidenceRef.parse(invalid)
+
+
+def test_nonstandard_legacy_run_id_supports_safe_local_navigation(tmp_path):
+    store = RunStore(tmp_path)
+    run = _finalize(store, items=[{
+        "item_ref": "item-0001",
+        "kind": "candidate",
+        "name": "legacy candidate",
+        "wire_identity": {
+            "bizSystemId": "biz-1",
+            "applicationId": "app-1",
+            "actionId": "action-1",
+            "requestType": "WEB",
+        },
+    }])
+    legacy_run_id = "2024-legacy-import"
+    legacy_path = tmp_path / "runs" / legacy_run_id
+    (tmp_path / "runs" / run.run_id).rename(legacy_path)
+    manifest_path = legacy_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["run_id"] = legacy_run_id
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    _, shown_run = _run_cli([
+        "--data-root", str(tmp_path), "run", "show", legacy_run_id,
+    ])
+    _, shown_item = _run_cli([
+        "--data-root", str(tmp_path), "item", "show",
+        "--from", f"{legacy_run_id}/item-0001",
+    ])
+    _, can = _run_cli([
+        "--data-root", str(tmp_path), "can",
+        "--from", f"{legacy_run_id}/item-0001",
+    ])
+
+    assert shown_run["status"] == "SUCCESS"
+    assert shown_item["ref"] == f"{legacy_run_id}/item-0001"
+    assert can["status"] == "SUCCESS"
+    assert can["actual_request_count"] == 0
+
+
+def test_run_show_exposes_stable_created_at_from_control_plane_index(tmp_path):
+    store = RunStore(tmp_path)
+    run = _finalize(store, items=[])
+    indexed = json.loads(store.index_path.read_text(encoding="utf-8").splitlines()[-1])
+
+    _, shown = _run_cli([
+        "--data-root", str(tmp_path), "run", "show", run.run_id,
+    ])
+
+    assert shown["run"]["created_at"] == indexed["timestamp"]
 
 
 def test_from_normalizes_to_legacy_identity_and_cannot_be_mixed(tmp_path):

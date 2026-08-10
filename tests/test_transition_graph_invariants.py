@@ -180,6 +180,8 @@ def test_every_transition_consumes_known_kind_and_maps_real_runtime_contract():
             "semantic_kind": "WEB_TRANSACTION",
             "wire_identity": {field: f"value-{field}" for field in spec.required_identity},
         }
+        if spec.predicate == "verified_instance_target":
+            item["wire_identity"]["targetType"] = "$$application_instance"
         projection = evaluate_item_transitions(item, "run-proof/item-0001")
         rows = projection["transitions"] + projection["blocked_transitions"]
         row = next(value for value in rows if value["transition_id"] == spec.transition_id)

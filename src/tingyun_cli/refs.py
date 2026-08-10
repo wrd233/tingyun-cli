@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 
-_RUN_ID = re.compile(r"run-[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+_RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _ITEM_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 
 
@@ -21,7 +21,9 @@ class EvidenceRef:
 
     def __post_init__(self) -> None:
         if not _RUN_ID.fullmatch(self.run_id):
-            raise EvidenceRefError("run_id must start with 'run-' and contain only safe reference characters")
+            raise EvidenceRefError(
+                "run_id must be a non-empty Run identifier using only safe reference characters"
+            )
         if not _ITEM_REF.fullmatch(self.item_ref):
             raise EvidenceRefError("item_ref must be a non-empty Run-local reference without path separators")
 

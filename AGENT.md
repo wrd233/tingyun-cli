@@ -22,7 +22,7 @@ discover
 -> inspect_call_tree（若当前 Trace 可以）
 ```
 
-`--from run-.../item-...` 是 `source_run_id + source_item_ref` 的严格语法糖。旧双参数仍兼容；不得混用。Candidate 的 declaring Run 是创建它的 Collect/SOURCE Run，不能替换成更早的 Discovery Run。
+`--from <run-id>/<item-ref>` 是 `source_run_id + source_item_ref` 的严格语法糖。旧双参数仍兼容；不得混用。旧版非 `run-*` Run ID 只要仍是单段安全标识符也可读取。Candidate 的 declaring Run 是创建它的 Collect/SOURCE Run，不能替换成更早的 Discovery Run。
 
 ## 必须遵守
 
@@ -33,6 +33,9 @@ discover
 - `FAILED` 表示请求/语义失败；`EMPTY` 表示成功但无数据；`PARTIAL` 的成功 Artifact 仍可消费。
 - `error_rate` 单位是 percent；5% 写作 `5`。
 - Trace proof 与 Navigation proof 分开；没有独立 route proof 就不输出内部 URL。
+- `requested_time_context` 是请求窗口，`observed_time` 是实体观测时间；判断新鲜度时不得把前者当成后者。
+- `navigation.status` 只使用 `AVAILABLE` / `NOT_AVAILABLE`；`NOT_AVAILABLE` 的 reason 是确定性缺失，不是调查结论。
+- Trace 子证据必须保留 `trace_sample_ref`，不可把不同 Trace 的 SQL、Snapshot、Exception、Stack 或 Logs 混成同一样本。
 - Candidate `row_count == 1000` 不是全量证明；Source 不自动翻页或 fan-out。
 - CLI 的 `SUCCESS/PARTIAL/BLOCKED` 是执行/证据状态，不是系统健康或 RCA 结论。
 
@@ -42,6 +45,8 @@ Core Evidence 不足，且当前 Item 的 Transition Contract 明确允许时，
 
 - application/instance/JVM 系列必须保持同一 exact identity 与重叠窗口。
 - trace exceptions/stack/SQL 只接受 Call Tree 当前 Run 声明的 exact `trace_tree_node`。
+- Call Tree 的 `totalTime` / `exclTime` 以毫秒事实投影，`exclRatio` 以 percent 投影；它们不等同于瓶颈或根因判断。
+- `alarm_detail` 仅在 target key 为 `$$application_instance` 时提供 instance identity；不得从 display name 或其他 target 类型猜测。
 - response ranking 的已验证 lineage 可继续 Trace；error/throughput ranking 不继承该证明。
 - `alarm-events` 等少数全局入口仍是显式有界 recipe，不创建通用搜索器。
 

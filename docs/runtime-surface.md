@@ -16,9 +16,16 @@ This file is the canonical high-level Runtime inventory. Endpoint details live i
 `status`, `run recent`, `run show`, `item show`, `can`, `inspect candidates`, and `sanitized-export` are local views/tools. They perform 0 HTTP and create 0 Run. Navigation commands do not write `runs.jsonl`, create `.inflight`, read auth values, mutate Runs, or freeze stale inflight work.
 
 - `run recent` uses the append-only index, accepts bounded `run-type/status/since/limit` filters, and tolerates malformed/old entries.
-- `run show` projects control-plane, bounded Artifact summaries, and bounded Item headers without printing Raw or full datasets.
+- `run show` projects stable `created_at` from the Run manifest or append-only index, plus bounded Artifact summaries and Item headers without printing Raw or full datasets.
 - `item show` resolves a strict Run-bound item only through Manifest-declared Evidence Artifacts and returns a secret-safe Node View.
+- `requested_time_context` is the requested query window; `observed_time` is the entity/sample time recorded by Evidence. The compatibility `time_context` field retains requested-window meaning.
+- Navigation is machine-readable: verified routes return `AVAILABLE`; absent verification returns `NOT_AVAILABLE` with a reason and never leaks an unverified URL.
+- Safe legacy non-`run-*` Run IDs remain readable, while absolute paths, separators, traversal and symlink escapes remain rejected.
 - `can` is the Transition subset of the same current Registry projection used by `item show`; it never recommends and never trusts stale persisted action fields.
+
+Call Tree normalized Items retain current-Run node ownership, exact wire identity, parent/child IDs, verified display facts, and timing from `nodeMap`: `totalTime` and `exclTime` are milliseconds, while `exclRatio` is percent. Existing Capture evidence confirmed the millisecond interpretation against trace node start/end deltas. Trace children carry the parent `trace_sample_ref`; the CLI does not rank nodes or interpret them as bottlenecks.
+
+Bounded Alarm and JVM Node Views expose deterministic summaries rather than full event/point collections. An Alarm instance identity is emitted only for the verified `$$application_instance` target type. JVM summaries preserve metric, unit, requested point window, min/max/average/latest and point count; mixed GC count/time tooltip series remain separate metrics.
 
 ## 3. Optional Deterministic Local Tools
 

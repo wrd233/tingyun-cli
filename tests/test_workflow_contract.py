@@ -7,6 +7,7 @@ from tingyun_cli.commands import (
     run_source_capability,
 )
 from tingyun_cli.config import Config
+from tingyun_cli.local_navigation import show_item, show_run
 from tingyun_cli.storage import RunStore
 
 
@@ -163,12 +164,35 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
     )
     trace_run = tmp_path / "runs" / trace_receipt["run_id"]
     trace = json.loads((trace_run / "evidence" / "trace.json").read_text())
+    candidate = json.loads(
+        (
+            tmp_path
+            / "runs"
+            / collect_receipt["run_id"]
+            / "evidence"
+            / "candidates.json"
+        ).read_text()
+    )["data"]["items"][0]
+    assert candidate["kind"] == "candidate"
+    assert "trace_sample" not in candidate
+    assert trace["data"]["items"][0]["kind"] == "trace"
+    assert trace["data"]["items"][0]["trace_sample"]["trace_id"] == "trace-1"
     assert trace["data"]["items"][0]["available_actions"] == ["inspect_call_tree", "source_trace_snapshot", "source_trace_logs"]
     assert trace["data"]["items"][0]["action_contracts"][0]["input"] == {
         "from": f"{trace_receipt['run_id']}/item-0001",
     }
     assert trace["data"]["items"][0]["wire_identity"]["traceId"] == "trace-1"
     assert trace["data"]["items"][0]["wire_identity"]["queryTimestamp"] == 1000
+    assert trace["requested_time_context"] == trace["time_context"]
+    assert trace["data"]["items"][0]["observed_time"] == {
+        "timestamp_epoch_ms": 1000,
+    }
+    shown_trace = show_item(
+        tmp_path, f"{trace_receipt['run_id']}/item-0001"
+    )
+    assert shown_trace["requested_time_context"]["resolved"]["start_epoch_ms"] != 1000
+    assert shown_trace["observed_time"] == {"timestamp_epoch_ms": 1000}
+    assert shown_trace["time_context"] == shown_trace["requested_time_context"]
     assert json.loads((trace_run / "manifest.json").read_text())["source"] == {
         "run_id": collect_receipt["run_id"],
         "item_ref": "item-0001",
@@ -188,6 +212,28 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
                     "method": "root",
                     "child": [{"id": "tree-error", "method": "call", "child": []}],
                 }],
+                "nodeMap": {
+                    "tree-root": {
+                        "metricType": "WEB",
+                        "metricName": "SpringController/synthetic/slow",
+                        "clazz": "example.Controller",
+                        "method": "root",
+                        "totalTime": 50.0,
+                        "exclTime": 7.5,
+                        "exclRatio": 15.0,
+                    },
+                    "tree-error": {
+                        "metricType": "DATABASE",
+                        "metricName": "PostgreSQL/example",
+                        "clazz": "example.Repository",
+                        "method": "query",
+                        "sql": "select example from synthetic_table where id = ?",
+                        "totalTime": 42.5,
+                        "exclTime": 40.25,
+                        "exclRatio": 94.71,
+                        "instanceId": "instance-1",
+                    },
+                },
             },
         }]),
         clock=FakeClock(),
@@ -196,9 +242,59 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
     call_tree = json.loads((call_tree_run / "evidence" / "call_tree.json").read_text())
     assert call_tree["execution"]["outcome"] == "SUCCESS"
     assert [item["item_ref"] for item in call_tree["data"]["items"]] == ["trace-node-0001", "trace-node-0002"]
-    assert call_tree["data"]["items"][1]["wire_identity"] == {"bizSystemId": "biz-1", "traceId": "trace-1", "treeId": "tree-error", "queryTimestamp": 1000}
+    assert call_tree["data"]["items"][1]["wire_identity"] == {
+        "bizSystemId": "biz-1",
+        "applicationId": 1,
+        "actionId": 2,
+        "actionGuid": "ag-1",
+        "actionType": "WEB",
+        "requestType": "WEB",
+        "traceId": "trace-1",
+        "treeId": "tree-error",
+        "queryTimestamp": 1000,
+    }
     assert call_tree["data"]["items"][1]["source_run_id"] == call_tree_receipt["run_id"]
     assert call_tree["data"]["items"][1]["source_refs"] == ["raw/response-0001.json"]
+    assert call_tree["data"]["items"][1]["timing"] == {
+        "duration": {"value": 42.5, "unit": "ms", "wire_field": "totalTime"},
+        "exclusive_duration": {"value": 40.25, "unit": "ms", "wire_field": "exclTime"},
+        "exclusive_share": {"value": 94.71, "unit": "percent", "wire_field": "exclRatio"},
+    }
+    assert call_tree["data"]["items"][1]["node"] == {
+        "type": "DATABASE",
+        "metric_name": "PostgreSQL/example",
+        "class": "example.Repository",
+        "method": "query",
+        "sql": "select example from synthetic_table where id = ?",
+        "instance_id": "instance-1",
+    }
+    assert call_tree["data"]["items"][1]["relationships"] == {
+        "parent_tree_id": "tree-root",
+        "child_tree_ids": [],
+    }
+    assert call_tree["data"]["items"][1]["trace_sample"] == {
+        "trace_id": "trace-1",
+        "trace_sample_ref": f"{trace_receipt['run_id']}/item-0001",
+        "observed_time": {"timestamp_epoch_ms": 1000},
+        "action_identity": {
+            "applicationId": 1,
+            "actionId": 2,
+            "actionGuid": "ag-1",
+            "actionType": "WEB",
+            "requestType": "WEB",
+        },
+    }
+    shown_call_tree = show_run(tmp_path, call_tree_receipt["run_id"])
+    preview = shown_call_tree["artifacts"][0]["preview"][1]
+    assert preview["trace_sample"]["trace_sample_ref"] == (
+        f"{trace_receipt['run_id']}/item-0001"
+    )
+    assert preview["identity"]["actionId"] == 2
+    shown_node = show_item(
+        tmp_path, f"{call_tree_receipt['run_id']}/trace-node-0002"
+    )
+    assert shown_node["lineage"]["trace_sample"]["trace_id"] == "trace-1"
+    assert shown_node["observed_time"] == {"timestamp_epoch_ms": 1000}
     assert call_tree["data"]["items"][1]["available_actions"] == ["source_trace_exceptions", "source_trace_stack", "source_trace_sql"]
     node_contracts = call_tree["data"]["items"][1]["action_contracts"]
     assert [row["action"] for row in node_contracts] == [

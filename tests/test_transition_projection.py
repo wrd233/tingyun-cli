@@ -449,6 +449,7 @@ def test_item_show_is_a_secret_safe_node_view_using_the_same_transition_projecti
     assert shown["identity"] == {"bizSystemId": "biz-1"}
     assert shown["display"] == {"name": "集团法务"}
     assert shown["facts"]["metrics"]["response"] == {"value": 12, "unit": "ms"}
+    assert shown["navigation"]["status"] == "AVAILABLE"
     assert shown["navigation"]["oversized"]["count"] == 30
     assert len(shown["navigation"]["oversized"]["preview"]) == 5
     assert shown["transition_policy"] == "HAS_TRANSITIONS"
@@ -573,5 +574,8 @@ def test_item_show_withholds_unverified_navigation_urls(tmp_path):
         ]
     )
 
-    assert output["navigation"] is None
+    assert output["navigation"] == {
+        "status": "NOT_AVAILABLE",
+        "reason": "NO_VERIFIED_ROUTE",
+    }
     assert "example.invalid" not in json.dumps(output)

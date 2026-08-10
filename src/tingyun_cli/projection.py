@@ -60,6 +60,17 @@ def display_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 def facts_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
+    kind = item.get("kind") or item.get("item_type")
+    if kind == "jvm_chart":
+        return bounded_projection({
+            "metric_summaries": item.get("metric_summaries", []),
+        })
+    if kind == "alarm_detail":
+        return bounded_projection({
+            key: item[key]
+            for key in ("alarm", "target")
+            if item.get(key) not in (None, {})
+        })
     excluded = {
         "item_ref",
         "item_type",
@@ -87,6 +98,49 @@ def facts_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
     }
     values = {key: value for key, value in item.items() if key not in excluded}
     return bounded_projection(values)
+
+
+def navigation_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
+    """Project verified Evidence navigation into one stable machine status."""
+    navigation = item.get("navigation")
+    if isinstance(navigation, Mapping) and _verified_navigation(navigation):
+        result = {
+            str(key): value
+            for key, value in navigation.items()
+            if key != "status" and key not in {"reason"}
+        }
+        links = _verified_links(item.get("links"))
+        if "url" not in result and links:
+            result["links"] = links
+        if result.get("url") or result.get("links"):
+            return sanitize_projection({"status": "AVAILABLE", **result})
+    links = _verified_links(item.get("links"))
+    if links:
+        return sanitize_projection({"status": "AVAILABLE", "links": links})
+    return {"status": "NOT_AVAILABLE", "reason": "NO_VERIFIED_ROUTE"}
+
+
+def _verified_navigation(value: Mapping[str, Any]) -> bool:
+    return value.get("status") in {"SUCCESS", "AVAILABLE"} and value.get(
+        "verification"
+    ) in {
+        "LIVE_OBSERVED",
+        "DERIVED_FROM_VERIFIED_ROUTE",
+        "CAPTURE_VERIFIED",
+        "CAPTURE_VERIFIED_TRACE_DETAIL_TEMPLATE",
+    }
+
+
+def _verified_links(value: Any) -> list[Dict[str, Any]]:
+    rows = value if isinstance(value, list) else [value]
+    return [
+        dict(row)
+        for row in rows
+        if isinstance(row, Mapping)
+        and row.get("url")
+        and row.get("verification")
+        in {"LIVE_OBSERVED", "DERIVED_FROM_VERIFIED_ROUTE", "CAPTURE_VERIFIED"}
+    ]
 
 
 def bounded_projection(value: Any) -> Any:

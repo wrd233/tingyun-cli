@@ -501,11 +501,12 @@ def test_cli_inspect_metric_unavailable_returns_machine_readable_local_error(tmp
     payload = json.loads(out.getvalue())
     assert code == 0
     assert payload == {
-        "schema_version": 1,
-        "command": "inspect",
+        "schema_version": 2,
+        "command": "inspect candidates top",
         "status": "LOCAL_ERROR",
         "reason_code": "UNAVAILABLE_METRIC",
         "message": "unavailable metric: p99",
+        "actual_request_count": 0,
     }
 
 

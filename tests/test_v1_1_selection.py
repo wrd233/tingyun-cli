@@ -95,8 +95,53 @@ def test_inspect_candidates_match_cli_is_local_and_does_not_mutate_data_root(tmp
     after = {str(path.relative_to(tmp_path)): path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
     payload = json.loads(output.getvalue())
     assert code == 0
+    assert payload["schema_version"] == 2
+    assert payload["command"] == "inspect candidates match"
+    assert payload["status"] == "SUCCESS"
+    assert payload["actual_request_count"] == 0
     assert payload["overall_match_level"] == "EXACT"
+    assert payload["source"] == {
+        "run_id": "run-collect-a",
+        "evidence_ref": "evidence/candidates.json",
+        "kind": "candidates",
+    }
+    assert payload["matches"][0]["ref"] == "run-collect-a/item-0001"
+    assert payload["matches"][0]["kind"] == "candidate"
+    assert payload["matches"][0]["display"] == {
+        "name": "SpringController/example/orders/list",
+        "application": "Synthetic Web Application",
+        "semantic_kind": "WEB_TRANSACTION",
+    }
+    assert payload["matches"][0]["navigation"]["status"] == "AVAILABLE"
     assert before == after
+
+    all_output = StringIO()
+    with redirect_stdout(all_output):
+        main([
+            "--data-root", str(tmp_path), "inspect", "candidates", "all",
+            "--run-id", "run-collect-a",
+        ])
+    all_payload = json.loads(all_output.getvalue())
+    assert all_payload["schema_version"] == 2
+    assert all_payload["command"] == "inspect candidates all"
+    assert all_payload["status"] == "SUCCESS"
+    assert all_payload["source"]["evidence_ref"] == "evidence/candidates.json"
+    assert all_payload["actual_request_count"] == 0
+
+
+def test_inspect_candidates_rejects_run_path_escape(tmp_path):
+    output = StringIO()
+    with redirect_stdout(output):
+        code = main([
+            "--data-root", str(tmp_path), "inspect", "candidates", "all",
+            "--run-id", "../../outside",
+        ])
+
+    payload = json.loads(output.getvalue())
+    assert code == 0
+    assert payload["status"] == "LOCAL_ERROR"
+    assert payload["reason_code"] == "INVALID_TYPED_REF"
+    assert payload["actual_request_count"] == 0
 
 
 def test_trace_target_check_prefers_exact_lineage_and_rejects_wrong_target():

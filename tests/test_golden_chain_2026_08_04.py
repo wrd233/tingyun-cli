@@ -11,6 +11,7 @@ from tingyun_cli.source_capabilities import (
     trace_snapshot_request,
     trace_sql_request,
 )
+from tingyun_cli.source_normalization import normalize_source
 from tingyun_cli.storage import RunStore
 
 
@@ -219,6 +220,11 @@ def test_trace_sql_request_matches_capture_and_normalizes(tmp_path):
         "item_ref": "trace-node-0001",
         "kind": "trace_tree_node",
         "wire_identity": {"bizSystemId": "1064", "treeId": "97dbc5d56f93e8f4_8", "traceId": "339020080", "queryTimestamp": 1783247157844},
+        "trace_sample": {
+            "trace_id": "339020080",
+            "trace_sample_ref": "run-trace-a/item-0001",
+            "observed_time": {"timestamp_epoch_ms": 1783247157844},
+        },
     })
     transport = FakeTransport([_fixture("trace_sql.json")])
     receipt = run_source_capability(
@@ -227,9 +233,17 @@ def test_trace_sql_request_matches_capture_and_normalizes(tmp_path):
         time_context_value="last_60m", transport=transport, clock=FakeClock(),
     )
     assert receipt["status"] == "SUCCESS"
-    item = _read_artifact(tmp_path, receipt, "trace_sql.json")["data"]["items"][0]
+    artifact = _read_artifact(tmp_path, receipt, "trace_sql.json")
+    item = artifact["data"]["items"][0]
     assert "SELECT COUNT( ? ) FROM POR_USER" in item["sql"]
     assert item["wire_identity"]["treeId"] == "97dbc5d56f93e8f4_8"
+    assert artifact["requested_time_context"] == artifact["time_context"]
+    assert item["observed_time"] == {"timestamp_epoch_ms": 1783247157844}
+    assert item["trace_sample"] == {
+        "trace_id": "339020080",
+        "trace_sample_ref": "run-trace-a/item-0001",
+        "observed_time": {"timestamp_epoch_ms": 1783247157844},
+    }
 
 
 def test_trace_snapshot_request_matches_capture_and_normalizes(tmp_path):
@@ -251,6 +265,11 @@ def test_trace_snapshot_request_matches_capture_and_normalizes(tmp_path):
         "item_ref": "item-0001",
         "kind": "trace",
         "wire_identity": {"bizSystemId": "1062", "traceId": "337759079", "queryTimestamp": 1783243386425},
+        "trace_sample": {
+            "trace_id": "337759079",
+            "trace_sample_ref": "run-trace-b/item-0001",
+            "observed_time": {"timestamp_epoch_ms": 1783243386425},
+        },
     })
     transport = FakeTransport([_fixture("trace_snapshot.json")])
     receipt = run_source_capability(
@@ -265,6 +284,57 @@ def test_trace_snapshot_request_matches_capture_and_normalizes(tmp_path):
     assert span["span"]["url"] == "http://www.npedi.com/matou/wenzhou/import/statistics"
     assert span["span"]["response_time"] == 2841.978
     assert span["span"]["params"] == {"type": "jy", "shipCode": "ZS389", "voyage": "26209S"}
+    assert span["observed_time"] == {
+        "start_epoch_ms": 1783243386425,
+        "end_epoch_ms": 1783243389267.149,
+    }
+    assert span["trace_sample"]["trace_sample_ref"] == "run-trace-b/item-0001"
+    assert span["trace_sample"]["trace_id"] == "337759079"
+
+
+def test_trace_child_evidence_keeps_each_parent_sample_distinct():
+    sql_items, _ = normalize_source(
+        "trace_sql",
+        _fixture("trace_sql.json"),
+        {
+            "capability": "read_trace_sql",
+            "business_system_id": "1064",
+            "trace_id": "trace-a",
+            "tree_id": "tree-a",
+            "query_timestamp": 1000,
+            "trace_sample": {
+                "trace_id": "trace-a",
+                "trace_sample_ref": "run-trace-a/item-0001",
+                "observed_time": {"timestamp_epoch_ms": 1000},
+            },
+        },
+        run_id="run-sql-a",
+        raw_ref="raw/response-0001.json",
+    )
+    snapshot_items, _ = normalize_source(
+        "trace_snapshot",
+        _fixture("trace_snapshot.json"),
+        {
+            "capability": "read_trace_snapshot",
+            "business_system_id": "1062",
+            "trace_id": "trace-b",
+            "query_timestamp": 2000,
+            "trace_sample": {
+                "trace_id": "trace-b",
+                "trace_sample_ref": "run-trace-b/item-0001",
+                "observed_time": {"timestamp_epoch_ms": 2000},
+            },
+        },
+        run_id="run-snapshot-b",
+        raw_ref="raw/response-0001.json",
+    )
+
+    sql_sample = sql_items[0]["trace_sample"]
+    snapshot_sample = snapshot_items[0]["trace_sample"]
+    assert sql_sample["trace_sample_ref"] == "run-trace-a/item-0001"
+    assert snapshot_sample["trace_sample_ref"] == "run-trace-b/item-0001"
+    assert sql_sample["trace_id"] != snapshot_sample["trace_id"]
+    assert sql_sample["observed_time"] != snapshot_sample["observed_time"]
 
 
 def test_health_windows_empty_is_emphatic_empty(tmp_path):

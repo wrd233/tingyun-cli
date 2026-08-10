@@ -49,8 +49,11 @@ Every canonical invocation uses one strict `--from <run/item>` reference.
 | Consumes | Transition | Surface | Invocation | Required identity | Required parameters | Budget | Predicate |
 | --- | --- | --- | --- | --- | --- | ---: | --- |
 | `alarm_detail` | `investigate_trace` | `CORE_LIVE` | `investigate --action investigate_trace --from <run/item>` | none | none | 1 | `candidate_required` |
+| `alarm_detail` | `source_agent_version` | `ADVANCED_READ_ONLY` | `source agent-version --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context` | 1 | `verified_instance_target` |
 | `alarm_detail` | `source_alarm_metric_series` | `ADVANCED_READ_ONLY` | `source alarm-metric-series --from <run/item>` | `alarmEventId`, `metric`, `codeIndex`, `policyId`, `policyCheckMode`, `product`, `targetType`, `eventItems` | `time_context` | 1 | `none` |
 | `alarm_detail` | `source_application_instances` | `ADVANCED_READ_ONLY` | `source application-instances --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `alarm_detail` | `source_instance_cpu_chart` | `ADVANCED_READ_ONLY` | `source instance-cpu-chart --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context` | 1 | `verified_instance_target` |
+| `alarm_detail` | `source_jvm_chart` | `ADVANCED_READ_ONLY` | `source jvm-chart --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context`, `chart` | 1 | `verified_instance_target` |
 | `alarm_event` | `source_alarm_detail` | `ADVANCED_READ_ONLY` | `source alarm-detail --from <run/item>` | `alarmEventId` | `time_context` | 1 | `none` |
 | `business_system_candidate` | `collect` | `CORE_LIVE` | `collect --from <run/item>` | `bizSystemId` | `time_context` | 3 | `none` |
 | `business_system_candidate` | `source_apdex_series` | `ADVANCED_READ_ONLY` | `source apdex-series --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |

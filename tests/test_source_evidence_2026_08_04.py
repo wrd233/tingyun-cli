@@ -4,6 +4,7 @@ from pathlib import Path
 
 from tingyun_cli.commands import run_source_capability
 from tingyun_cli.config import Config
+from tingyun_cli.local_navigation import show_item
 from tingyun_cli.source_capabilities import jvm_chart_request
 from tingyun_cli.storage import RunStore
 
@@ -220,6 +221,28 @@ def test_jvm_chart_heap_normalization_builds_deterministic_summary(tmp_path):
     assert used["summary"] == {"min": 349.3, "max": 909.2, "avg": 479.88, "point_count": 5}
     committed = next(series for series in heap["series"] if series["name"] == "Committed Heap")
     assert committed["summary"] == {"min": 2048.0, "max": 2048.0, "avg": 2048.0, "point_count": 5}
+    used_summary = next(
+        summary
+        for summary in item["metric_summaries"]
+        if summary["metric"] == "Used Heap"
+    )
+    assert used_summary == {
+        "chart": "Heap",
+        "metric": "Used Heap",
+        "unit": "MB",
+        "window": {
+            "start_epoch_ms": 1785838500000,
+            "end_epoch_ms": 1785840120000,
+        },
+        "min": 349.3,
+        "max": 909.2,
+        "avg": 479.88,
+        "latest": 383.5,
+        "point_count": 5,
+    }
+    shown = show_item(tmp_path, f"{receipt['run_id']}/jvm-chart-0001")
+    assert shown["facts"] == {"metric_summaries": item["metric_summaries"]}
+    assert "points" not in json.dumps(shown["facts"])
 
 
 def test_jvm_chart_gc_and_threads_normalize_collector_keys(tmp_path):
@@ -245,6 +268,13 @@ def test_jvm_chart_gc_and_threads_normalize_collector_keys(tmp_path):
     artifact = _read_artifact(tmp_path, receipt, "jvm_chart.json")
     item = artifact["data"]["items"][0]
     assert [chart["chart"] for chart in item["charts"]] == ["G1 Young Generation", "SafePoint-Sync"]
+    assert {
+        (summary["metric"], summary["unit"], summary["latest"])
+        for summary in item["metric_summaries"]
+    } >= {
+        ("G1 Young Generation Minor / 次数", "", 1.0),
+        ("G1 Young Generation Minor / 总时间", "ms", 6.0),
+    }
 
     transport2 = FakeTransport([_fixture("jvm_threads_chart.json")])
     receipt2 = run_source_capability(
@@ -264,6 +294,54 @@ def test_jvm_chart_gc_and_threads_normalize_collector_keys(tmp_path):
     assert threads_chart["chart"] == "NULL"
     assert threads_chart["series"][0]["summary"]["min"] == 161.0
     assert threads_chart["series"][0]["summary"]["max"] == 164.2
+
+
+def test_jvm_item_show_keeps_large_series_bounded_to_metric_summary(tmp_path):
+    store = RunStore(tmp_path)
+    source_run_id = _write_item_run(store, {
+        "item_ref": "instance-0001",
+        "kind": "instance",
+        "wire_identity": {
+            "bizSystemId": "biz-1",
+            "applicationId": "app-1",
+            "instanceId": "instance-1",
+        },
+    })
+    points = [
+        {"x": 1_780_000_000_000 + index * 60_000, "y": float(index)}
+        for index in range(1000)
+    ]
+    response = {
+        "status": 200,
+        "data": {
+            "Heap": {
+                "data": {
+                    "series": [{"name": "Used Heap", "data": points}],
+                    "yAxis": [{"tickUnit": "MB"}],
+                }
+            }
+        },
+    }
+
+    receipt = run_source_capability(
+        store=store,
+        config=_config(tmp_path),
+        capability="jvm_chart",
+        source_run_id=source_run_id,
+        source_item_ref="instance-0001",
+        time_context_value="last_60m",
+        chart="heap",
+        transport=FakeTransport([response]),
+        clock=FakeClock(),
+    )
+
+    shown = show_item(tmp_path, f"{receipt['run_id']}/jvm-chart-0001")
+    summary = shown["facts"]["metric_summaries"][0]
+    assert summary["point_count"] == 1000
+    assert summary["latest"] == 999.0
+    serialized = json.dumps(shown)
+    assert "points" not in serialized
+    assert len(serialized) < 5000
 
 
 def test_jvm_chart_requires_instance_identity(tmp_path):

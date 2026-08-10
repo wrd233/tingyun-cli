@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Tuple
 
-from .projection import display_for_item
+from .projection import bounded_projection, display_for_item
 from .refs import EvidenceRef, EvidenceRefError
 from .transitions import evaluate_item_transitions
 
@@ -133,13 +133,29 @@ def resolve_item(data_root: Path, typed_ref: str) -> ResolvedItem:
 
 def item_header(item: Mapping[str, Any], ref: EvidenceRef) -> Dict[str, Any]:
     projection = evaluate_item_transitions(item, str(ref))
-    return {
+    kind = item.get("kind") or item.get("item_type")
+    header = {
         "ref": str(ref),
-        "kind": item.get("kind") or item.get("item_type"),
+        "kind": kind,
         "display": display_for_item(item),
         "transition_policy": projection["transition_policy"],
         "transition_ids": [row["transition_id"] for row in projection["transitions"]],
     }
+    if kind in {
+        "trace",
+        "trace_locate",
+        "trace_tree_node",
+        "trace_sql",
+        "trace_snapshot_span",
+        "trace_exception",
+        "trace_stack",
+        "trace_logs",
+    }:
+        header["identity"] = bounded_projection(item.get("wire_identity", {}))
+    for field in ("observed_time", "trace_sample"):
+        if item.get(field) not in (None, {}):
+            header[field] = bounded_projection(item[field])
+    return header
 
 
 def safe_run_path(data_root: Path, run_id: str) -> Path:

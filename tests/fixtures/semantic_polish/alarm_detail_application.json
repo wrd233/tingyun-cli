@@ -1,0 +1,21 @@
+{
+  "status": 200,
+  "data": {
+    "id": "alarm-application-1",
+    "target": {
+      "key": "$$application",
+      "value": "app-target-1",
+      "displayName": "example-application"
+    },
+    "parentGroup": [
+      {"key": "$application_id", "value": "app-1"},
+      {"key": "$biz_system_id", "value": "biz-1"}
+    ],
+    "metrics": [
+      {"metric": "response_time", "codeIndex": "avg"}
+    ],
+    "policyId": "policy-1",
+    "policyCheckMode": 1,
+    "product": "SERVER"
+  }
+}

@@ -204,9 +204,24 @@ def test_alarm_summary_trigger_and_count(tmp_path):
 def test_trace_logs_requires_trace_and_normalizes_log_rows(tmp_path):
     store, receipt = _run(tmp_path, "trace_logs", source={"item_ref": "node-0001", "kind": "trace_tree_node", "wire_identity": {"traceId": "t", "bizSystemId": "b"}})
     assert receipt["status"] == "BLOCKED"
-    trace = {"item_ref": "item-0001", "kind": "trace", "wire_identity": {"bizSystemId": "1062", "applicationId": "1619", "traceId": "e9b9fb1470323495"}}
+    trace = {
+        "item_ref": "item-0001",
+        "kind": "trace",
+        "wire_identity": {
+            "bizSystemId": "1062",
+            "applicationId": "1619",
+            "traceId": "e9b9fb1470323495",
+        },
+        "trace_sample": {
+            "trace_id": "e9b9fb1470323495",
+            "trace_sample_ref": "run-trace-log/item-0001",
+            "observed_time": {"timestamp_epoch_ms": 1784117245000},
+        },
+    }
     store2, receipt2 = _run(tmp_path, "trace_logs", source=trace, transport=FakeTransport([_fixture("trace_logs.json")]))
     artifact = _read_artifact(tmp_path, receipt2, "trace_logs.json")
     item = artifact["data"]["items"][0]
     assert "[onesite-web]" in item["attributes"]["content"]
     assert item["identity"]["trace_id"] == "e9b9fb1470323495"
+    assert item["observed_time"] == {"timestamp_epoch_ms": 1784117245181}
+    assert item["trace_sample"]["trace_sample_ref"] == "run-trace-log/item-0001"

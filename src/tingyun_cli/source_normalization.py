@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -120,9 +121,13 @@ def _alarm_detail(rows, source, run_id, raw_ref):
                 wire["targetType"] = row["targetType"]
             if target.get("key") == "$$transaction" and target.get("value") not in (None, ""):
                 wire["actionId"] = target["value"]
+            if target.get("key") == "$$application_instance" and target.get("value") not in (None, ""):
+                wire["instanceId"] = target["value"]
             if event_items:
                 wire["eventItems"] = event_items
-            items.append(apply_action_contracts({"item_ref": f"alarm-detail-{item_index:04d}", "item_type": "alarm_detail", "kind": "alarm_detail", "name": _target_name(row, alarm_id), "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "alarm", "alarm_id": alarm_id}, "source": {"capability": source["capability"]}, "identity": {"alarm_id": alarm_id, "business_system_id": business_id, "application_id": application_id, "action_id": wire.get("actionId"), "event_trace_ids": event_trace_ids}, "wire_identity": wire}))
+            target_summary = _alarm_target_summary(target)
+            alarm_summary = _alarm_detail_summary(row, metric, event_items)
+            items.append(apply_action_contracts({"item_ref": f"alarm-detail-{item_index:04d}", "item_type": "alarm_detail", "kind": "alarm_detail", "name": _target_name(row, alarm_id), "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "alarm", "alarm_id": alarm_id}, "source": {"capability": source["capability"]}, "identity": {"alarm_id": alarm_id, "business_system_id": business_id, "application_id": application_id, "action_id": wire.get("actionId"), "instance_id": wire.get("instanceId"), "event_trace_ids": event_trace_ids}, "wire_identity": wire, **({"target": target_summary} if target_summary else {}), **({"alarm": alarm_summary} if alarm_summary else {})}))
     return items
 
 
@@ -162,6 +167,7 @@ def _instances(nodes, source, run_id, raw_ref):
 def _jvm_chart(response, source, run_id, raw_ref):
     data = response.get("data")
     charts = []
+    metric_summaries = []
     if isinstance(data, Mapping):
         for chart_key, chart_body in data.items():
             if not isinstance(chart_body, Mapping):
@@ -192,6 +198,7 @@ def _jvm_chart(response, source, run_id, raw_ref):
                     "points": points,
                 })
             charts.append({"chart": chart_key, "series": series, "series_count": len(series)})
+            metric_summaries.extend(_jvm_metric_summaries(chart_key, chart_body))
     items = [{
         "item_ref": "jvm-chart-0001",
         "item_type": "jvm_chart",
@@ -204,11 +211,97 @@ def _jvm_chart(response, source, run_id, raw_ref):
         "identity": {"business_system_id": source.get("business_system_id"), "application_id": source.get("application_id"), "instance_id": source.get("instance_id"), "chart": source.get("chart")},
         "wire_identity": {"bizSystemId": source.get("business_system_id"), "applicationId": source.get("application_id"), "instanceId": source.get("instance_id")},
         "charts": charts,
+        "metric_summaries": metric_summaries,
         "available_actions": [],
         "action_contracts": [],
         "action_blockers": [],
     }]
     return items
+
+
+def _jvm_metric_summaries(chart_name, chart_body):
+    chart_data = chart_body.get("data") if isinstance(chart_body, Mapping) else None
+    if not isinstance(chart_data, Mapping):
+        return []
+    axes = chart_data.get("yAxis") if isinstance(chart_data.get("yAxis"), list) else []
+    default_unit = ""
+    if axes and isinstance(axes[0], Mapping):
+        default_unit = axes[0].get("tickUnit") or ""
+    groups = {}
+    order = []
+    for raw_series in chart_data.get("series") or []:
+        if not isinstance(raw_series, Mapping):
+            continue
+        base_name = str(raw_series.get("name") or chart_name)
+        points = raw_series.get("data") or raw_series.get("points") or []
+        if not isinstance(points, list):
+            continue
+        for point_index, point in enumerate(points):
+            if not isinstance(point, Mapping):
+                continue
+            observations = _jvm_point_observations(point, base_name, default_unit)
+            for metric, unit, value in observations:
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    continue
+                key = (metric, unit)
+                if key not in groups:
+                    groups[key] = []
+                    order.append(key)
+                groups[key].append((point.get("x"), point_index, value))
+    summaries = []
+    for metric, unit in order:
+        observations = groups[(metric, unit)]
+        values = [value for _timestamp, _index, value in observations]
+        numeric_timestamps = [
+            timestamp
+            for timestamp, _index, _value in observations
+            if isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool)
+        ]
+        latest = sorted(
+            observations,
+            key=lambda row: (
+                row[0] if isinstance(row[0], (int, float)) else float("-inf"),
+                row[1],
+            ),
+        )[-1][2]
+        summary = {
+            "chart": chart_name,
+            "metric": metric,
+            "unit": unit,
+            "min": min(values),
+            "max": max(values),
+            "avg": round(sum(values) / len(values), 4),
+            "latest": latest,
+            "point_count": len(values),
+        }
+        if numeric_timestamps:
+            summary["window"] = {
+                "start_epoch_ms": min(numeric_timestamps),
+                "end_epoch_ms": max(numeric_timestamps),
+            }
+        summaries.append(summary)
+    return summaries
+
+
+def _jvm_point_observations(point, base_name, default_unit):
+    tooltip = point.get("tooltip")
+    if isinstance(tooltip, str):
+        try:
+            decoded = json.loads(tooltip)
+        except json.JSONDecodeError:
+            decoded = None
+        tooltip_data = decoded.get("data") if isinstance(decoded, Mapping) else None
+        if isinstance(tooltip_data, list):
+            observations = []
+            for row in tooltip_data:
+                if not isinstance(row, Mapping) or row.get("value") is None:
+                    continue
+                title = row.get("title")
+                metric = f"{base_name} / {title}" if title not in (None, "") else base_name
+                observations.append((metric, row.get("unit") or "", row.get("value")))
+            if observations:
+                return observations
+    return [(base_name, default_unit, point.get("y"))]
 
 
 def _application_info(response, source, run_id, raw_ref):
@@ -340,6 +433,7 @@ def _trace_sql(response, source, run_id, raw_ref):
     data = response.get("data")
     if not isinstance(data, Mapping) or not data.get("sql"):
         return []
+    observed_time = {"timestamp_epoch_ms": source.get("query_timestamp")}
     return [{
         "item_ref": "trace-sql-0001",
         "item_type": "trace_sql",
@@ -351,6 +445,10 @@ def _trace_sql(response, source, run_id, raw_ref):
         "source": {"capability": "read_trace_sql"},
         "identity": {"business_system_id": source.get("business_system_id"), "trace_id": source.get("trace_id"), "tree_id": source.get("tree_id"), "query_timestamp": source.get("query_timestamp")},
         "wire_identity": {"bizSystemId": source.get("business_system_id"), "traceId": source.get("trace_id"), "treeId": source.get("tree_id"), "queryTimestamp": source.get("query_timestamp")},
+        "observed_time": observed_time,
+        "trace_sample": _trace_sample_from_source(
+            source, source.get("trace_id"), observed_time
+        ),
         "sql": data.get("sql"),
         "available_actions": [],
         "action_contracts": [],
@@ -361,6 +459,15 @@ def _trace_sql(response, source, run_id, raw_ref):
 def _trace_snapshot(rows, source, run_id, raw_ref):
     items = []
     for index, row in enumerate(rows, 1):
+        observed_time = {
+            key: value
+            for key, value in (
+                ("start_epoch_ms", row.get("startTime")),
+                ("end_epoch_ms", row.get("endTime")),
+            )
+            if value not in (None, "")
+        }
+        trace_id = row.get("tranceId") or source.get("trace_id")
         items.append({
             "item_ref": f"snapshot-span-{index:04d}",
             "item_type": "trace_snapshot_span",
@@ -368,10 +475,12 @@ def _trace_snapshot(rows, source, run_id, raw_ref):
             "name": row.get("actionName") or f"span-{index:04d}",
             "source_run_id": run_id,
             "source_refs": [raw_ref],
-            "scope": {"type": "trace", "trace_id": row.get("tranceId") or source.get("trace_id"), "business_system_id": row.get("bizSystemId") or source.get("business_system_id")},
+            "scope": {"type": "trace", "trace_id": trace_id, "business_system_id": row.get("bizSystemId") or source.get("business_system_id")},
             "source": {"capability": "read_trace_snapshot"},
-            "identity": {"trace_id": row.get("tranceId") or source.get("trace_id"), "business_system_id": row.get("bizSystemId") or source.get("business_system_id"), "span_id": row.get("spanId"), "action_id": row.get("actionId"), "instance_id": row.get("instanceId")},
+            "identity": {"trace_id": trace_id, "business_system_id": row.get("bizSystemId") or source.get("business_system_id"), "span_id": row.get("spanId"), "action_id": row.get("actionId"), "instance_id": row.get("instanceId")},
             "wire_identity": {"bizSystemId": row.get("bizSystemId"), "traceId": row.get("tranceId"), "applicationId": row.get("applicationId"), "actionId": row.get("actionId"), "instanceId": row.get("instanceId"), "spanId": row.get("spanId")},
+            "observed_time": observed_time,
+            "trace_sample": _trace_sample_from_source(source, trace_id, observed_time),
             "span": {
                 "url": row.get("url"),
                 "method_name": row.get("methodName"),
@@ -420,6 +529,13 @@ def _rows_items(kind, rows, source, run_id, raw_ref):
         }
         if kind == "alarm_rules" and row.get("id") is not None:
             item["scope"] = {"type": "alarm_rule", "rule_id": row.get("id"), "business_system_id": row.get("targetParentId"), "business_system_name": row.get("targetParentName")}
+        if kind == "trace_logs":
+            observed_time = _observed_timestamp(row.get("timestamp"))
+            if observed_time:
+                item["observed_time"] = observed_time
+            item["trace_sample"] = _trace_sample_from_source(
+                source, source.get("trace_id"), observed_time
+            )
         items.append(item)
     return items, {"item_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
 
@@ -781,7 +897,8 @@ def _exceptions(rows, source, run_id, raw_ref):
     items = []
     for index, row in enumerate(rows, 1):
         exception_class = row.get("exceptionClass") or row.get("exception_class") or row.get("class") or row.get("type")
-        items.append({"item_ref": f"trace-exception-{index:04d}", "item_type": "trace_exception", "kind": "trace_exception", "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "trace_node", "trace_id": source["trace_id"], "tree_id": source["tree_id"]}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "trace_id": source["trace_id"], "tree_id": source["tree_id"], "query_timestamp": source["query_timestamp"], "exception_class": exception_class}, "message": row.get("message") or row.get("errorMessage") or row.get("msg"), "stack": row.get("stack") or [], "signal_type": classify_exception_signal(row), "wire_signal": dict(row), "available_actions": []})
+        observed_time = {"timestamp_epoch_ms": source["query_timestamp"]}
+        items.append({"item_ref": f"trace-exception-{index:04d}", "item_type": "trace_exception", "kind": "trace_exception", "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "trace_node", "trace_id": source["trace_id"], "tree_id": source["tree_id"]}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "trace_id": source["trace_id"], "tree_id": source["tree_id"], "query_timestamp": source["query_timestamp"], "exception_class": exception_class}, "observed_time": observed_time, "trace_sample": _trace_sample_from_source(source, source["trace_id"], observed_time), "message": row.get("message") or row.get("errorMessage") or row.get("msg"), "stack": row.get("stack") or [], "signal_type": classify_exception_signal(row), "wire_signal": dict(row), "available_actions": []})
     return items
 
 
@@ -789,6 +906,7 @@ def _trace_stack(response, source, run_id, raw_ref):
     frames = response.get("data")
     if not isinstance(frames, list) or not all(isinstance(frame, str) for frame in frames):
         return []
+    observed_time = {"timestamp_epoch_ms": source["query_timestamp"]}
     return [{
         "item_ref": "trace-stack-0001",
         "item_type": "trace_stack",
@@ -798,12 +916,45 @@ def _trace_stack(response, source, run_id, raw_ref):
         "scope": {"type": "trace_node", "trace_id": source["trace_id"], "tree_id": source["tree_id"]},
         "source": {"capability": source["capability"]},
         "identity": {"business_system_id": source["business_system_id"], "trace_id": source["trace_id"], "tree_id": source["tree_id"], "query_timestamp": source["query_timestamp"]},
+        "observed_time": observed_time,
+        "trace_sample": _trace_sample_from_source(
+            source, source["trace_id"], observed_time
+        ),
         "frames": list(frames),
         "frame_count": len(frames),
         "available_actions": [],
         "action_contracts": [],
         "action_blockers": [],
     }] if frames else []
+
+
+def _trace_sample_from_source(source, trace_id, observed_time):
+    existing = source.get("trace_sample")
+    sample = dict(existing) if isinstance(existing, Mapping) else {}
+    sample["trace_id"] = trace_id
+    continuation = source.get("continuation_from")
+    if "trace_sample_ref" not in sample and isinstance(continuation, Mapping):
+        parent_run_id = continuation.get("run_id")
+        parent_item_ref = continuation.get("item_ref")
+        if parent_run_id not in (None, "") and parent_item_ref not in (None, ""):
+            sample["trace_sample_ref"] = f"{parent_run_id}/{parent_item_ref}"
+    if observed_time and "observed_time" not in sample:
+        sample["observed_time"] = observed_time
+    return sample
+
+
+def _observed_timestamp(value):
+    if value in (None, ""):
+        return {}
+    if isinstance(value, bool):
+        return {}
+    if isinstance(value, (int, float)):
+        return {"timestamp_epoch_ms": value}
+    if isinstance(value, str) and value.isdigit():
+        return {"timestamp_epoch_ms": int(value)}
+    if isinstance(value, str):
+        return {"timestamp": value}
+    return {}
 
 
 def _extract_rows(response):
@@ -857,6 +1008,66 @@ def _graph_nodes(response):
 def _target_name(row, fallback):
     target = row.get("target")
     return str(target.get("value") if isinstance(target, Mapping) else fallback)
+
+
+def _alarm_target_summary(target):
+    if not isinstance(target, Mapping):
+        return {}
+    semantic_types = {
+        "$$transaction": "TRANSACTION",
+        "$$application_instance": "INSTANCE",
+        "$$application": "APPLICATION",
+        "$$server": "SERVER",
+    }
+    semantic_type = semantic_types.get(target.get("key"))
+    if semantic_type is None:
+        return {}
+    summary = {"type": semantic_type}
+    display = target.get("name") or target.get("displayName") or target.get("label")
+    if display not in (None, ""):
+        summary["display"] = display
+    return summary
+
+
+def _alarm_detail_summary(row, metric, event_items):
+    starts = [
+        item.get("startTime")
+        for item in event_items
+        if isinstance(item, Mapping) and item.get("startTime") not in (None, "")
+    ]
+    ends = [
+        item.get("endTime")
+        for item in event_items
+        if isinstance(item, Mapping) and item.get("endTime") not in (None, "")
+    ]
+    values = {
+        "name": row.get("name") or row.get("alarmName"),
+        "metric": metric.get("metric"),
+        "code_index": metric.get("codeIndex"),
+        "threshold": _first_present((metric, "threshold"), (row, "threshold")),
+        "observed_value": _first_present(
+            (metric, "currentValue"),
+            (metric, "value"),
+            (row, "currentValue"),
+        ),
+        "policy_id": row.get("policyId"),
+        "policy_check_mode": row.get("policyCheckMode"),
+        "product": row.get("product"),
+        "severity": _first_present(
+            (row, "severity"), (row, "eventLevel"), (row, "level")
+        ),
+        "trigger_time": min(starts) if starts else row.get("triggerTime"),
+        "recovery_time": max(ends) if ends else row.get("recoveryTime"),
+    }
+    return {key: value for key, value in values.items() if value not in (None, "")}
+
+
+def _first_present(*candidates):
+    for mapping, key in candidates:
+        value = mapping.get(key)
+        if value not in (None, ""):
+            return value
+    return None
 
 
 def _recent_scope(identity):

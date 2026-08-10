@@ -4,7 +4,7 @@ import json
 import os
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from .candidates import (
     candidate_semantic_kind,
@@ -551,6 +551,8 @@ def _source_request_for_capability(
 ) -> Tuple[Dict[str, Any], str, str, Dict[str, Any]]:
     identity = (source or {}).get("wire_identity", {})
     parent = {"source_run_id": (source or {}).get("source_run_id"), "source_item_ref": (source or {}).get("item_ref")}
+    if isinstance((source or {}).get("trace_sample"), Mapping):
+        parent["trace_sample"] = dict(source["trace_sample"])
     if capability == "alarm_events":
         return alarm_events_request(time_context, event_type=event_type), "alarm_events.json", "alarm_events", {"capability": "list_alarm_events", "page_size": 10, "event_type": event_type}
     if capability in {"performance_error_series", "performance_throughput_series"}:
@@ -594,7 +596,7 @@ def _source_request_for_capability(
             return trace_exceptions_request(identity, time_context), "trace_exceptions.json", "trace_exceptions", metadata
         return trace_stack_request(identity, time_context), "trace_stack.json", "trace_stack", metadata
     if capability == "jvm_chart":
-        if (source or {}).get("kind") != "instance":
+        if not _is_verified_instance_source(source):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         required = ("bizSystemId", "applicationId", "instanceId")
         if any(identity.get(field) in (None, "") for field in required):
@@ -611,11 +613,11 @@ def _source_request_for_capability(
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         return health_windows_request(str(biz_id), str(app_id), time_context), "health_windows.json", "health_windows", {"capability": "read_health_windows", "business_system_id": str(biz_id), "application_id": str(app_id), **parent}
     if capability == "agent_version":
-        if (source or {}).get("kind") != "instance" or identity.get("instanceId") in (None, ""):
+        if not _is_verified_instance_source(source) or identity.get("instanceId") in (None, ""):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         return agent_version_request(str(identity["instanceId"])), "agent_version.json", "agent_version", {"capability": "read_agent_version", "business_system_id": identity.get("bizSystemId"), "application_id": identity.get("applicationId"), "instance_id": str(identity["instanceId"]), **parent}
     if capability == "instance_cpu_chart":
-        if (source or {}).get("kind") != "instance":
+        if not _is_verified_instance_source(source):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         required = ("bizSystemId", "applicationId", "instanceId")
         if any(identity.get(field) in (None, "") for field in required):
@@ -713,6 +715,19 @@ def _source_request_for_capability(
     raise ValueError("CAPABILITY_NOT_EXPOSED")
 
 
+def _is_verified_instance_source(source: Optional[Mapping[str, Any]]) -> bool:
+    if not isinstance(source, Mapping):
+        return False
+    if source.get("kind") == "instance":
+        return True
+    identity = source.get("wire_identity")
+    return (
+        source.get("kind") == "alarm_detail"
+        and isinstance(identity, Mapping)
+        and identity.get("targetType") == "$$application_instance"
+    )
+
+
 def _source_artifact(
     result: ExecutionResult,
     kind: str,
@@ -735,6 +750,7 @@ def _source_artifact(
         "kind": kind,
         "status": "FAILED" if protocol_mismatch else "SUCCESS" if items else "EMPTY",
         "time_context": time_context,
+        "requested_time_context": time_context,
         "source": source_metadata,
         "derived_from": _derived_from(result),
         "execution": _execution_metadata(result),
@@ -1140,6 +1156,18 @@ def _trace_artifact(result: ExecutionResult, source: Dict[str, Any], source_run_
         identity["traceId"] = trace_id
     if data.get("timestamp") not in (None, ""):
         identity["queryTimestamp"] = data["timestamp"]
+    observed_time = (
+        {"timestamp_epoch_ms": data["timestamp"]}
+        if data.get("timestamp") not in (None, "")
+        else None
+    )
+    action_identity = _trace_action_identity(identity)
+    trace_sample = {
+        "trace_id": trace_id,
+        "trace_sample_ref": f"{current_run_id}/item-0001",
+        **({"observed_time": observed_time} if observed_time else {}),
+        **({"action_identity": action_identity} if action_identity else {}),
+    }
     summary = {k: data.get(k) for k in ("duration", "respTime", "actionName", "actionAlias", "applicationName", "bizSystemName") if k in data}
     item = {
         "item_ref": "item-0001",
@@ -1150,6 +1178,8 @@ def _trace_artifact(result: ExecutionResult, source: Dict[str, Any], source_run_
         "wire_identity": identity,
         "source_refs": _derived_from(result),
         "summary": summary,
+        "trace_sample": trace_sample,
+        **({"observed_time": observed_time} if observed_time else {}),
     }
     apply_action_contracts(item, source_run_id=current_run_id)
     return {
@@ -1157,6 +1187,7 @@ def _trace_artifact(result: ExecutionResult, source: Dict[str, Any], source_run_
         "kind": "trace",
         "status": "SUCCESS" if data else "EMPTY",
         "time_context": time_context,
+        "requested_time_context": time_context,
         "derived_from": _derived_from(result),
         "execution": _execution_metadata(result),
         "data": {
@@ -1173,7 +1204,18 @@ def _trace_artifact(result: ExecutionResult, source: Dict[str, Any], source_run_
     }
 
 
-def _trace_node_items(tree_nodes, *, identity, query_timestamp, source, source_run_id, source_refs, semantic_kind):
+def _trace_node_items(
+    tree_nodes,
+    *,
+    node_map,
+    identity,
+    query_timestamp,
+    source,
+    source_run_id,
+    source_refs,
+    semantic_kind,
+    trace_sample_ref,
+):
     business_system_id = identity.get("bizSystemId")
     trace_id = identity.get("traceId")
     if business_system_id in (None, "") or trace_id in (None, "") or query_timestamp in (None, ""):
@@ -1181,35 +1223,121 @@ def _trace_node_items(tree_nodes, *, identity, query_timestamp, source, source_r
     roots = tree_nodes if isinstance(tree_nodes, list) else [tree_nodes]
     nodes = []
 
-    def visit(node):
+    def visit(node, parent_tree_id=None):
         if not isinstance(node, dict):
             return
-        nodes.append(node)
+        tree_id = node.get("id") or node.get("treeId")
         children = node.get("child") or node.get("children") or []
+        child_tree_ids = [
+            child.get("id") or child.get("treeId")
+            for child in children
+            if isinstance(child, dict)
+            and (child.get("id") or child.get("treeId")) not in (None, "")
+        ] if isinstance(children, list) else []
+        nodes.append((node, parent_tree_id, child_tree_ids))
         if isinstance(children, list):
             for child in children:
-                visit(child)
+                visit(child, tree_id)
 
     for root in roots:
         visit(root)
     items = []
-    for node in nodes:
+    node_details = node_map if isinstance(node_map, Mapping) else {}
+    for node, parent_tree_id, child_tree_ids in nodes:
         tree_id = node.get("id") or node.get("treeId")
         if tree_id in (None, ""):
             continue
+        detail = node_details.get(tree_id) or node_details.get(str(tree_id)) or {}
+        if not isinstance(detail, Mapping):
+            detail = {}
+        timing = _trace_node_timing(detail)
+        node_facts = _trace_node_facts(node, detail)
+        action_identity = _trace_action_identity(identity)
+        trace_sample = {
+            "trace_id": trace_id,
+            "trace_sample_ref": trace_sample_ref,
+            "observed_time": {"timestamp_epoch_ms": query_timestamp},
+            **({"action_identity": action_identity} if action_identity else {}),
+        }
+        node_identity = {
+            key: identity[key]
+            for key in (
+                "bizSystemId",
+                "applicationId",
+                "actionId",
+                "actionGuid",
+                "actionType",
+                "requestType",
+            )
+            if identity.get(key) not in (None, "")
+        }
+        node_identity.update({
+            "traceId": trace_id,
+            "treeId": tree_id,
+            "queryTimestamp": query_timestamp,
+        })
         items.append(apply_action_contracts({
             "item_ref": f"trace-node-{len(items) + 1:04d}",
             "item_type": "trace_tree_node",
             "kind": "trace_tree_node",
-            "name": node.get("name") or node.get("method") or str(tree_id),
+            "name": detail.get("metricName") or node.get("name") or detail.get("method") or node.get("method") or str(tree_id),
             "source_run_id": source_run_id,
             "source_item_ref": source.get("item_ref"),
             "semantic_kind": semantic_kind,
             "scope": {"type": "trace_node", "trace_id": trace_id, "tree_id": tree_id},
-            "wire_identity": {"bizSystemId": business_system_id, "traceId": trace_id, "treeId": tree_id, "queryTimestamp": query_timestamp},
+            "wire_identity": node_identity,
             "source_refs": source_refs,
+            "trace_sample": trace_sample,
+            "observed_time": trace_sample["observed_time"],
+            "relationships": {
+                "parent_tree_id": parent_tree_id,
+                "child_tree_ids": child_tree_ids,
+            },
+            **({"timing": timing} if timing else {}),
+            **({"node": node_facts} if node_facts else {}),
         }, source_run_id=source_run_id))
     return items
+
+
+def _trace_action_identity(identity: Mapping[str, Any]) -> Dict[str, Any]:
+    return {
+        key: identity[key]
+        for key in (
+            "applicationId",
+            "actionId",
+            "actionGuid",
+            "actionType",
+            "requestType",
+        )
+        if identity.get(key) not in (None, "")
+    }
+
+
+def _trace_node_timing(detail: Mapping[str, Any]) -> Dict[str, Any]:
+    fields = (
+        ("duration", "totalTime", "ms"),
+        ("exclusive_duration", "exclTime", "ms"),
+        ("exclusive_share", "exclRatio", "percent"),
+    )
+    return {
+        name: {"value": detail[wire_field], "unit": unit, "wire_field": wire_field}
+        for name, wire_field, unit in fields
+        if isinstance(detail.get(wire_field), (int, float))
+        and not isinstance(detail.get(wire_field), bool)
+    }
+
+
+def _trace_node_facts(node: Mapping[str, Any], detail: Mapping[str, Any]) -> Dict[str, Any]:
+    values = {
+        "type": detail.get("metricType") or node.get("metricType"),
+        "metric_name": detail.get("metricName"),
+        "class": detail.get("clazz") or node.get("clazz"),
+        "method": detail.get("method") or node.get("method"),
+        "sql": detail.get("sql") or node.get("sql"),
+        "external_target": detail.get("externalTarget") or detail.get("target"),
+        "instance_id": detail.get("instanceId") or node.get("instanceId"),
+    }
+    return {key: value for key, value in values.items() if value not in (None, "")}
 
 
 def _call_tree_artifact(result: ExecutionResult, source: Dict[str, Any], source_run_id: str, current_run_id: str, time_context: Dict[str, Any]) -> Dict[str, Any]:
@@ -1220,18 +1348,21 @@ def _call_tree_artifact(result: ExecutionResult, source: Dict[str, Any], source_
     identity = dict(source.get("wire_identity", {}))
     node_items = _trace_node_items(
         data.get("treeNode") or [],
+        node_map=data.get("nodeMap") or {},
         identity=identity,
         query_timestamp=identity.get("queryTimestamp"),
         source=source,
         source_run_id=current_run_id,
         source_refs=_derived_from(result),
         semantic_kind=source.get("semantic_kind"),
+        trace_sample_ref=f"{source_run_id}/{source.get('item_ref')}",
     )
     return {
         "schema_version": 1,
         "kind": "call_tree",
         "status": "SUCCESS" if data else "EMPTY",
         "time_context": time_context,
+        "requested_time_context": time_context,
         "derived_from": _derived_from(result),
         "execution": _execution_metadata(result),
         "data": {"source_item": {"run_id": source_run_id, "item_ref": source.get("item_ref")}, "call_tree": data, "items": node_items},

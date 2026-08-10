@@ -22,7 +22,7 @@ tingyun can --from run-.../item-0007
 tingyun investigate --from run-.../item-0007 --action investigate_trace
 ```
 
-旧的 `--source-run-id + --source-item-ref` 仍作为输入兼容；它们不能与 `--from` 混用。所有新输出只生成 `--from`。Typed Ref 只是现有双字段身份的 canonical 表达，不改变底层 lineage，也不允许裸 ID 或名称猜测。
+旧的 `--source-run-id + --source-item-ref` 仍作为输入兼容；它们不能与 `--from` 混用。所有新输出只生成 `--from`。Typed Ref 只是现有双字段身份的 canonical 表达，不改变底层 lineage，也不允许裸 ID 或名称猜测。读取器接受旧版安全的非 `run-*` Run ID，但仍拒绝路径分隔符、绝对路径和目录穿越。
 
 ## 三类 Runtime Surface
 
@@ -32,7 +32,7 @@ tingyun investigate --from run-.../item-0007 --action investigate_trace
 
 ### Read / Navigate
 
-`status`、`run recent`、`run show`、`item show`、`can`、`inspect candidates` 全部本地执行：0 HTTP、0 新 Run、0 `runs.jsonl` 写入。`run recent` 可按 run type、status 和时间过滤；`run show` 通过 Item Catalog 返回有界 Item header；`item show` 返回稳定 Node View；`can` 只是同一 Transition projection 的子视图。正常导航无需先手工打开 manifest、coverage 与多个 Evidence 文件；Raw 仍可用于深度审计。
+`status`、`run recent`、`run show`、`item show`、`can`、`inspect candidates` 全部本地执行：0 HTTP、0 新 Run、0 `runs.jsonl` 写入。`run recent` 可按 run type、status 和时间过滤；`run show` 通过 Item Catalog 返回有界 Item header；`item show` 返回稳定 Node View；`can` 只是同一 Transition projection 的子视图。`requested_time_context` 表示查询窗口，`observed_time` 表示 Evidence 实体自身时间；两者不会互相代替。Navigation 固定输出 `AVAILABLE` 或带 reason 的 `NOT_AVAILABLE`，不使用 `null`。正常导航无需先手工打开 manifest、coverage 与多个 Evidence 文件；Raw 仍可用于深度审计。
 
 ### Optional deterministic local tools
 
@@ -47,6 +47,8 @@ Evidence Composition、System Model、verified URL render、严格 compare/valid
 - 当前 Runtime Registry 在读取时对不可变 Evidence 计算 Transition；旧 Run 不重写也能获得当前能力。
 - Transition 执行前重新校验 wire identity；`can` 只表示可执行，不表示推荐。
 - Advanced Source 每次只执行一个固定、有界、串行 READ recipe。
+- Alarm target 只有在已验证的 `$$application_instance` 类型下才投影 instance identity；application、transaction 与 server 不会被解释成 instance。
+- Call Tree Item 保留 exact node identity、父子关系与已验证的毫秒耗时事实；SQL、Snapshot、Exceptions、Stack 和 Logs 继续携带各自 Trace sample lineage。
 - 禁止 generic endpoint executor、自动 fan-out、写接口、LLM 和 workflow engine。
 
 ## 安装与配置

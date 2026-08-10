@@ -4,10 +4,12 @@ from pathlib import Path
 
 from tingyun_cli.commands import run_source_capability
 from tingyun_cli.config import Config
+from tingyun_cli.local_navigation import show_item
 from tingyun_cli.storage import RunStore
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "capture_2026_07_15"
+SEMANTIC_FIXTURES = Path(__file__).parent / "fixtures" / "semantic_polish"
 
 
 def _fixture(name):
@@ -219,6 +221,166 @@ def test_source_capability_alarm_detail_uses_alarm_identity_and_normalizes_detai
     assert item["source_run_id"] == receipt["run_id"]
 
 
+def test_alarm_detail_instance_target_projects_exact_instance_identity(tmp_path):
+    store = RunStore(tmp_path)
+    source_run_id = _write_item_run(store, {
+        "item_ref": "alarm-event-0001",
+        "kind": "alarm_event",
+        "wire_identity": {
+            "alarmEventId": "alarm-instance-1",
+            "bizSystemId": "biz-1",
+            "applicationId": "app-1",
+        },
+    })
+    response = json.loads(
+        (SEMANTIC_FIXTURES / "alarm_detail_instance.json").read_text()
+    )
+
+    receipt = run_source_capability(
+        store=store,
+        config=_config(tmp_path),
+        capability="alarm_detail",
+        source_run_id=source_run_id,
+        source_item_ref="alarm-event-0001",
+        time_context_value="last_30m",
+        transport=FakeTransport([response]),
+        clock=FakeClock(),
+    )
+
+    run_path = tmp_path / "runs" / receipt["run_id"]
+    item = json.loads(
+        (run_path / "evidence" / "alarm_detail.json").read_text()
+    )["data"]["items"][0]
+
+    assert item["identity"]["instance_id"] == "instance-2670"
+    assert item["wire_identity"]["instanceId"] == "instance-2670"
+    assert item["wire_identity"]["targetType"] == "$$application_instance"
+    assert item["target"] == {
+        "type": "INSTANCE",
+        "display": "example-instance",
+    }
+    assert item["alarm"] == {
+        "name": "heap-threshold",
+        "metric": "heap_used",
+        "code_index": "avg",
+        "policy_id": "policy-1",
+        "policy_check_mode": 1,
+        "product": "SERVER",
+        "trigger_time": 1000,
+        "recovery_time": 2000,
+    }
+    shown = show_item(
+        tmp_path, f"{receipt['run_id']}/alarm-detail-0001"
+    )
+    assert shown["identity"]["instanceId"] == "instance-2670"
+    assert {
+        row["transition_id"] for row in shown["transitions"]
+    } >= {
+        "source_agent_version",
+        "source_instance_cpu_chart",
+        "source_jvm_chart",
+    }
+    assert shown["facts"] == {
+        "alarm": item["alarm"],
+        "target": item["target"],
+    }
+
+    jvm_transport = FakeTransport([{"status": 200, "data": {}}])
+    jvm_receipt = run_source_capability(
+        store=store,
+        config=_config(tmp_path),
+        capability="jvm_chart",
+        source_run_id=receipt["run_id"],
+        source_item_ref="alarm-detail-0001",
+        time_context_value="last_30m",
+        transport=jvm_transport,
+        clock=FakeClock(),
+    )
+    assert jvm_receipt["status"] == "SUCCESS"
+    assert jvm_transport.requests[0]["body"]["instanceId"] == "instance-2670"
+
+
+def test_alarm_detail_application_target_does_not_invent_instance_identity(tmp_path):
+    store = RunStore(tmp_path)
+    source_run_id = _write_item_run(store, {
+        "item_ref": "alarm-event-0001",
+        "kind": "alarm_event",
+        "wire_identity": {"alarmEventId": "alarm-application-1"},
+    })
+    response = json.loads(
+        (SEMANTIC_FIXTURES / "alarm_detail_application.json").read_text()
+    )
+
+    receipt = run_source_capability(
+        store=store,
+        config=_config(tmp_path),
+        capability="alarm_detail",
+        source_run_id=source_run_id,
+        source_item_ref="alarm-event-0001",
+        time_context_value="last_30m",
+        transport=FakeTransport([response]),
+        clock=FakeClock(),
+    )
+
+    run_path = tmp_path / "runs" / receipt["run_id"]
+    item = json.loads(
+        (run_path / "evidence" / "alarm_detail.json").read_text()
+    )["data"]["items"][0]
+
+    assert item["target"] == {
+        "type": "APPLICATION",
+        "display": "example-application",
+    }
+    assert item["identity"]["instance_id"] is None
+    assert "instanceId" not in item["wire_identity"]
+
+
+def test_alarm_item_show_bounds_large_event_payload_to_key_summary(tmp_path):
+    store = RunStore(tmp_path)
+    source_run_id = _write_item_run(store, {
+        "item_ref": "alarm-event-0001",
+        "kind": "alarm_event",
+        "wire_identity": {"alarmEventId": "alarm-large-1"},
+    })
+    response = json.loads(
+        (SEMANTIC_FIXTURES / "alarm_detail_instance.json").read_text()
+    )
+    response["data"]["id"] = "alarm-large-1"
+    response["data"]["headers"] = {
+        "Authorization": "Bearer should-never-project",
+        "Cookie": "session=should-never-project",
+    }
+    response["data"]["alarmEventItems"] = [
+        {
+            "eventTraceId": f"event-{index}",
+            "startTime": 1000 + index,
+            "endTime": 2000 + index,
+        }
+        for index in range(1000)
+    ]
+
+    receipt = run_source_capability(
+        store=store,
+        config=_config(tmp_path),
+        capability="alarm_detail",
+        source_run_id=source_run_id,
+        source_item_ref="alarm-event-0001",
+        time_context_value="last_30m",
+        transport=FakeTransport([response]),
+        clock=FakeClock(),
+    )
+
+    shown = show_item(
+        tmp_path, f"{receipt['run_id']}/alarm-detail-0001"
+    )
+    assert shown["facts"]["alarm"]["trigger_time"] == 1000
+    assert shown["facts"]["alarm"]["recovery_time"] == 2999
+    assert shown["identity"]["eventItems"]["count"] == 1000
+    serialized = json.dumps(shown)
+    assert "should-never-project" not in serialized
+    assert len(serialized) < 10000
+
+
 def test_source_capability_alarm_metric_series_requires_detail_identity_and_preserves_series(tmp_path):
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
@@ -372,6 +534,11 @@ def test_source_capability_trace_exceptions_normalizes_exception_items(tmp_path)
             "traceId": "trace-129s",
             "queryTimestamp": 1000,
         },
+        "trace_sample": {
+            "trace_id": "trace-129s",
+            "trace_sample_ref": "run-trace-a/item-0001",
+            "observed_time": {"timestamp_epoch_ms": 1000},
+        },
     })
     transport = FakeTransport([_fixture("trace_exceptions.json")])
 
@@ -400,6 +567,8 @@ def test_source_capability_trace_exceptions_normalizes_exception_items(tmp_path)
     assert item["message"] == "example failure"
     assert item["stack"] == ["example.Service.call(Service.java:1)"]
     assert item["source_run_id"] == receipt["run_id"]
+    assert item["observed_time"] == {"timestamp_epoch_ms": 1000}
+    assert item["trace_sample"]["trace_sample_ref"] == "run-trace-a/item-0001"
 
 
 def test_source_capability_trace_stack_is_exact_node_scoped_and_bounded(tmp_path):
@@ -412,6 +581,11 @@ def test_source_capability_trace_stack_is_exact_node_scoped_and_bounded(tmp_path
             "treeId": "tree-error-1",
             "traceId": "trace-129s",
             "queryTimestamp": 1000,
+        },
+        "trace_sample": {
+            "trace_id": "trace-129s",
+            "trace_sample_ref": "run-trace-a/item-0001",
+            "observed_time": {"timestamp_epoch_ms": 1000},
         },
     })
     transport = FakeTransport([_fixture("trace_stack.json")])
@@ -440,6 +614,8 @@ def test_source_capability_trace_stack_is_exact_node_scoped_and_bounded(tmp_path
     assert item["item_type"] == "trace_stack"
     assert item["scope"] == {"type": "trace_node", "trace_id": "trace-129s", "tree_id": "tree-error-1"}
     assert item["frames"] == ["example.Service.call(Service.java:1)", "example.Controller.run(Controller.java:2)"]
+    assert item["observed_time"] == {"timestamp_epoch_ms": 1000}
+    assert item["trace_sample"]["trace_sample_ref"] == "run-trace-a/item-0001"
     assert artifact["execution"]["attempt_count"] == 1
 
 
