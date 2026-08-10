@@ -1,6 +1,6 @@
 # Advanced Source Command Reference
 
-Every command below is one explicit, bounded READ recipe that creates one immutable SOURCE Run. Prefer discovery through `item show` and `can`; use this file as the exhaustive namespace reference.
+Every command below is one explicit, bounded READ recipe that creates one immutable SOURCE Run. Prefer discovery through `item show` and `can`; the generated kind/identity/parameter contract is [`transitions.md`](transitions.md), while this file is the exhaustive parser namespace reference.
 
 All identity-bound forms accept either:
 

@@ -35,6 +35,27 @@ def test_depth_promotion_matrix_cli_returns_qualified_json():
     assert output["capabilities"]["read_error_timeseries"]["runtime_status"] == "ADVANCED_READ_ONLY"
 
 
+def test_deprecated_depth_commands_are_hidden_from_default_help(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["depth", "--help"])
+
+    help_text = capsys.readouterr().out
+    assert exc.value.code == 0
+    assert "trace-url" in help_text
+    assert "evidence-compile" in help_text
+    for command in (
+        "trace-candidates",
+        "select-trace",
+        "narrow-window",
+        "triage-path",
+        "locate-peak",
+        "cluster-errors",
+        "analyze-external",
+        "workflow-plan",
+    ):
+        assert command not in help_text
+
+
 def test_depth_select_trace_cli_uses_explicit_strategy_and_provenance(tmp_path):
     candidates_path = tmp_path / "trace-candidates.json"
     candidates_path.write_text(json.dumps({
@@ -53,6 +74,7 @@ def test_depth_select_trace_cli_uses_explicit_strategy_and_provenance(tmp_path):
     assert output["selected"]["trace_id"] == "slow"
     assert output["selected"]["selection"]["strategy"] == "slowest"
     assert output["deprecation"]["status"] == "DEPRECATED_COMPATIBILITY_ENTRY"
+    assert output["deprecation"]["removal_target"] == "v2"
 
 
 def test_depth_narrow_and_triage_cli_are_local_json_views(tmp_path):

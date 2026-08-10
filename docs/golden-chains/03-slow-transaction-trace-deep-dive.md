@@ -12,7 +12,7 @@
 
 1. `investigate_trace` → Trace summary/topology/exceptions。
 2. `investigate --action inspect_call_tree` → 调用树（trace_tree_node items，每个带 treeId/traceId/bizSystemId/queryTimestamp）。
-3. 按节点类型下钻（available_actions 引导，禁止猜节点）：
+3. 按节点类型下钻（当前 Runtime Transitions 引导，禁止猜节点）：
    - SQL/execute 节点 → `source trace-sql-info`
    - 异常节点 → `source trace-exceptions`
    - 慢方法节点 → `source trace-stack`
@@ -40,7 +40,6 @@
 
 ## BLOCKED / EMPTY / PARTIAL
 
-- 用普通 Trace item 调 trace-sql-info → BLOCKED（SOURCE_IDENTITY_INCOMPLETE），必须先 inspect_call_tree。
+- 用普通 Trace item 调 trace-sql-info → BLOCKED（SOURCE_IDENTITY_INCOMPLETE），必须先 inspect_call_tree，并从 Call Tree Run 的 `trace_tree_node` 继续。
 - trace-sql-info EMPTY → 该节点无 SQL 文本，不是失败。
 - 若当前样例 Trace 无 SQL 节点：不扫描；用 fixture 锁定请求/归一化，在线记录为"未找到合适 canary"。
-

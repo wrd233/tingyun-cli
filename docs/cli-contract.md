@@ -59,9 +59,7 @@ tingyun collect --from run-.../item-0001 --time-context last_30m
 tingyun investigate --from run-.../item-0001 --action investigate_trace
 ```
 
-Action 必须 exact 出现在 Source Item 的 `available_actions` 中。
-
-`action_contracts` 是同一可执行面的 machine-readable 扩展，声明 surface、精确输入和逻辑请求预算；`action_blockers` 解释 withheld Action。它们不改变旧 `available_actions` 的执行校验，也不会自动执行 Action。
+Action 必须由当前 Runtime Registry 对 Source Item 动态投影为 `AVAILABLE`。旧 Run 中持久化的 `available_actions`、`action_contracts` 与 `action_blockers` 只作为输入兼容数据，不授权执行，也不能覆盖当前 identity/semantic predicate。
 
 CLI 还会在发起 HTTP 前重新校验该 Action 的必要 wire identity：
 
@@ -80,13 +78,13 @@ This is a UX abstraction only. It does not permit naked wire IDs, name lookup or
 
 ```bash
 tingyun status
-tingyun run recent --limit 20
-tingyun run show run-...
+tingyun run recent --run-type COLLECT --status SUCCESS --since 2026-08-10T00:00:00Z --limit 20
+tingyun run show run-... --item-preview 3
 tingyun item show --from run-.../item-0001
 tingyun can --from run-.../item-0001
 ```
 
-All are machine-readable, 0 HTTP, 0 new Run, 0 `.inflight`, 0 index writes and 0 Run mutation. They do not load or print auth values. `run recent` is index-first and tolerant of a malformed entry; `run show` returns bounded Artifact summaries; `item show` only searches Manifest-declared Evidence Artifacts and reports ambiguity; `can` projects existing actions/contracts/blockers without recommendation.
+All are machine-readable, 0 HTTP, 0 new Run, 0 `.inflight`, 0 index writes and 0 Run mutation. They do not load or print auth values. `run recent` is index-first with bounded filters and is tolerant of a malformed entry; `run show` returns bounded Artifact and Item summaries; `item show` only searches Manifest-declared Evidence Artifacts, reports ambiguity, and separates identity/display/facts/lineage/time/navigation; `can` returns the exact same current Transition projection without recommendation. These three views expose `schema_version: 2`, Runtime version, and Transition contract version where applicable.
 
 ## Inspect
 
@@ -104,13 +102,13 @@ tingyun inspect candidates filter --run-id run-... --metric error_rate --operato
 
 ## Advanced Source
 
-`source` 子命令见 README。除 `alarm-events` 外都要求 `source_run_id + source_item_ref`；身份、时间、capability、auth 全部在 Live Lock 前校验。每次 recipe 的 `expected_logical_request_count = 1`，Manifest `live_request_count` 记录 retry/auth replay 后的实际 attempts。
+`source` 子命令见 README。`alarm-events`、`alarm-rules`、`alarm-config-catalog`、`alarm-summary` 和 `apm-profiles` 是不要求 Item ref 的 Global bounded recipes；其余命令要求 canonical `--from` 或兼容的 `source_run_id + source_item_ref`。身份、时间、capability、auth 全部在 Live Lock 前校验。每次 recipe 的 `expected_logical_request_count = 1`，Manifest `live_request_count` 记录 retry/auth replay 后的实际 attempts。
 
 SOURCE Run 使用现有目录布局和状态语义。response ranking 可在完整、精确、已验证 identity 下暴露 `investigate_trace`；error/throughput ranking 不继承 responseList 的 Trace lineage。`trace-exceptions` 与 `trace-stack` 只接受 exact `trace_tree_node`，各执行一个逻辑请求；普通 Trace 和自动 fan-out 都会在 HTTP 前阻塞。
 
 ## Optional deterministic local tools and deprecated compatibility entries
 
-`depth` 命令只读输入 JSON并输出确定性 JSON。它们不创建 data root、Run 或 index，不访问 token/HTTP。Verified URL、strict compare/diff、Trace semantic assessment、Evidence Composition 和 System Model 保留为 Optional tools。Selection/window/triage/clustering/external analysis/workflow-plan 入口仅为兼容保留，输出 `DEPRECATED_COMPATIBILITY_ENTRY`；新 Agent 应使用 Evidence 和 Golden Chain guidance。
+`depth` 命令只读输入 JSON并输出确定性 JSON。它们不创建 data root、Run 或 index，不访问 token/HTTP。Verified URL、strict compare/diff、Trace semantic assessment、Evidence Composition 和 System Model 保留为 Optional tools。Selection/window/triage/clustering/external analysis/workflow-plan 入口仅为兼容保留、默认帮助隐藏，输出 `DEPRECATED_COMPATIBILITY_ENTRY` 与 `removal_target: v2`；新 Agent 应使用 Evidence 和 Golden Chain guidance。
 
 `system-model-compile/validate/diff` 也属于 Local Depth。Compile 只读取显式 Run refs 和其声明 Artifact，输出独立快照目录；Validate/Diff 不加载 transport。System Model diff 的缺失语义固定为 `NOT_OBSERVED_IN_AFTER_INPUTS`。
 

@@ -11,11 +11,12 @@
 ## 默认第一步
 
 1. `discover` → 得到 bizSystemId。
-2. `collect --source-run-id <discovery> --source-item-ref <candidate>` → 拓扑、性能、候选对象（3 个逻辑请求，不可变 Run）。
+2. `run show <discovery>` / `can --from <discovery/candidate>` → 确认 `collect` Transition。
+3. `collect --from <discovery/candidate> --time-context <window>` → 拓扑、性能、候选对象（3 个逻辑请求，不可变 Run）。
 
 ## 依据证据选择下一步（条件调用）
 
-- 读 `topology.json`：找出高吞吐/高响应/多出边的应用 → 对少数关键应用执行下面分支，**不要全量**。
+- 先用 `run show` / `item show` 阅读有界 Node View；只有深度审计才直接打开 `topology.json`。找出少数关键应用执行下面分支，**不要全量**。
 - 应用技术属性：`source application-info`（需 candidate item 的 applicationId）→ 语言/技术栈/展示名。
 - 实例分布：`source application-instances` → instanceId 列表（后续 JVM/CPU/Agent 必须从这里拿身份）。
 - 外部依赖：`source external-calls`。
@@ -49,4 +50,3 @@
 - applicationId 缺失 → BLOCKED（SOURCE_IDENTITY_INCOMPLETE），回到 collect 产物取 identity。
 - health-windows EMPTY → 该窗口无健康事件，不强行扩大窗口。
 - PARTIAL collect → 逐个读取 artifact status，保留成功证据。
-

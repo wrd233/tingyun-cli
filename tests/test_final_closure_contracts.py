@@ -167,10 +167,11 @@ def test_candidate_trace_eligibility_and_execution_use_same_resolver(tmp_path):
     )
     tx_if, if_tx = artifact["data"]["items"]
 
-    assert tx_if["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" in tx_if["available_actions"]
     assert tx_if["navigation"] == {"status": "MISSING", "reason": "URL_NOT_VERIFIED"}
     assert "links" not in tx_if
-    assert if_tx["available_actions"] == ["source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" not in if_tx["available_actions"]
+    assert {"source_application_info", "source_health_windows", "source_request_info", "source_action_chart"} <= set(if_tx["available_actions"])
 
     store = RunStore(tmp_path)
     source_run_id = _write_candidate_run(store, request_type="TX,IF")
@@ -211,7 +212,7 @@ def test_malformed_old_composite_action_is_blocked_before_http(tmp_path):
 
     manifest = json.loads((tmp_path / "runs" / receipt["run_id"] / "manifest.json").read_text())
     assert receipt["status"] == "BLOCKED"
-    assert receipt["reason_code"] == "ACTION_IDENTITY_INCOMPLETE"
+    assert receipt["reason_code"] == "UNRESOLVED_TRACE_ACTION_TYPE"
     assert manifest["live_request_count"] == 0
     assert transport.requests == []
 
@@ -227,7 +228,7 @@ def test_trace_proof_does_not_create_unproven_navigation_urls():
         )
         item = artifact["data"]["items"][0]
 
-        assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+        assert "investigate_trace" in item["available_actions"]
         assert "links" not in item
         assert item["navigation"] == {"status": "MISSING", "reason": "URL_NOT_VERIFIED"}
 

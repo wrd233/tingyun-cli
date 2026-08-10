@@ -46,7 +46,8 @@ def _can(root, run_id, item_ref):
     shown = _run_cli(["--data-root", str(root), "item", "show", "--from", typed])
     projected = _run_cli(["--data-root", str(root), "can", "--from", typed])
     assert shown["actual_request_count"] == projected["actual_request_count"] == 0
-    return {row["action"] for row in projected["can"]}
+    assert shown["transitions"] == projected["transitions"]
+    return {row["transition_id"] for row in projected["transitions"]}
 
 
 def test_business_system_understanding_chain_navigates_candidate_without_file_archaeology(tmp_path):

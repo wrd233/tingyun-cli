@@ -149,7 +149,7 @@ def test_trace_locate_request_shape():
 def test_trace_locate_requires_error_trace_identity(tmp_path):
     store, receipt = _run(tmp_path, "trace_locate", source=SOURCE)
     assert receipt["status"] == "BLOCKED"
-    assert receipt["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+    assert receipt["reason_code"] == "SOURCE_TRANSITION_NOT_AVAILABLE"
 
 
 def test_trace_locate_resolves_trace_id_and_detail_url(tmp_path):

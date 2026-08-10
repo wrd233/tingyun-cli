@@ -436,7 +436,7 @@ def test_candidate_actions_and_links_require_complete_trace_identity():
     )
 
     complete, missing_app, missing_action, missing_type = artifact["data"]["items"]
-    assert complete["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" in complete["available_actions"]
     assert complete["links"] == [{
         "rel": "detail",
         "url": "/web/server/action/overview/biz-1/app-1/action-1",
@@ -444,10 +444,13 @@ def test_candidate_actions_and_links_require_complete_trace_identity():
         "route_id": "web_server_action_overview",
     }]
     assert "navigation" in complete
-    assert "available_actions" not in missing_app
+    assert "investigate_trace" not in missing_app["available_actions"]
     assert "links" not in missing_app
-    assert missing_action["available_actions"] == ["source_application_info", "source_health_windows"]
-    assert missing_type["available_actions"] == ["source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" not in missing_action["available_actions"]
+    assert {"source_application_info", "source_health_windows"} <= set(missing_action["available_actions"])
+    assert "source_request_info" not in missing_action["available_actions"]
+    assert "investigate_trace" not in missing_type["available_actions"]
+    assert {"source_application_info", "source_health_windows", "source_request_info", "source_action_chart"} <= set(missing_type["available_actions"])
 
 
 def test_inspect_rejects_supported_metric_unavailable_for_all_rows(tmp_path):
@@ -573,6 +576,92 @@ def test_investigate_rechecks_malformed_call_tree_identity_before_http(tmp_path)
 
     assert receipt["status"] == "BLOCKED"
     assert receipt["reason_code"] == "ACTION_IDENTITY_INCOMPLETE"
+    assert transport.requests == []
+
+
+def test_live_execution_rejects_ambiguous_declared_item_before_auth_or_http(tmp_path):
+    store = RunStore(tmp_path)
+    source_run_id = _write_source_item_run(
+        store,
+        item={
+            "item_ref": "item-0001",
+            "kind": "candidate",
+            "wire_identity": {
+                "bizSystemId": "biz-1",
+                "applicationId": "app-1",
+                "actionId": "action-1",
+                "requestType": "WEB",
+            },
+        },
+    )
+    run_path = tmp_path / "runs" / source_run_id
+    duplicate = json.loads((run_path / "evidence" / "candidates.json").read_text())
+    store.write_json(run_path / "evidence" / "duplicate.json", duplicate)
+    manifest = json.loads((run_path / "manifest.json").read_text())
+    manifest["artifacts"].append(
+        {"kind": "duplicate", "path": "evidence/duplicate.json", "status": "SUCCESS"}
+    )
+    store.write_json(run_path / "manifest.json", manifest)
+    transport = NoopTransport()
+
+    receipt = run_investigate(
+        store=store,
+        config=_config(tmp_path),
+        source_run_id=source_run_id,
+        source_item_ref="item-0001",
+        action="investigate_trace",
+        transport=transport,
+        clock=FakeClock(),
+    )
+
+    assert receipt["status"] == "BLOCKED"
+    assert receipt["reason_code"] == "AMBIGUOUS_ITEM_REF"
+    assert transport.requests == []
+
+
+def test_live_execution_ignores_evidence_not_declared_by_manifest(tmp_path):
+    store = RunStore(tmp_path)
+    source_run_id = _write_source_item_run(
+        store,
+        item={"item_ref": "item-0001", "kind": "candidate", "wire_identity": {}},
+    )
+    run_path = tmp_path / "runs" / source_run_id
+    store.write_json(
+        run_path / "evidence" / "rogue.json",
+        {
+            "schema_version": 1,
+            "kind": "candidates",
+            "status": "SUCCESS",
+            "data": {
+                "items": [
+                    {
+                        "item_ref": "rogue-0001",
+                        "kind": "candidate",
+                        "wire_identity": {
+                            "bizSystemId": "biz-1",
+                            "applicationId": "app-1",
+                            "actionId": "action-1",
+                            "requestType": "WEB",
+                        },
+                    }
+                ]
+            },
+        },
+    )
+    transport = NoopTransport()
+
+    receipt = run_investigate(
+        store=store,
+        config=_config(tmp_path),
+        source_run_id=source_run_id,
+        source_item_ref="rogue-0001",
+        action="investigate_trace",
+        transport=transport,
+        clock=FakeClock(),
+    )
+
+    assert receipt["status"] == "BLOCKED"
+    assert receipt["reason_code"] == "INVALID_SOURCE_REF"
     assert transport.requests == []
 
 

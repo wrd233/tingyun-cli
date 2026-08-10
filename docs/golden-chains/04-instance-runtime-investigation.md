@@ -11,10 +11,11 @@
 ## 默认第一步
 
 1. 选择 1 个（或明确对比时少数几个）instance item。
-2. `source jvm-chart --chart heap`（Used/Committed/Max + min/max/avg）。
-3. `source instance-cpu-chart`。
-4. `source jvm-chart --chart gc`、`--chart threads`。
-5. `source agent-version`。
+2. `can --from <source-run/instance>`，确认 exact instance identity 下的 JVM/CPU/Agent Transitions。
+3. `source jvm-chart --from <source-run/instance> --chart heap`（Used/Committed/Max + min/max/avg）。
+4. `source instance-cpu-chart --from <source-run/instance>`。
+5. `source jvm-chart --from <source-run/instance> --chart gc|threads`。
+6. `source agent-version --from <source-run/instance>`。
 
 ## 多实例对比规则
 
@@ -36,4 +37,3 @@
 
 - 非 instance item → BLOCKED。
 - 某 chart EMPTY（如 GC 无数据）→ 保留原始空语义，不推断。
-

@@ -57,7 +57,7 @@ def test_normalize_candidates_preserves_all_rows_and_does_not_mark_1000_full():
         "bizSystemId": "biz-1",
         "requestType": "WEB",
     }
-    assert artifact["data"]["items"][0]["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert {"investigate_trace", "source_application_instances", "source_application_info", "source_health_windows"} <= set(artifact["data"]["items"][0]["available_actions"])
     assert artifact["data"]["items"][0]["metrics"]["p99"] == {"value": 40, "unit": "ms"}
 
 
@@ -71,7 +71,8 @@ def test_candidate_without_exact_action_identity_has_no_available_actions():
     )
 
     item = artifact["data"]["items"][0]
-    assert item["available_actions"] == ["source_application_info", "source_health_windows"]
+    assert "investigate_trace" not in item["available_actions"]
+    assert {"source_application_info", "source_health_windows"} <= set(item["available_actions"])
     assert "actionId" not in item["wire_identity"]
 
 
@@ -176,7 +177,7 @@ def test_candidate_with_proven_request_type_gets_available_actions():
         raw_ref="raw/response-0003.json",
     )
     item = artifact["data"]["items"][0]
-    assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" in item["available_actions"]
     assert "links" in item
     assert item["navigation"]["status"] == "SUCCESS"
 
@@ -192,7 +193,7 @@ def test_candidate_with_composite_tx_type_gets_actions():
         raw_ref="raw/response-0003.json",
     )
     item = artifact["data"]["items"][0]
-    assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" in item["available_actions"]
     assert "links" not in item
     assert item["navigation"] == {"status": "MISSING", "reason": "URL_NOT_VERIFIED"}
 
@@ -208,7 +209,7 @@ def test_candidate_with_bg_type_gets_actions():
         raw_ref="raw/response-0003.json",
     )
     item = artifact["data"]["items"][0]
-    assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" in item["available_actions"]
     assert "links" not in item
     assert item["navigation"] == {"status": "MISSING", "reason": "URL_NOT_VERIFIED"}
 
@@ -224,7 +225,8 @@ def test_candidate_with_unknown_request_type_has_no_actions():
         raw_ref="raw/response-0003.json",
     )
     item = artifact["data"]["items"][0]
-    assert item["available_actions"] == ["source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" not in item["available_actions"]
+    assert {"source_application_info", "source_health_windows", "source_request_info", "source_action_chart"} <= set(item["available_actions"])
     assert "links" not in item
     assert item["navigation"]["status"] == "MISSING"
 

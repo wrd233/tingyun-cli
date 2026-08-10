@@ -28,7 +28,7 @@ def _write_discovery_run(store):
     })
     store.finalize_run(
         run,
-        manifest={"schema_version": 1, "run_id": run.run_id, "run_type": "DISCOVERY", "overall": "SUCCESS", "artifacts": [], "coverage_ref": "coverage.json", "live_request_count": 1},
+        manifest={"schema_version": 1, "run_id": run.run_id, "run_type": "DISCOVERY", "overall": "SUCCESS", "artifacts": [{"kind": "targets", "path": "evidence/targets.json", "status": "SUCCESS"}], "coverage_ref": "coverage.json", "live_request_count": 1},
         coverage={"schema_version": 1, "overall": "SUCCESS", "artifacts": {}},
     )
     return run.run_id

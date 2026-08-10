@@ -144,6 +144,60 @@ def test_run_recent_reports_unindexed_old_run_without_scanning_raw(tmp_path):
     assert output["warnings"] == [{"reason_code": "UNINDEXED_RUN_DIRECTORY", "run_id": "run-old"}]
 
 
+def test_run_recent_filters_only_the_control_plane_index(tmp_path):
+    store = RunStore(tmp_path)
+    first = _finalize(store, command="discover", run_type="DISCOVERY", overall="SUCCESS", items=[])
+    second = _finalize(store, command="collect", run_type="COLLECT", overall="PARTIAL", items=[])
+    third = _finalize(store, command="source", run_type="SOURCE", overall="BLOCKED", items=[])
+    lines = [json.loads(line) for line in store.index_path.read_text().splitlines()]
+    for row, timestamp in zip(
+        lines,
+        ["2026-08-01T00:00:00Z", "2026-08-05T00:00:00Z", "2026-08-10T00:00:00Z"],
+    ):
+        row["timestamp"] = timestamp
+    store.index_path.write_text("".join(json.dumps(row) + "\n" for row in lines))
+
+    _, output = _run_cli(
+        [
+            "--data-root",
+            str(tmp_path),
+            "run",
+            "recent",
+            "--run-type",
+            "COLLECT",
+            "--status",
+            "PARTIAL",
+            "--since",
+            "2026-08-04T00:00:00Z",
+            "--limit",
+            "1",
+        ]
+    )
+
+    assert [row["run_id"] for row in output["runs"]] == [second.run_id]
+    assert first.run_id not in json.dumps(output)
+    assert third.run_id not in json.dumps(output)
+
+
+@pytest.mark.parametrize(
+    ("args", "reason_code"),
+    [
+        (["run", "recent", "--since", "2026-08-10T00:00:00"], "INVALID_SINCE"),
+        (["run", "recent", "--limit", "0"], "INVALID_LIMIT"),
+        (["run", "show", "run-missing", "--item-preview", "11"], "INVALID_ITEM_PREVIEW"),
+    ],
+)
+def test_bounded_navigation_options_fail_locally_without_side_effects(
+    tmp_path, args, reason_code
+):
+    _, output = _run_cli(["--data-root", str(tmp_path), *args])
+
+    assert output["status"] == "LOCAL_ERROR"
+    assert output["reason_code"] == reason_code
+    assert output["actual_request_count"] == 0
+    assert not (tmp_path / ".inflight").exists()
+
+
 @pytest.mark.parametrize("kind", ["business_system_candidate", "candidate", "trace", "trace_tree_node", "instance", "alarm_event", "source_item"])
 def test_item_show_supports_declared_evidence_item_kinds(tmp_path, kind):
     store = RunStore(tmp_path)
@@ -164,20 +218,18 @@ def test_item_show_supports_declared_evidence_item_kinds(tmp_path, kind):
 
     _, output = _run_cli(["--data-root", str(tmp_path), "item", "show", "--from", f"{run.run_id}/item-0001"])
     assert output["status"] == "SUCCESS"
-    assert output["item"]["kind"] == kind
-    assert output["item"]["evidence_ref"] == "evidence/items.json"
-    assert "token" not in output["item"]["identity"]
-    assert output["item"]["source_lineage"]["declaring_run_id"] == run.run_id
+    assert output["schema_version"] == 2
+    assert output["kind"] == kind
+    assert output["evidence_ref"] == "evidence/items.json"
+    assert "token" not in output["identity"]
+    assert output["lineage"]["declaring_run_id"] == run.run_id
     assert "must-not-print" not in json.dumps(output)
 
     _, can = _run_cli(["--data-root", str(tmp_path), "can", "--from", f"{run.run_id}/item-0001"])
-    assert can["can"] == [{
-        "action": "investigate_trace",
-        "surface": "CORE_LIVE",
-        "logical_request_budget": 1,
-        "input": {"from": f"{run.run_id}/item-0001"},
-    }]
-    assert can["blocked"][0]["input"] == {"from": f"{run.run_id}/item-0001"}
+    assert can["schema_version"] == 2
+    assert can["transitions"] == output["transitions"]
+    assert can["blocked_transitions"] == output["blocked_transitions"]
+    assert "must-not-print" not in json.dumps(can)
 
 
 def test_item_show_reports_missing_and_ambiguous_refs(tmp_path):
@@ -196,6 +248,106 @@ def test_item_show_reports_missing_and_ambiguous_refs(tmp_path):
     assert ambiguous["reason_code"] == "AMBIGUOUS_ITEM_REF"
 
 
+@pytest.mark.parametrize("escape_mode", ["traversal", "symlink"])
+def test_item_catalog_rejects_declared_artifact_path_escape(tmp_path, escape_mode):
+    store = RunStore(tmp_path)
+    run = _finalize(store, items=[{"item_ref": "item-0001", "kind": "candidate"}])
+    run_path = tmp_path / "runs" / run.run_id
+    manifest_path = run_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if escape_mode == "traversal":
+        manifest["artifacts"][0]["path"] = "evidence/../secret.json"
+    else:
+        outside = tmp_path / "outside.json"
+        outside.write_text('{"data":{"items":[]}}', encoding="utf-8")
+        escaped = run_path / "evidence" / "escaped.json"
+        escaped.symlink_to(outside)
+        manifest["artifacts"][0]["path"] = "evidence/escaped.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    _, output = _run_cli(["--data-root", str(tmp_path), "run", "show", run.run_id])
+
+    assert output["status"] == "LOCAL_ERROR"
+    assert output["reason_code"] == "UNSAFE_ARTIFACT_REF"
+
+
+def test_item_catalog_rejects_manifest_run_identity_mismatch(tmp_path):
+    store = RunStore(tmp_path)
+    run = _finalize(store, items=[{"item_ref": "item-0001", "kind": "candidate"}])
+    manifest_path = tmp_path / "runs" / run.run_id / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["run_id"] = "run-different"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    _, output = _run_cli(["--data-root", str(tmp_path), "run", "show", run.run_id])
+
+    assert output["status"] == "LOCAL_ERROR"
+    assert output["reason_code"] == "RUN_ID_MISMATCH"
+
+
+@pytest.mark.parametrize("escape_mode", ["absolute", "traversal", "symlink"])
+def test_run_show_rejects_coverage_ref_path_escape(tmp_path, escape_mode):
+    store = RunStore(tmp_path)
+    run = _finalize(store, items=[])
+    run_path = tmp_path / "runs" / run.run_id
+    manifest_path = run_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if escape_mode == "absolute":
+        manifest["coverage_ref"] = "/etc/passwd"
+    elif escape_mode == "traversal":
+        manifest["coverage_ref"] = "../../outside.json"
+    else:
+        outside = tmp_path / "outside-coverage.json"
+        outside.write_text("{}", encoding="utf-8")
+        link = run_path / "coverage-link.json"
+        link.symlink_to(outside)
+        manifest["coverage_ref"] = "coverage-link.json"
+    store.write_json(manifest_path, manifest)
+
+    _, output = _run_cli(["--data-root", str(tmp_path), "run", "show", run.run_id])
+
+    assert output["status"] == "LOCAL_ERROR"
+    assert output["reason_code"] == "UNSAFE_COVERAGE_REF"
+
+
+def test_run_show_sanitizes_every_manifest_and_artifact_projection(tmp_path):
+    store = RunStore(tmp_path)
+    run = _finalize(
+        store,
+        items=[
+            {
+                "item_ref": "item-0001",
+                "kind": "business_system_candidate",
+                "display_name": "Bearer item-secret",
+                "wire_identity": {"bizSystemId": "biz-1"},
+            }
+        ],
+    )
+    run_path = tmp_path / "runs" / run.run_id
+    manifest_path = run_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["coverage_ref"] = "Bearer coverage-secret"
+    manifest["artifacts"][0]["kind"] = "Bearer artifact-secret"
+    manifest["artifacts"][0]["status"] = "X-API-Key: manifest-secret"
+    store.write_json(manifest_path, manifest)
+    artifact_path = run_path / "evidence" / "items.json"
+    artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+    artifact["status"] = "sessionToken=artifact-status-secret"
+    store.write_json(artifact_path, artifact)
+
+    _, output = _run_cli(["--data-root", str(tmp_path), "run", "show", run.run_id])
+    serialized = json.dumps(output)
+
+    for secret in (
+        "item-secret",
+        "coverage-secret",
+        "artifact-secret",
+        "manifest-secret",
+        "artifact-status-secret",
+    ):
+        assert secret not in serialized
+
+
 def test_run_show_bounds_candidate_output_and_exposes_partial_status(tmp_path):
     store = RunStore(tmp_path)
     items = [{"item_ref": f"item-{index:04d}", "kind": "candidate", "name": "x" * 1000} for index in range(200)]
@@ -207,6 +359,28 @@ def test_run_show_bounds_candidate_output_and_exposes_partial_status(tmp_path):
     assert "x" * 100 not in json.dumps(output)
 
 
+def test_run_show_skips_malformed_historical_item_ref_with_warning(tmp_path):
+    store = RunStore(tmp_path)
+    run = _finalize(
+        store,
+        items=[
+            {"item_ref": "bad/ref", "kind": "candidate"},
+            {"item_ref": "item-0002", "kind": "application_info"},
+        ],
+    )
+
+    _, output = _run_cli(["--data-root", str(tmp_path), "run", "show", run.run_id])
+
+    assert output["status"] == "SUCCESS"
+    assert output["artifacts"][0]["item_count"] == 2
+    assert [row["ref"] for row in output["artifacts"][0]["preview"]] == [
+        f"{run.run_id}/item-0002"
+    ]
+    assert {warning["reason_code"] for warning in output["warnings"]} == {
+        "MALFORMED_ITEM_REF"
+    }
+
+
 @pytest.mark.parametrize("overall", ["SUCCESS", "BLOCKED", "INTERRUPTED"])
 def test_run_show_preserves_run_status_semantics(tmp_path, overall):
     store = RunStore(tmp_path)
@@ -215,7 +389,7 @@ def test_run_show_preserves_run_status_semantics(tmp_path, overall):
     assert output["run"]["overall"] == overall
 
 
-def test_can_projects_old_evidence_without_inventing_contract(tmp_path):
+def test_can_prioritizes_current_registry_over_unverifiable_historical_declaration(tmp_path):
     store = RunStore(tmp_path)
     run = _finalize(store, items=[{
         "item_ref": "item-0001",
@@ -223,9 +397,12 @@ def test_can_projects_old_evidence_without_inventing_contract(tmp_path):
         "available_actions": ["investigate_trace"],
     }])
     _, output = _run_cli(["--data-root", str(tmp_path), "can", "--from", f"{run.run_id}/item-0001"])
-    assert output["can"][0]["action"] == "investigate_trace"
-    assert output["can"][0]["surface"] == "UNKNOWN"
-    assert output["can"][0]["contract_status"] == "LEGACY_UNDECLARED"
+    assert output["schema_version"] == 2
+    assert output["transitions"] == []
+    investigate = next(
+        row for row in output["blocked_transitions"] if row["transition_id"] == "investigate_trace"
+    )
+    assert investigate["reason_code"] == "ACTION_IDENTITY_INCOMPLETE"
 
 
 def test_status_is_local_secret_safe_and_does_not_freeze_stale_inflight(tmp_path, monkeypatch):
@@ -237,6 +414,7 @@ def test_status_is_local_secret_safe_and_does_not_freeze_stale_inflight(tmp_path
     assert output["auth"] == "CONFIGURED"
     assert output["runs"]["count"] == 1
     assert output["inflight"]["stale_run_ids"] == [stale.run_id]
+    assert "research_index" not in output
     assert stale.path.exists()
     assert "never-print-this" not in json.dumps(output)
 

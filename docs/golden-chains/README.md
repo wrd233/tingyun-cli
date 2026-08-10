@@ -14,15 +14,16 @@
 - 身份优先：只用 wire identity（bizSystemId/applicationId/instanceId/traceId/treeId/queryTimestamp）连接对象；绝不按名称、IP 文本或展示顺序猜。
 - 时间对齐：同对象、重叠窗口；不跨实例比较曲线。
 - 条件调用：链路中的 source 按证据选择，不是全部执行。
+- Registry 导航：每次先读 `run show` / `item show` / `can` 的当前 Transition；不信任旧 Run 内持久化 action fields，也不把 `can` 当推荐。
 - 终态明确：证据足以回答问题时停止；无法证明的部分明确标为"需人工确认"。
 
 在线请求账本见 `../history/validation/2026-08-04-golden-chain-canary-ledger.md`；当前状态见 `../../validation/current-status.md`。
 
-## 已评估但未接入（2026-08-04）
+## 证据边界记录（2026-08-04，后续 Runtime promotion 以 Current Truth 为准）
 
 - **health-traces（命名与语义）**：`health/simpleTrace` 经 capture 与在线 canary 证实返回健康状态窗口而非代表性 Trace，因此实现为 `health-windows`；代表 Trace 入口继续由 `recent-requests` + `investigate` 承担。
-- **error/smart/\***：智能错误分析家族观察充分，但现有 `recent-requests`（error ranking）+ `investigate` + `trace-exceptions` 已能覆盖"错误聚合 → 错误事务 → Trace → 异常栈"主路径；本轮不写 Runtime 代码，保留研究协议建议。
+- **error/smart/\***：后续已按单 recipe 晋升为 Advanced Source，但它们仍只是 Evidence-only 输出，不替代 Candidate → Trace → Call Tree 主路径。
 - **trace-sql-info 的耗时/数据源字段**：平台响应只含 SQL 文本，不含耗时与数据源；归一化如实保留，不虚构字段。
 - **trace-snapshot-info 的命名**：响应实为 Trace 请求上下文（真实 URL/实例/耗时/线程/参数），不是 JVM 快照；归一化按证据命名。
 - **poolInfo / traceSqlInfo 之外的深潜接口**：观察次数少或语义重复，保持研究协议，不强行实现。
-- **alarm-summary**：不机械组合 `triggerChartState/countState` 为单命令；如未来需要告警态势，再按证据单独评估。
+- **alarm-summary**：后续已按 `--chart trigger|count` 显式变体晋升；两个变体仍是独立有界请求语义，不做隐式组合。

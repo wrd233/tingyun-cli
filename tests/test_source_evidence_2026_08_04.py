@@ -126,7 +126,7 @@ def test_application_instances_uses_instance_select_and_normalizes_rows(tmp_path
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "business_system_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1060", "applicationId": "1615"},
     })
     transport = FakeTransport([_fixture("instance_select.json")])
@@ -287,4 +287,4 @@ def test_jvm_chart_requires_instance_identity(tmp_path):
     )
 
     assert receipt["status"] == "BLOCKED"
-    assert receipt["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+    assert receipt["reason_code"] == "SOURCE_TRANSITION_NOT_AVAILABLE"

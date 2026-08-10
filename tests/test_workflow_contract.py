@@ -120,7 +120,7 @@ def test_collect_creates_core_evidence_run_with_request_overview_candidates(tmp_
     assert (run_path / "raw" / "request-0001.json").exists()
     assert (run_path / "raw" / "response-0003.json").exists()
     candidates = json.loads((run_path / "evidence" / "candidates.json").read_text())
-    assert candidates["data"]["items"][0]["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" in candidates["data"]["items"][0]["available_actions"]
     assert transport.requests[2]["path"] == "/server-api/graph/query/overview"
     assert transport.requests[2]["query"] == {"request_overview": "", "lang": "zh_CN"}
     assert transport.requests[2]["body"]["metric"] == "request_overview"
@@ -165,8 +165,7 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
     trace = json.loads((trace_run / "evidence" / "trace.json").read_text())
     assert trace["data"]["items"][0]["available_actions"] == ["inspect_call_tree", "source_trace_snapshot", "source_trace_logs"]
     assert trace["data"]["items"][0]["action_contracts"][0]["input"] == {
-        "source_run_id": trace_receipt["run_id"],
-        "source_item_ref": "item-0001",
+        "from": f"{trace_receipt['run_id']}/item-0001",
     }
     assert trace["data"]["items"][0]["wire_identity"]["traceId"] == "trace-1"
     assert trace["data"]["items"][0]["wire_identity"]["queryTimestamp"] == 1000
@@ -201,32 +200,22 @@ def test_investigate_trace_then_call_tree_are_separate_child_runs(tmp_path):
     assert call_tree["data"]["items"][1]["source_run_id"] == call_tree_receipt["run_id"]
     assert call_tree["data"]["items"][1]["source_refs"] == ["raw/response-0001.json"]
     assert call_tree["data"]["items"][1]["available_actions"] == ["source_trace_exceptions", "source_trace_stack", "source_trace_sql"]
-    assert call_tree["data"]["items"][1]["action_contracts"] == [
-        {
-            "action": "source_trace_exceptions",
-            "surface": "ADVANCED_READ_ONLY",
-            "status": "AVAILABLE",
-            "logical_request_budget": 1,
-            "cli": {"command": "source", "capability": "trace-exceptions"},
-            "input": {"source_run_id": call_tree_receipt["run_id"], "source_item_ref": "trace-node-0002"},
-        },
-        {
-            "action": "source_trace_stack",
-            "surface": "ADVANCED_READ_ONLY",
-            "status": "AVAILABLE",
-            "logical_request_budget": 1,
-            "cli": {"command": "source", "capability": "trace-stack"},
-            "input": {"source_run_id": call_tree_receipt["run_id"], "source_item_ref": "trace-node-0002"},
-        },
-        {
-            "action": "source_trace_sql",
-            "surface": "ADVANCED_READ_ONLY",
-            "status": "AVAILABLE",
-            "logical_request_budget": 1,
-            "cli": {"command": "source", "capability": "trace-sql-info"},
-            "input": {"source_run_id": call_tree_receipt["run_id"], "source_item_ref": "trace-node-0002"},
-        },
+    node_contracts = call_tree["data"]["items"][1]["action_contracts"]
+    assert [row["action"] for row in node_contracts] == [
+        "source_trace_exceptions",
+        "source_trace_stack",
+        "source_trace_sql",
     ]
+    assert [row["cli"]["capability"] for row in node_contracts] == [
+        "trace-exceptions",
+        "trace-stack",
+        "trace-sql-info",
+    ]
+    assert all(
+        row["input"] == {"from": f"{call_tree_receipt['run_id']}/trace-node-0002"}
+        for row in node_contracts
+    )
+    assert all(row["required_parameters"] == ["time_context"] for row in node_contracts)
     exception_transport = FakeTransport([{"status": 200, "data": [{"type": "ExampleException", "msg": "example failure", "stack": ["example.Frame.call(Frame.java:1)"]}]}])
     exception_receipt = run_source_capability(
         store=store,

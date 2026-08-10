@@ -2,12 +2,21 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from . import __version__
 from .config import Config
+from .item_catalog import (
+    ItemCatalogError,
+    catalog_run,
+    declared_run_file_path,
+    resolve_item as catalog_resolve_item,
+)
+from .projection import bounded_projection, display_for_item, facts_for_item, sanitize_projection
 from .refs import EvidenceRef, EvidenceRefError
+from .transitions import TRANSITION_CONTRACT_VERSION, evaluate_item_transitions
 
 
 class LocalNavigationError(ValueError):
@@ -16,12 +25,21 @@ class LocalNavigationError(ValueError):
         self.reason_code = reason_code
 
 
-def recent_runs(data_root: Path, *, limit: int = 20) -> Dict[str, Any]:
+def recent_runs(
+    data_root: Path,
+    *,
+    limit: int = 20,
+    run_type: Optional[str] = None,
+    status: Optional[str] = None,
+    since: Optional[str] = None,
+) -> Dict[str, Any]:
     if limit < 1 or limit > 1000:
         raise LocalNavigationError("INVALID_LIMIT", "limit must be between 1 and 1000")
     index_path = Path(data_root) / "runs.jsonl"
     warnings: List[Dict[str, Any]] = []
     entries: List[Dict[str, Any]] = []
+    indexed_run_ids = set()
+    since_value = _parse_utc_timestamp(since, reason_code="INVALID_SINCE") if since else None
     if not index_path.exists():
         warnings.extend(_unindexed_run_warnings(Path(data_root), set()))
         return _local_result("run recent", runs=[], warnings=warnings)
@@ -37,58 +55,55 @@ def recent_runs(data_root: Path, *, limit: int = 20) -> Dict[str, Any]:
         if not isinstance(entry, dict) or not isinstance(entry.get("run_id"), str):
             warnings.append({"reason_code": "MALFORMED_INDEX_ENTRY", "line": line_number})
             continue
+        indexed_run_ids.add(entry["run_id"])
+        if run_type and entry.get("run_type") != run_type:
+            continue
+        if status and entry.get("status") != status:
+            continue
+        if since_value is not None:
+            try:
+                entry_timestamp = _parse_utc_timestamp(
+                    entry.get("timestamp"), reason_code="MALFORMED_INDEX_TIMESTAMP"
+                )
+            except LocalNavigationError:
+                warnings.append(
+                    {"reason_code": "MALFORMED_INDEX_TIMESTAMP", "line": line_number}
+                )
+                continue
+            if entry_timestamp < since_value:
+                continue
         try:
             entries.append(_recent_entry(Path(data_root), entry, warnings))
         except LocalNavigationError:
             warnings.append({"reason_code": "UNSAFE_INDEX_RUN_REF", "line": line_number})
 
-    warnings.extend(_unindexed_run_warnings(Path(data_root), {entry["run_id"] for entry in entries}))
+    warnings.extend(_unindexed_run_warnings(Path(data_root), indexed_run_ids))
     return _local_result("run recent", runs=list(reversed(entries[-limit:])), warnings=warnings)
 
 
-def show_run(data_root: Path, run_id: str) -> Dict[str, Any]:
-    run_path = _safe_run_path(data_root, run_id)
-    manifest_path = run_path / "manifest.json"
-    if not manifest_path.is_file():
-        raise LocalNavigationError("RUN_NOT_FOUND", f"Run manifest not found: {run_id}")
-    manifest = _read_object(manifest_path, "MALFORMED_MANIFEST")
-    warnings: List[Dict[str, Any]] = []
-    artifacts: List[Dict[str, Any]] = []
-    for declaration in _artifact_declarations(manifest):
-        evidence_path = _declared_artifact_path(run_path, declaration)
-        summary = {
-            "name": declaration.get("kind") or evidence_path.stem,
-            "status": declaration.get("status", "UNKNOWN"),
-            "evidence_ref": str(evidence_path.relative_to(run_path)),
-        }
-        if not evidence_path.is_file():
-            summary["available"] = False
-            warnings.append({"reason_code": "MISSING_DECLARED_ARTIFACT", "evidence_ref": summary["evidence_ref"]})
-        else:
-            summary["available"] = True
-            try:
-                artifact = _read_object(evidence_path, "MALFORMED_ARTIFACT")
-            except LocalNavigationError as exc:
-                summary["read_error"] = exc.reason_code
-                warnings.append({"reason_code": exc.reason_code, "evidence_ref": summary["evidence_ref"]})
-            else:
-                items = _artifact_items(artifact)
-                summary["item_count"] = len(items)
-                if artifact.get("status") and artifact.get("status") != summary["status"]:
-                    warnings.append({
-                        "reason_code": "ARTIFACT_STATUS_MISMATCH",
-                        "evidence_ref": summary["evidence_ref"],
-                        "manifest_status": summary["status"],
-                        "artifact_status": artifact.get("status"),
-                    })
-                summary["status"] = artifact.get("status", summary["status"])
-        artifacts.append(summary)
+def show_run(data_root: Path, run_id: str, *, item_preview: int = 3) -> Dict[str, Any]:
+    try:
+        catalog = catalog_run(data_root, run_id, preview_limit=item_preview)
+    except ItemCatalogError as exc:
+        raise LocalNavigationError(exc.reason_code, str(exc)) from exc
+    run_path = catalog["run_path"]
+    manifest_path = catalog["manifest_path"]
+    manifest = catalog["manifest"]
+    warnings = catalog["warnings"]
 
     coverage_ref = manifest.get("coverage_ref")
-    if coverage_ref and not (run_path / str(coverage_ref)).is_file():
-        warnings.append({"reason_code": "MISSING_COVERAGE", "coverage_ref": coverage_ref})
-    return {
-        "schema_version": 1,
+    coverage_path = None
+    if coverage_ref is not None:
+        try:
+            coverage_path = declared_run_file_path(
+                run_path, coverage_ref, reason_code="UNSAFE_COVERAGE_REF"
+            )
+        except ItemCatalogError as exc:
+            raise LocalNavigationError(exc.reason_code, str(exc)) from exc
+        if not coverage_path.is_file():
+            warnings.append({"reason_code": "MISSING_COVERAGE", "coverage_ref": coverage_ref})
+    return sanitize_projection({
+        "schema_version": 2,
         "command": "run show",
         "status": "SUCCESS",
         "run": {
@@ -96,83 +111,57 @@ def show_run(data_root: Path, run_id: str) -> Dict[str, Any]:
             "run_type": manifest.get("run_type"),
             "command": manifest.get("command"),
             "overall": manifest.get("overall", "UNKNOWN"),
-            "source": manifest.get("source"),
-            "action": manifest.get("action"),
-            "time_context": manifest.get("time_context"),
+            "source": bounded_projection(manifest.get("source")),
+            "action": bounded_projection(manifest.get("action")),
+            "time_context": bounded_projection(manifest.get("time_context")),
             "live_request_count": manifest.get("live_request_count", 0),
             "manifest_path": str(manifest_path),
-            "coverage_path": str(run_path / str(coverage_ref)) if coverage_ref else None,
+            "coverage_path": str(coverage_path) if coverage_path else None,
         },
-        "artifacts": artifacts,
+        "runtime_version": __version__,
+        "transition_contract_version": TRANSITION_CONTRACT_VERSION,
+        "artifacts": catalog["artifacts"],
         "warnings": warnings,
         "actual_request_count": 0,
-    }
+    })
 
 
 def show_item(data_root: Path, typed_ref: str) -> Dict[str, Any]:
     ref, item, artifact, evidence_ref, manifest = resolve_item(data_root, typed_ref)
-    return {
-        "schema_version": 1,
+    projection = evaluate_item_transitions(item, str(ref))
+    return sanitize_projection({
+        "schema_version": 2,
         "command": "item show",
         "status": "SUCCESS",
         "ref": str(ref),
-        "item": {
-            "run_id": ref.run_id,
-            "item_ref": ref.item_ref,
-            "kind": item.get("item_type") or item.get("kind"),
-            "display_name": _display_name(item),
-            "summary": _stable_summary(item),
-            "identity": _redact_secrets(item.get("identity", {})),
-            "wire_identity": _redact_secrets(item.get("wire_identity", {})),
-            "source_lineage": _source_lineage(item, artifact, manifest, ref),
-            "time_context": item.get("time_context") or artifact.get("time_context"),
-            "available_actions": item.get("available_actions", []),
-            "action_contracts": _redact_secrets(item.get("action_contracts", [])),
-            "action_blockers": _redact_secrets(item.get("action_blockers", [])),
-            "navigation": _navigation(item),
-            "evidence_ref": evidence_ref,
-        },
+        "kind": item.get("kind") or item.get("item_type"),
+        "identity": bounded_projection(item.get("wire_identity", {})),
+        "display": display_for_item(item),
+        "facts": facts_for_item(item),
+        "lineage": bounded_projection(_source_lineage(item, artifact, manifest, ref)),
+        "time_context": bounded_projection(item.get("time_context") or artifact.get("time_context")),
+        "navigation": bounded_projection(_navigation(item)),
+        "evidence_ref": evidence_ref,
+        "runtime_version": __version__,
+        "transition_contract_version": TRANSITION_CONTRACT_VERSION,
+        **projection,
         "actual_request_count": 0,
-    }
+    })
 
 
 def can_item(data_root: Path, typed_ref: str) -> Dict[str, Any]:
     ref, item, _artifact, _evidence_ref, _manifest = resolve_item(data_root, typed_ref)
-    contracts = {
-        value.get("action"): value
-        for value in item.get("action_contracts", [])
-        if isinstance(value, dict) and isinstance(value.get("action"), str)
-    }
-    can: List[Dict[str, Any]] = []
-    for action in item.get("available_actions", []):
-        if not isinstance(action, str):
-            continue
-        contract = contracts.get(action, {})
-        projected = {
-            "action": action,
-            "surface": contract.get("surface", "UNKNOWN"),
-            "logical_request_budget": contract.get("logical_request_budget"),
-            "input": {"from": str(ref)},
-        }
-        if not contract:
-            projected["contract_status"] = "LEGACY_UNDECLARED"
-        can.append(projected)
-    blocked = []
-    for value in item.get("action_blockers", []):
-        if not isinstance(value, dict):
-            continue
-        blocker = _redact_secrets(dict(value))
-        blocker["input"] = {"from": str(ref)}
-        blocked.append(blocker)
-    return {
-        "schema_version": 1,
+    projection = evaluate_item_transitions(item, str(ref))
+    return sanitize_projection({
+        "schema_version": 2,
         "command": "can",
         "status": "SUCCESS",
         "ref": str(ref),
-        "can": can,
-        "blocked": blocked,
+        "runtime_version": __version__,
+        "transition_contract_version": TRANSITION_CONTRACT_VERSION,
+        **projection,
         "actual_request_count": 0,
-    }
+    })
 
 
 def local_status(config: Config) -> Dict[str, Any]:
@@ -183,14 +172,6 @@ def local_status(config: Config) -> Dict[str, Any]:
     inflight = sorted(path for path in inflight_dir.iterdir() if path.is_dir()) if inflight_dir.is_dir() else []
     stale = [path.name for path in inflight if _inflight_is_stale(path)]
     recent = recent_runs(root, limit=1)["runs"] if (root / "runs.jsonl").exists() else []
-    research_path = Path(__file__).resolve().parents[2] / "research" / "generated" / "research-index.json"
-    research: Dict[str, Any] = {"path": str(research_path), "available": research_path.is_file()}
-    if research_path.is_file():
-        try:
-            index = _read_object(research_path, "MALFORMED_RESEARCH_INDEX")
-            research.update({"health": index.get("health"), "summary": index.get("summary")})
-        except LocalNavigationError as exc:
-            research["reason_code"] = exc.reason_code
     return {
         "schema_version": 1,
         "command": "status",
@@ -206,36 +187,22 @@ def local_status(config: Config) -> Dict[str, Any]:
         },
         "runs": {"count": len(run_ids), "recent": recent[0] if recent else None},
         "inflight": {"count": len(inflight), "stale_count": len(stale), "stale_run_ids": stale},
-        "research_index": research,
         "actual_request_count": 0,
     }
 
 
 def resolve_item(data_root: Path, typed_ref: str) -> Tuple[EvidenceRef, Dict[str, Any], Dict[str, Any], str, Dict[str, Any]]:
     try:
-        ref = EvidenceRef.parse(typed_ref)
-    except EvidenceRefError as exc:
+        resolved = catalog_resolve_item(data_root, typed_ref)
+    except ItemCatalogError as exc:
         raise LocalNavigationError(exc.reason_code, str(exc)) from exc
-    run_path = _safe_run_path(data_root, ref.run_id)
-    manifest_path = run_path / "manifest.json"
-    if not manifest_path.is_file():
-        raise LocalNavigationError("RUN_NOT_FOUND", f"Run manifest not found: {ref.run_id}")
-    manifest = _read_object(manifest_path, "MALFORMED_MANIFEST")
-    matches: List[Tuple[Dict[str, Any], Dict[str, Any], str]] = []
-    for declaration in _artifact_declarations(manifest):
-        path = _declared_artifact_path(run_path, declaration)
-        if not path.is_file():
-            continue
-        artifact = _read_object(path, "MALFORMED_ARTIFACT")
-        for item in _artifact_items(artifact):
-            if item.get("item_ref") == ref.item_ref:
-                matches.append((item, artifact, str(path.relative_to(run_path))))
-    if not matches:
-        raise LocalNavigationError("ITEM_NOT_FOUND", f"Item not found in declared Run artifacts: {ref}")
-    if len(matches) > 1:
-        raise LocalNavigationError("AMBIGUOUS_ITEM_REF", f"Item ref occurs in multiple declared artifacts: {ref}")
-    item, artifact, evidence_ref = matches[0]
-    return ref, item, artifact, evidence_ref, manifest
+    return (
+        resolved.ref,
+        resolved.item,
+        resolved.artifact,
+        resolved.evidence_ref,
+        resolved.manifest,
+    )
 
 
 def _recent_entry(data_root: Path, entry: Mapping[str, Any], warnings: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -296,25 +263,6 @@ def _artifact_declarations(manifest: Mapping[str, Any]) -> List[Dict[str, Any]]:
     return [dict(value) for value in values if isinstance(value, dict) and isinstance(value.get("path"), str)] if isinstance(values, list) else []
 
 
-def _declared_artifact_path(run_path: Path, declaration: Mapping[str, Any]) -> Path:
-    rel = Path(str(declaration["path"]))
-    if rel.is_absolute() or ".." in rel.parts or not rel.parts or rel.parts[0] != "evidence":
-        raise LocalNavigationError("UNSAFE_ARTIFACT_REF", f"Unsafe declared artifact path: {rel}")
-    candidate = run_path / rel
-    resolved_root = run_path.resolve()
-    resolved = candidate.resolve()
-    if resolved != resolved_root and resolved_root not in resolved.parents:
-        raise LocalNavigationError("UNSAFE_ARTIFACT_REF", f"Declared artifact escapes Run: {rel}")
-    return candidate
-
-
-def _artifact_items(artifact: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    data = artifact.get("data", {})
-    if isinstance(data, dict) and isinstance(data.get("items"), list):
-        return [dict(item) for item in data["items"] if isinstance(item, dict)]
-    return []
-
-
 def _read_object(path: Path, reason_code: str) -> Dict[str, Any]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -323,22 +271,6 @@ def _read_object(path: Path, reason_code: str) -> Dict[str, Any]:
     if not isinstance(value, dict):
         raise LocalNavigationError(reason_code, f"Expected JSON object: {path}")
     return value
-
-
-def _display_name(item: Mapping[str, Any]) -> Optional[str]:
-    for key in ("name", "display_name", "title", "action_name", "application_name"):
-        value = item.get(key)
-        if isinstance(value, (str, int, float)) and str(value):
-            return str(value)
-    return None
-
-
-def _stable_summary(item: Mapping[str, Any]) -> Dict[str, Any]:
-    summary: Dict[str, Any] = {}
-    for key in ("semantic_kind", "metrics", "scope", "source", "status", "signal_type"):
-        if key in item:
-            summary[key] = _redact_secrets(item[key])
-    return summary
 
 
 def _source_lineage(item: Mapping[str, Any], artifact: Mapping[str, Any], manifest: Mapping[str, Any], ref: EvidenceRef) -> Dict[str, Any]:
@@ -350,30 +282,48 @@ def _source_lineage(item: Mapping[str, Any], artifact: Mapping[str, Any], manife
     }
     source = artifact.get("source")
     if isinstance(source, dict):
-        lineage["artifact_source"] = _redact_secrets(source)
+        lineage["artifact_source"] = source
     run_source = manifest.get("source")
     if isinstance(run_source, dict):
-        lineage["run_source"] = _redact_secrets(run_source)
+        lineage["run_source"] = run_source
     return lineage
 
 
 def _navigation(item: Mapping[str, Any]) -> Any:
-    for key in ("navigation", "links", "url", "trace_detail_url"):
-        if item.get(key):
-            return _redact_secrets(item[key])
+    navigation = item.get("navigation")
+    if isinstance(navigation, Mapping) and _verified_navigation(navigation):
+        result = dict(navigation)
+        links = item.get("links")
+        if "url" not in result and links:
+            verified_links = _verified_links(links)
+            if verified_links:
+                result["links"] = verified_links
+        return result
+    verified_links = _verified_links(item.get("links"))
+    if verified_links:
+        return {"status": "SUCCESS", "links": verified_links}
     return None
 
 
-def _redact_secrets(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {
-            key: _redact_secrets(child)
-            for key, child in value.items()
-            if not any(token in str(key).lower() for token in ("authorization", "cookie", "password", "secret", "token"))
-        }
-    if isinstance(value, list):
-        return [_redact_secrets(child) for child in value]
-    return value
+def _verified_navigation(value: Mapping[str, Any]) -> bool:
+    return value.get("status") == "SUCCESS" and value.get("verification") in {
+        "LIVE_OBSERVED",
+        "DERIVED_FROM_VERIFIED_ROUTE",
+        "CAPTURE_VERIFIED",
+        "CAPTURE_VERIFIED_TRACE_DETAIL_TEMPLATE",
+    }
+
+
+def _verified_links(value: Any) -> List[Dict[str, Any]]:
+    rows = value if isinstance(value, list) else [value]
+    return [
+        dict(row)
+        for row in rows
+        if isinstance(row, Mapping)
+        and row.get("url")
+        and row.get("verification")
+        in {"LIVE_OBSERVED", "DERIVED_FROM_VERIFIED_ROUTE", "CAPTURE_VERIFIED"}
+    ]
 
 
 def _status_counts(declarations: Iterable[Mapping[str, Any]]) -> Dict[str, int]:
@@ -427,3 +377,15 @@ def _inflight_is_stale(path: Path) -> bool:
     except OSError:
         return True
     return False
+
+
+def _parse_utc_timestamp(value: Any, *, reason_code: str) -> datetime:
+    if not isinstance(value, str):
+        raise LocalNavigationError(reason_code, "timestamp must be an ISO-8601 UTC string")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise LocalNavigationError(reason_code, f"invalid ISO-8601 timestamp: {value}") from exc
+    if parsed.tzinfo is None:
+        raise LocalNavigationError(reason_code, "timestamp must include a UTC offset")
+    return parsed.astimezone(timezone.utc)

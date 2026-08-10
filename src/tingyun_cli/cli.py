@@ -16,6 +16,7 @@ from .local_navigation import LocalNavigationError, can_item, local_status, rece
 from .narrowing import adaptive_window_narrow, locate_peak
 from .promotion import promotion_matrix
 from .refs import EvidenceRef, EvidenceRefError
+from .transitions import runtime_source_capability
 from .selection import select_trace, trace_candidates_from_rows
 from .storage import RunStore
 from .triage import analyze_external_dependencies, classify_request_path, cluster_error_signatures
@@ -79,8 +80,12 @@ def main(argv=None) -> int:
     run_sub = run_parser.add_subparsers(dest="run_command", required=True)
     run_recent = run_sub.add_parser("recent")
     run_recent.add_argument("--limit", type=int, default=20)
+    run_recent.add_argument("--run-type")
+    run_recent.add_argument("--status")
+    run_recent.add_argument("--since")
     run_show = run_sub.add_parser("show")
     run_show.add_argument("run_id")
+    run_show.add_argument("--item-preview", type=int, default=3)
 
     item_parser = sub.add_parser("item", help="Local-only Evidence Item navigation")
     item_sub = item_parser.add_subparsers(dest="item_command", required=True)
@@ -91,30 +96,34 @@ def main(argv=None) -> int:
     can_parser.add_argument("--from", dest="typed_ref", required=True)
 
     depth = sub.add_parser("depth", help="Local-only deterministic investigation primitives")
-    depth_sub = depth.add_subparsers(dest="depth_command", required=True)
+    depth_sub = depth.add_subparsers(
+        dest="depth_command",
+        required=True,
+        metavar="{promotion-matrix,trace-url,compare-windows,diff-call-trees,trace-sample-assess,evidence-compile,evidence-validate,system-model-compile,system-model-validate,system-model-diff}",
+    )
     depth_sub.add_parser("promotion-matrix")
-    trace_candidates = depth_sub.add_parser("trace-candidates")
+    trace_candidates = depth_sub.add_parser("trace-candidates", help=argparse.SUPPRESS)
     trace_candidates.add_argument("--input", type=Path, required=True)
     trace_candidates.add_argument("--scope", required=True)
     trace_candidates.add_argument("--source", required=True)
     trace_candidates.add_argument("--time-window", required=True)
-    select = depth_sub.add_parser("select-trace")
+    select = depth_sub.add_parser("select-trace", help=argparse.SUPPRESS)
     select.add_argument("--input", type=Path, required=True)
     select.add_argument("--strategy", required=True, choices=["slowest", "error", "exact", "newest", "oldest"])
     select.add_argument("--trace-id")
-    narrow = depth_sub.add_parser("narrow-window")
+    narrow = depth_sub.add_parser("narrow-window", help=argparse.SUPPRESS)
     narrow.add_argument("--input", type=Path, required=True)
     narrow.add_argument("--signal", required=True)
     narrow.add_argument("--min-window-minutes", type=int, required=True)
     narrow.add_argument("--max-steps", type=int, required=True)
     narrow.add_argument("--request-budget", type=int, required=True)
-    triage = depth_sub.add_parser("triage-path")
+    triage = depth_sub.add_parser("triage-path", help=argparse.SUPPRESS)
     triage.add_argument("--path", required=True)
-    peak = depth_sub.add_parser("locate-peak")
+    peak = depth_sub.add_parser("locate-peak", help=argparse.SUPPRESS)
     peak.add_argument("--input", type=Path, required=True)
     peak.add_argument("--metric-semantic-status", required=True, choices=["VERIFIED", "AMBIGUOUS", "UNKNOWN"])
     peak.add_argument("--request-budget", type=int, default=3)
-    cluster = depth_sub.add_parser("cluster-errors")
+    cluster = depth_sub.add_parser("cluster-errors", help=argparse.SUPPRESS)
     cluster.add_argument("--input", type=Path, required=True)
     trace_url = depth_sub.add_parser("trace-url")
     trace_url.add_argument("--trace-id", required=True)
@@ -131,9 +140,9 @@ def main(argv=None) -> int:
     diff = depth_sub.add_parser("diff-call-trees")
     diff.add_argument("--baseline", type=Path, required=True)
     diff.add_argument("--abnormal", type=Path, required=True)
-    external = depth_sub.add_parser("analyze-external")
+    external = depth_sub.add_parser("analyze-external", help=argparse.SUPPRESS)
     external.add_argument("--input", type=Path, required=True)
-    workflow = depth_sub.add_parser("workflow-plan")
+    workflow = depth_sub.add_parser("workflow-plan", help=argparse.SUPPRESS)
     workflow.add_argument("--workflow", required=True, choices=["slow_transaction", "external_dependency_timeout", "instance_anomaly", "transaction_error", "alarm_to_trace"])
     workflow.add_argument("--source", type=Path, required=True)
     workflow.add_argument("--max-live-requests", type=int, default=20)
@@ -155,6 +164,11 @@ def main(argv=None) -> int:
     model_diff = depth_sub.add_parser("system-model-diff")
     model_diff.add_argument("--before", type=Path, required=True)
     model_diff.add_argument("--after", type=Path, required=True)
+    depth_sub._choices_actions = [
+        action
+        for action in depth_sub._choices_actions
+        if action.dest not in DEPRECATED_DEPTH_COMMANDS
+    ]
 
     source = sub.add_parser("source", help="Advanced explicit read-only acquisition")
     source_sub = source.add_subparsers(dest="source_command", required=True)
@@ -196,6 +210,7 @@ def main(argv=None) -> int:
                 result["deprecation"] = {
                     "status": "DEPRECATED_COMPATIBILITY_ENTRY",
                     "replacement": DEPRECATED_DEPTH_COMMANDS[args.depth_command],
+                    "removal_target": "v2",
                 }
         except (CompositionError, SystemModelError) as exc:
             result = {"schema_version": 1, "command": f"depth {args.depth_command}", "status": "BLOCKED", "reason_code": exc.code, "message": str(exc), "actual_request_count": 0}
@@ -207,9 +222,15 @@ def main(argv=None) -> int:
             if args.command == "status":
                 result = local_status(config)
             elif args.command == "run" and args.run_command == "recent":
-                result = recent_runs(config.data_root, limit=args.limit)
+                result = recent_runs(
+                    config.data_root,
+                    limit=args.limit,
+                    run_type=args.run_type,
+                    status=args.status,
+                    since=args.since,
+                )
             elif args.command == "run":
-                result = show_run(config.data_root, args.run_id)
+                result = show_run(config.data_root, args.run_id, item_preview=args.item_preview)
             elif args.command == "item":
                 result = show_item(config.data_root, args.typed_ref)
             else:
@@ -320,40 +341,7 @@ def _normalize_source_identity(parser: argparse.ArgumentParser, args) -> None:
 
 
 def _source_capability_name(command_name: str) -> str:
-    return {
-        "performance-error-series": "performance_error_series",
-        "performance-throughput-series": "performance_throughput_series",
-        "alarm-events": "alarm_events",
-        "alarm-detail": "alarm_detail",
-        "alarm-metric-series": "alarm_metric_series",
-        "recent-requests": "recent_requests",
-        "application-instances": "application_instances",
-        "external-calls": "external_calls",
-        "trace-exceptions": "trace_exceptions",
-        "trace-stack": "trace_stack",
-        "jvm-chart": "jvm_chart",
-        "application-info": "application_info",
-        "agent-version": "agent_version",
-        "instance-cpu-chart": "instance_cpu_chart",
-        "health-windows": "health_windows",
-        "trace-sql-info": "trace_sql",
-        "trace-snapshot-info": "trace_snapshot",
-        "request-info": "request_info",
-        "action-charts": "action_chart",
-        "apdex-series": "apdex_series",
-        "external-traces": "external_traces",
-        "error-smart-actions": "error_smart_actions",
-        "error-smart-exceptions": "error_smart_exceptions",
-        "instance-agent-check": "instance_agent_check",
-        "health-level-statistics": "health_level_statistics",
-        "trace-logs": "trace_logs",
-        "error-traces": "error_traces",
-        "trace-locate": "trace_locate",
-        "alarm-rules": "alarm_rules",
-        "alarm-config-catalog": "alarm_config_catalog",
-        "apm-profiles": "apm_profiles",
-        "alarm-summary": "alarm_summary",
-    }[command_name]
+    return runtime_source_capability(command_name)
 
 
 def _run_depth_command(args, *, data_root=None) -> dict:

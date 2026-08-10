@@ -1,27 +1,34 @@
-# Agent Action Contract
+# Runtime Transition Contract
 
-Every normalized Evidence Item may expose three related fields:
+The plain-Python Registry in `tingyun_cli.transitions` is the single current authority for Evidence continuation. It declares, per mature Evidence kind:
 
-- `available_actions`: compatibility list of exact executable action IDs.
-- `action_contracts`: machine-readable contracts for available actions.
-- `action_blockers`: machine-readable explanation for withheld high-value actions.
+- the consumed kind and stable transition ID;
+- `CORE_LIVE` or `ADVANCED_READ_ONLY` surface;
+- exact command/action/capability mapping;
+- required wire identity and explicit parameters;
+- logical request budget and any verified semantic predicate.
 
-An available contract contains `action`, `surface`, `status=AVAILABLE`, `logical_request_budget`, an explicit `cli` command/action-or-capability mapping, and exact `input.source_run_id + input.source_item_ref`. Current surfaces are `CORE_LIVE` and `ADVANCED_READ_ONLY`; both create an immutable Run and persist Raw before normalized evidence. Local-only tools remain explicit CLI commands and do not masquerade as Live actions.
+`item show` and `can` evaluate the Registry dynamically over immutable Evidence. They return the same `transition_policy`, `transitions`, and `blocked_transitions`; `run show` uses the same projection for bounded Item headers. Old Runs therefore gain newly promoted Runtime capabilities without mutation.
 
-A blocker contains `reason_code` and `missing_identity_fields`. It is not an invitation to guess. Important blockers include:
+An available transition contains `status=AVAILABLE`, one canonical invocation whose input is `from: run/item`, required parameters, and a logical request budget. A blocked transition retains the same identity and adds a stable `reason_code` plus exact missing identity fields. A blocker is not an invitation to guess.
 
-- `ACTION_IDENTITY_INCOMPLETE`: the Evidence Item lacks required wire identity.
-- `UNRESOLVED_TRACE_ACTION_TYPE`: the semantic kind/requestType pair has no direct verified resolver.
-- `RANKING_LINEAGE_NOT_INHERITED`: error/throughput ranking cannot reuse response ranking Trace proof.
-- `TRACE_CANDIDATE_REQUIRED`: an alarm transaction target does not supply Candidate requestType and cannot jump directly to Trace.
-- `SOURCE_IDENTITY_INCOMPLETE`: an Advanced Source lacks its exact scoped input.
+Important blockers include:
 
-Exact `trace_tree_node` items expose `source_trace_exceptions`, `source_trace_stack`, and `source_trace_sql`, each with budget 1. All consume the same treeId/traceId/bizSystemId/queryTimestamp evidence and explicit time context. Plain Trace items do not expose these node actions.
+- `ACTION_IDENTITY_INCOMPLETE`: Core investigation lacks exact wire identity.
+- `UNRESOLVED_TRACE_ACTION_TYPE`: semantic kind and requestType have no verified resolver.
+- `RANKING_LINEAGE_NOT_INHERITED`: error/throughput ranking does not inherit response-ranking Trace proof.
+- `TRACE_CANDIDATE_REQUIRED`: an alarm target cannot jump directly to Trace without Candidate identity.
+- `SOURCE_IDENTITY_INCOMPLETE`: an Advanced Source lacks exact scoped identity.
 
-Plain Trace items expose `inspect_call_tree` (CORE_LIVE) and `source_trace_snapshot` (ADVANCED_READ_ONLY) when traceId/bizSystemId identity is complete; snapshot returns real URLs, action/instance context, timings and span/thread facts from `snapshotTimeInfo`.
+`business_system_candidate -> collect` is a first-class transition with budget 3. Candidate, Trace, Trace Locate, exact Trace Tree Node, Error Trace, Instance, External Dependency, Alarm Event, and Alarm Detail kinds declare their continuations explicitly. Mature leaf kinds declare `EVIDENCE_ONLY`; unknown kinds fail closed as `UNSUPPORTED`.
 
-Business-system candidates expose `source_application_info` (applicationId) and `source_health_windows` (bizSystemId + applicationId) for system-understanding steps; `investigate_trace` remains separately gated by complete trace identity and the verified semantic resolver.
+Legacy normalized Items may still persist `available_actions`, `action_contracts`, and `action_blockers`. `action_contracts.py` derives new compatibility fields from the Registry, but current views and execution never treat historical declarations as authority. The legacy input pair `source_run_id + source_item_ref` remains accepted; generated invocations use only `from`.
 
-Exact `instance` items expose `source_agent_version`, `source_instance_cpu_chart`, and `source_jvm_chart` (chart variant chosen by `--chart heap|gc|threads|session`), so alarm, JVM, CPU and agent facts bind to the same instanceId.
+`AVAILABLE` means “the current Runtime can execute this exact bounded contract.” It does not mean recommended, safe to auto-run, priority, next best action, or likely cause. The Registry performs no branching, workflow scheduling, identity guessing, fan-out, LLM call, or write operation.
 
-`available_actions` means “can execute within the declared contract,” not “recommended,” “safe to auto-run,” or “likely root cause.” No Action Contract performs branching, retries a workflow, selects a node, or schedules another Action.
+The generated exhaustive reference is [`reference/transitions.md`](reference/transitions.md). Refresh or verify it with:
+
+```bash
+python3 research/tools/generate_transition_reference.py
+python3 research/tools/generate_transition_reference.py --check
+```

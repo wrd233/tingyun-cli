@@ -91,7 +91,7 @@ def test_application_info_request_matches_capture_and_normalizes(tmp_path):
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "business_system_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1060", "applicationId": "1615"},
     })
     transport = FakeTransport([_fixture("application_info.json")])
@@ -184,7 +184,7 @@ def test_health_windows_request_matches_capture_and_normalizes(tmp_path):
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "business_system_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1060", "applicationId": "1615"},
     })
     transport = FakeTransport([_fixture("health_windows.json")])
@@ -271,7 +271,7 @@ def test_health_windows_empty_is_emphatic_empty(tmp_path):
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "business_system_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1060", "applicationId": "1615"},
     })
     transport = FakeTransport([_fixture("health_windows_empty.json")])
@@ -333,14 +333,14 @@ def test_instance_identity_gates_agent_and_cpu(tmp_path):
             time_context_value="last_60m", transport=FakeTransport([]), clock=FakeClock(),
         )
         assert receipt["status"] == "BLOCKED"
-        assert receipt["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+        assert receipt["reason_code"] == "SOURCE_TRANSITION_NOT_AVAILABLE"
 
 
 def test_health_windows_requires_application_identity(tmp_path):
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "business_system_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1060"},
     })
     receipt = run_source_capability(
@@ -365,7 +365,7 @@ def test_trace_node_identity_gates_sql_and_snapshot(tmp_path):
         time_context_value="last_60m", transport=FakeTransport([]), clock=FakeClock(),
     )
     assert receipt["status"] == "BLOCKED"
-    assert receipt["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+    assert receipt["reason_code"] == "SOURCE_TRANSITION_NOT_AVAILABLE"
 
     store2 = RunStore(tmp_path)
     node_run_id = _write_item_run(store2, {
@@ -379,14 +379,14 @@ def test_trace_node_identity_gates_sql_and_snapshot(tmp_path):
         time_context_value="last_60m", transport=FakeTransport([]), clock=FakeClock(),
     )
     assert receipt2["status"] == "BLOCKED"
-    assert receipt2["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+    assert receipt2["reason_code"] == "SOURCE_TRANSITION_NOT_AVAILABLE"
 
 
 def test_application_info_requires_application_id(tmp_path):
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "business_system_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1060"},
     })
     receipt = run_source_capability(

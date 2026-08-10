@@ -48,9 +48,15 @@ from .source_capabilities import (
     trace_stack_request,
 )
 from .action_contracts import apply_action_contracts
+from .item_catalog import ItemCatalogError, resolve_item
 from .source_normalization import normalize_source
 from .storage import RunStore
 from .time_context import resolve_time_context
+from .transitions import (
+    evaluate_item_transitions,
+    source_command_for_runtime_capability,
+    transition_spec,
+)
 
 
 def plan_collect(store: RunStore, source_run_id: str, source_item_ref: str, time_context_value: str) -> Dict[str, Any]:
@@ -67,7 +73,9 @@ def plan_collect(store: RunStore, source_run_id: str, source_item_ref: str, time
         "source": {"run_id": source_run_id, "item_ref": source_item_ref, "kind": source["kind"]},
         "time_context": time_context,
         "planned_steps": ["identity", "topology", "performance", "candidates"],
-        "expected_logical_request_count": 3,
+        "expected_logical_request_count": transition_spec(
+            "business_system_candidate", "collect"
+        ).logical_request_budget,
     }
 
 
@@ -110,7 +118,9 @@ def run_collect(
             "time_context": time_context,
             "recipe": "core_collect",
             "safety": {"result": "ALLOW_READ_ONLY"},
-            "expected_logical_request_count": 3,
+            "expected_logical_request_count": transition_spec(
+                "business_system_candidate", "collect"
+            ).logical_request_budget,
             "requested_intent": requested_intent,
         }
         store.write_json(run.path / "preflight.json", preflight)
@@ -219,7 +229,9 @@ def run_investigate(
             "action": action,
             "time_context": time_context,
             "safety": {"result": "ALLOW_READ_ONLY"},
-            "expected_logical_request_count": 1,
+            "expected_logical_request_count": transition_spec(
+                str(source.get("kind") or source.get("item_type") or ""), action
+            ).logical_request_budget,
             "requested_intent": requested_intent,
         })
         executor = HttpExecutor(store=store, run=run, config=config, transport=transport, clock=clock or __import__("time"))
@@ -277,7 +289,7 @@ def run_source_capability(
         "error_name": error_name,
     }
     try:
-        source, time_context, request, artifact_name, artifact_kind, metadata = _validate_source_inputs(
+        source, time_context, request, artifact_name, artifact_kind, metadata, request_budget = _validate_source_inputs(
             store,
             capability,
             source_run_id,
@@ -306,7 +318,7 @@ def run_source_capability(
             "time_context": time_context,
             "recipe": f"advanced_source:{capability}",
             "safety": {"result": "ALLOW_READ_ONLY", "runtime_surface": "ADVANCED_SOURCE"},
-            "expected_logical_request_count": 1,
+            "expected_logical_request_count": request_budget,
             "requested_intent": requested_intent,
         })
         executor = HttpExecutor(store=store, run=run, config=config, transport=transport, clock=clock or __import__("time"))
@@ -379,6 +391,8 @@ def _validate_collect_inputs(
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     try:
         source = _resolve_source(store, source_run_id, source_item_ref)
+    except ItemCatalogError as exc:
+        raise Blocked(exc.reason_code) from exc
     except (FileNotFoundError, KeyError) as exc:
         raise Blocked("INVALID_SOURCE_REF") from exc
     try:
@@ -391,13 +405,22 @@ def _validate_collect_inputs(
 def _validate_investigate_inputs(store: RunStore, source_run_id: str, source_item_ref: str, action: str) -> Dict[str, Any]:
     try:
         source = _resolve_source(store, source_run_id, source_item_ref)
+    except ItemCatalogError as exc:
+        raise Blocked(exc.reason_code) from exc
     except (FileNotFoundError, KeyError) as exc:
         raise Blocked("INVALID_SOURCE_REF") from exc
-    resolution = source.get("action_resolution") if isinstance(source.get("action_resolution"), dict) else {}
-    if action == "investigate_trace" and resolution.get("reason_code") == "UNRESOLVED_TRACE_ACTION_TYPE":
-        raise Blocked("UNRESOLVED_TRACE_ACTION_TYPE")
-    if action not in source.get("available_actions", []):
-        raise Blocked("INVALID_ACTION")
+    projection = evaluate_item_transitions(source, f"{source_run_id}/{source_item_ref}")
+    available = {row["transition_id"] for row in projection["transitions"]}
+    if action not in available:
+        blocker = next(
+            (
+                row
+                for row in projection["blocked_transitions"]
+                if row.get("transition_id") == action
+            ),
+            None,
+        )
+        raise Blocked(str(blocker.get("reason_code")) if blocker else "INVALID_ACTION")
     if action not in {"investigate_trace", "inspect_call_tree"}:
         raise Blocked("ACTION_NOT_STABLE")
     if not _action_identity_complete(source, action):
@@ -417,7 +440,7 @@ def _validate_source_inputs(
     chart: str = "heap",
     error_name: Optional[str] = None,
     clock=None,
-) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any], Dict[str, Any], str, str, Dict[str, Any]]:
+) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any], Dict[str, Any], str, str, Dict[str, Any], int]:
     if capability not in {
         "performance_error_series",
         "performance_throughput_series",
@@ -458,13 +481,46 @@ def _validate_source_inputs(
     except ValueError as exc:
         raise Blocked("UNSUPPORTED_TIME_SHAPE") from exc
     source = None
+    request_budget = 1
     if capability not in {"alarm_events", "alarm_rules", "alarm_config_catalog", "apm_profiles", "alarm_summary"}:
         if not source_run_id or not source_item_ref:
             raise Blocked("SOURCE_IDENTITY_INCOMPLETE")
         try:
             source = _resolve_source(store, source_run_id, source_item_ref)
+        except ItemCatalogError as exc:
+            raise Blocked(exc.reason_code) from exc
         except (FileNotFoundError, KeyError) as exc:
             raise Blocked("INVALID_SOURCE_REF") from exc
+        projection = evaluate_item_transitions(
+            source, f"{source_run_id}/{source_item_ref}"
+        )
+        try:
+            public_capability = source_command_for_runtime_capability(capability)
+        except KeyError as exc:
+            raise Blocked("CAPABILITY_NOT_EXPOSED") from exc
+        available = next(
+            (
+                row
+                for row in projection["transitions"]
+                if row.get("invocation", {}).get("capability") == public_capability
+            ),
+            None,
+        )
+        if available is None:
+            blocker = next(
+                (
+                    row
+                    for row in projection["blocked_transitions"]
+                    if row.get("invocation", {}).get("capability") == public_capability
+                ),
+                None,
+            )
+            raise Blocked(
+                str(blocker.get("reason_code"))
+                if blocker
+                else "SOURCE_TRANSITION_NOT_AVAILABLE"
+            )
+        request_budget = int(available["logical_request_budget"])
     try:
         request, artifact_name, artifact_kind, metadata = _source_request_for_capability(
             capability,
@@ -480,7 +536,7 @@ def _validate_source_inputs(
         raise Blocked(code if code.isupper() else "SOURCE_IDENTITY_INCOMPLETE") from exc
     if source is not None:
         metadata["continuation_from"] = {"run_id": source_run_id, "item_ref": source_item_ref}
-    return source, time_context, request, artifact_name, artifact_kind, metadata
+    return source, time_context, request, artifact_name, artifact_kind, metadata, request_budget
 
 
 def _source_request_for_capability(
@@ -573,7 +629,7 @@ def _source_request_for_capability(
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         return trace_sql_request(identity, time_context), "trace_sql.json", "trace_sql", {"capability": "read_trace_sql", "business_system_id": str(identity["bizSystemId"]), "trace_id": str(identity["traceId"]), "tree_id": str(identity["treeId"]), "query_timestamp": identity["queryTimestamp"], **parent}
     if capability == "trace_snapshot":
-        if (source or {}).get("kind") != "trace":
+        if (source or {}).get("kind") not in {"trace", "trace_locate"}:
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         required = ("bizSystemId", "traceId")
         if any(identity.get(field) in (None, "") for field in required):
@@ -627,7 +683,7 @@ def _source_request_for_capability(
     if capability == "alarm_summary":
         return alarm_summary_request(chart, time_context), "alarm_summary.json", "alarm_summary", {"capability": "read_alarm_summary", "chart": chart}
     if capability == "trace_logs":
-        if (source or {}).get("kind") != "trace" or identity.get("traceId") in (None, ""):
+        if (source or {}).get("kind") not in {"trace", "trace_locate"} or identity.get("traceId") in (None, ""):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         return trace_logs_request(identity, time_context), "trace_logs.json", "trace_logs", {"capability": "read_trace_logs", "business_system_id": identity.get("bizSystemId"), "trace_id": str(identity["traceId"]), **parent}
     if capability == "error_traces":
@@ -741,24 +797,19 @@ def _blocked_run(
 
 
 def _resolve_source(store: RunStore, run_id: str, item_ref: str) -> Dict[str, Any]:
-    run_path = store.run_path(run_id)
-    if not run_path.exists():
-        raise FileNotFoundError(run_id)
-    for artifact_path in (run_path / "evidence").glob("*.json"):
-        artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
-        for item in _artifact_items(artifact):
-            if item.get("item_ref") == item_ref:
-                return item
-    raise KeyError(item_ref)
-
-
-def _artifact_items(artifact: Dict[str, Any]) -> List[Dict[str, Any]]:
-    data = artifact.get("data", {})
-    if isinstance(data, dict):
-        items = data.get("items")
-        if isinstance(items, list):
-            return [item for item in items if isinstance(item, dict)]
-    return []
+    try:
+        return resolve_item(store.root, f"{run_id}/{item_ref}").item
+    except ItemCatalogError as exc:
+        invalid_but_non_path_legacy_pair = (
+            exc.reason_code == "INVALID_TYPED_REF"
+            and "/" not in run_id
+            and "\\" not in run_id
+            and "/" not in item_ref
+            and "\\" not in item_ref
+        )
+        if exc.reason_code in {"RUN_NOT_FOUND", "ITEM_NOT_FOUND"} or invalid_but_non_path_legacy_pair:
+            raise KeyError(item_ref) from exc
+        raise
 
 
 def _read_manifest(store: RunStore, run_id: str) -> Dict[str, Any]:
@@ -1414,6 +1465,10 @@ def _sanitize(value: Any, *, root: Path, pseudonyms: Optional["_PseudonymState"]
         "instanceId",
         "instanceName",
         "available_actions",
+        "action_contracts",
+        "action_blockers",
+        "transitions",
+        "blocked_transitions",
         "links",
         "url",
         "dependency_uri",

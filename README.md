@@ -22,7 +22,7 @@ tingyun can --from run-.../item-0007
 tingyun investigate --from run-.../item-0007 --action investigate_trace
 ```
 
-旧的 `--source-run-id + --source-item-ref` 仍兼容；它们不能与 `--from` 混用。Typed Ref 只是现有双字段身份的 canonical 表达，不改变底层 lineage，也不允许裸 ID 或名称猜测。
+旧的 `--source-run-id + --source-item-ref` 仍作为输入兼容；它们不能与 `--from` 混用。所有新输出只生成 `--from`。Typed Ref 只是现有双字段身份的 canonical 表达，不改变底层 lineage，也不允许裸 ID 或名称猜测。
 
 ## 三类 Runtime Surface
 
@@ -32,7 +32,7 @@ tingyun investigate --from run-.../item-0007 --action investigate_trace
 
 ### Read / Navigate
 
-`status`、`run recent`、`run show`、`item show`、`can`、`inspect candidates` 全部本地执行：0 HTTP、0 新 Run、0 `runs.jsonl` 写入。正常导航无需先手工打开 manifest、coverage 与多个 Evidence 文件；Raw 仍可用于深度审计。
+`status`、`run recent`、`run show`、`item show`、`can`、`inspect candidates` 全部本地执行：0 HTTP、0 新 Run、0 `runs.jsonl` 写入。`run recent` 可按 run type、status 和时间过滤；`run show` 通过 Item Catalog 返回有界 Item header；`item show` 返回稳定 Node View；`can` 只是同一 Transition projection 的子视图。正常导航无需先手工打开 manifest、coverage 与多个 Evidence 文件；Raw 仍可用于深度审计。
 
 ### Optional deterministic local tools
 
@@ -43,8 +43,9 @@ Evidence Composition、System Model、verified URL render、严格 compare/valid
 - HTTP 前先写 Raw request，返回后立即写 response/error，再做 Normalization。
 - `EMPTY` 是成功查询后的无数据；`FAILED` 是已尝试但没有可信事实；两者不可互换。
 - `PARTIAL` Run 保留成功 sibling Artifact，仍可继续消费。
-- continuation 始终绑定 `source_run_id + source_item_ref`；Typed Ref 不允许绕过它。
-- Action 执行前重新校验 wire identity；`can` 只表示可执行，不表示推荐。
+- continuation 始终绑定 `source_run_id + source_item_ref`，canonical 输出是 `--from <run/item>`；Typed Ref 不允许绕过它。
+- 当前 Runtime Registry 在读取时对不可变 Evidence 计算 Transition；旧 Run 不重写也能获得当前能力。
+- Transition 执行前重新校验 wire identity；`can` 只表示可执行，不表示推荐。
 - Advanced Source 每次只执行一个固定、有界、串行 READ recipe。
 - 禁止 generic endpoint executor、自动 fan-out、写接口、LLM 和 workflow engine。
 
@@ -68,7 +69,7 @@ tingyun status
 
 ## Advanced Source
 
-`source` 是显式高级读取面，一次一个固定 recipe、一个 immutable SOURCE Run。优先从 `item show` / `can` 发现当前对象可执行的动作；完整命令参考见 [`docs/reference/source-commands.md`](docs/reference/source-commands.md) 或运行：
+`source` 是显式高级读取面，一次一个固定 recipe、一个 immutable SOURCE Run。优先从 `item show` / `can` 发现当前对象的可执行 Transition；Registry 生成的完整 Transition 参考见 [`docs/reference/transitions.md`](docs/reference/transitions.md)，命令参数参考见 [`docs/reference/source-commands.md`](docs/reference/source-commands.md) 或运行：
 
 ```bash
 tingyun source --help
@@ -90,9 +91,9 @@ Exact-node Trace Stack、SQL、exception 等能力必须从 Call Tree 产出的 
 
 ## Truth hierarchy
 
-1. Current Runtime Truth：代码、schema、[`docs/cli-contract.md`](docs/cli-contract.md)、[`docs/runtime-surface.md`](docs/runtime-surface.md)、`research/protocol/`。
+1. Current Runtime Truth：代码、schema、[`docs/cli-contract.md`](docs/cli-contract.md)、[`docs/runtime-surface.md`](docs/runtime-surface.md)、[`docs/reference/transitions.md`](docs/reference/transitions.md)、`research/protocol/`。
 2. Agent Usage Truth：[`AGENT.md`](AGENT.md) 与 [`docs/golden-chains/`](docs/golden-chains/)。
 3. Historical Rationale：[`docs/history/requirements/`](docs/history/requirements/)。
 4. Validation History：[`docs/history/validation/`](docs/history/validation/)。
 
-协议能力、Workflow、Gap 与 Runtime promotion 的轻量索引是 `research/generated/research-index.json`。不要把历史 requirements 或 validation report 当成当前 Runtime 合同。
+协议能力、Workflow、Gap 与 Runtime promotion 的维护索引是 `research/generated/research-index.json`；它不是 Runtime 导航依赖，也不出现在默认 `status`。不要把历史 requirements 或 validation report 当成当前 Runtime 合同。

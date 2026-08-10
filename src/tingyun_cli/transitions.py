@@ -1,0 +1,533 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Dict, Mapping, Optional, Tuple
+
+from .candidates import candidate_semantic_kind, resolve_verified_trace_action_type
+
+
+TRANSITION_CONTRACT_VERSION = 1
+
+
+_SOURCE_COMMAND_TO_RUNTIME_CAPABILITY = {
+    "performance-error-series": "performance_error_series",
+    "performance-throughput-series": "performance_throughput_series",
+    "alarm-events": "alarm_events",
+    "alarm-detail": "alarm_detail",
+    "alarm-metric-series": "alarm_metric_series",
+    "recent-requests": "recent_requests",
+    "application-instances": "application_instances",
+    "external-calls": "external_calls",
+    "trace-exceptions": "trace_exceptions",
+    "trace-stack": "trace_stack",
+    "jvm-chart": "jvm_chart",
+    "application-info": "application_info",
+    "agent-version": "agent_version",
+    "instance-cpu-chart": "instance_cpu_chart",
+    "health-windows": "health_windows",
+    "trace-sql-info": "trace_sql",
+    "trace-snapshot-info": "trace_snapshot",
+    "request-info": "request_info",
+    "action-charts": "action_chart",
+    "apdex-series": "apdex_series",
+    "external-traces": "external_traces",
+    "error-smart-actions": "error_smart_actions",
+    "error-smart-exceptions": "error_smart_exceptions",
+    "instance-agent-check": "instance_agent_check",
+    "health-level-statistics": "health_level_statistics",
+    "trace-logs": "trace_logs",
+    "error-traces": "error_traces",
+    "trace-locate": "trace_locate",
+    "alarm-rules": "alarm_rules",
+    "alarm-config-catalog": "alarm_config_catalog",
+    "apm-profiles": "apm_profiles",
+    "alarm-summary": "alarm_summary",
+}
+
+
+@dataclass(frozen=True)
+class TransitionSpec:
+    transition_id: str
+    consumes_kind: str
+    surface: str
+    command: str
+    required_identity: Tuple[str, ...] = ()
+    required_parameters: Tuple[str, ...] = ()
+    logical_request_budget: int = 1
+    action: Optional[str] = None
+    capability: Optional[str] = None
+    missing_identity_reason: str = "SOURCE_IDENTITY_INCOMPLETE"
+    predicate: Optional[str] = None
+
+    def project(
+        self,
+        ref: str,
+        *,
+        status: str,
+        missing: Tuple[str, ...] = (),
+        reason_code: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        invocation: Dict[str, Any] = {
+            "command": self.command,
+            "input": {"from": ref},
+        }
+        if self.action:
+            invocation["action"] = self.action
+        if self.capability:
+            invocation["capability"] = self.capability
+        result: Dict[str, Any] = {
+            "transition_id": self.transition_id,
+            "consumes_kind": self.consumes_kind,
+            "surface": self.surface,
+            "status": status,
+            "invocation": invocation,
+            "required_parameters": list(self.required_parameters),
+            "logical_request_budget": self.logical_request_budget,
+        }
+        if status == "BLOCKED":
+            result["reason_code"] = reason_code or self.missing_identity_reason
+            result["missing_identity_fields"] = list(missing)
+        return result
+
+
+def _source_spec(
+    transition_id: str,
+    consumes_kind: str,
+    capability: str,
+    required_identity: Tuple[str, ...],
+    required_parameters: Tuple[str, ...] = ("time_context",),
+) -> TransitionSpec:
+    return TransitionSpec(
+        transition_id=transition_id,
+        consumes_kind=consumes_kind,
+        surface="ADVANCED_READ_ONLY",
+        command="source",
+        capability=capability,
+        required_identity=required_identity,
+        required_parameters=required_parameters,
+    )
+
+
+_TRANSITIONS = (
+    TransitionSpec(
+        transition_id="collect",
+        consumes_kind="business_system_candidate",
+        surface="CORE_LIVE",
+        command="collect",
+        required_identity=("bizSystemId",),
+        required_parameters=("time_context",),
+        logical_request_budget=3,
+        missing_identity_reason="MISSING_WIRE_IDENTITY",
+    ),
+    _source_spec(
+        "source_performance_error_series",
+        "business_system_candidate",
+        "performance-error-series",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_performance_throughput_series",
+        "business_system_candidate",
+        "performance-throughput-series",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_recent_requests",
+        "business_system_candidate",
+        "recent-requests",
+        ("bizSystemId",),
+        ("time_context", "ranking"),
+    ),
+    _source_spec(
+        "source_apdex_series",
+        "business_system_candidate",
+        "apdex-series",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_error_smart_actions",
+        "business_system_candidate",
+        "error-smart-actions",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_error_smart_exceptions",
+        "business_system_candidate",
+        "error-smart-exceptions",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_health_level_statistics",
+        "business_system_candidate",
+        "health-level-statistics",
+        ("bizSystemId",),
+    ),
+    TransitionSpec(
+        transition_id="investigate_trace",
+        consumes_kind="candidate",
+        surface="CORE_LIVE",
+        command="investigate",
+        action="investigate_trace",
+        required_identity=("bizSystemId", "applicationId", "actionId", "requestType"),
+        missing_identity_reason="ACTION_IDENTITY_INCOMPLETE",
+        predicate="verified_trace_action",
+    ),
+    _source_spec(
+        "source_performance_error_series",
+        "candidate",
+        "performance-error-series",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_performance_throughput_series",
+        "candidate",
+        "performance-throughput-series",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_recent_requests",
+        "candidate",
+        "recent-requests",
+        ("bizSystemId",),
+        ("time_context", "ranking"),
+    ),
+    _source_spec(
+        "source_application_instances",
+        "candidate",
+        "application-instances",
+        ("bizSystemId", "applicationId"),
+    ),
+    _source_spec(
+        "source_external_calls",
+        "candidate",
+        "external-calls",
+        ("bizSystemId", "applicationId"),
+    ),
+    _source_spec(
+        "source_application_info",
+        "candidate",
+        "application-info",
+        ("applicationId",),
+    ),
+    _source_spec(
+        "source_health_windows",
+        "candidate",
+        "health-windows",
+        ("bizSystemId", "applicationId"),
+    ),
+    _source_spec(
+        "source_request_info",
+        "candidate",
+        "request-info",
+        ("applicationId", "actionId"),
+    ),
+    _source_spec(
+        "source_action_chart",
+        "candidate",
+        "action-charts",
+        ("applicationId", "actionId"),
+        ("time_context", "chart"),
+    ),
+    _source_spec(
+        "source_apdex_series",
+        "candidate",
+        "apdex-series",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_error_smart_actions",
+        "candidate",
+        "error-smart-actions",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_error_smart_exceptions",
+        "candidate",
+        "error-smart-exceptions",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_instance_agent_check",
+        "candidate",
+        "instance-agent-check",
+        ("applicationId",),
+    ),
+    _source_spec(
+        "source_health_level_statistics",
+        "candidate",
+        "health-level-statistics",
+        ("bizSystemId",),
+    ),
+    _source_spec(
+        "source_error_traces",
+        "candidate",
+        "error-traces",
+        ("bizSystemId", "applicationId"),
+        ("time_context", "error_name"),
+    ),
+    TransitionSpec(
+        transition_id="inspect_call_tree",
+        consumes_kind="trace",
+        surface="CORE_LIVE",
+        command="investigate",
+        action="inspect_call_tree",
+        required_identity=("bizSystemId", "applicationId", "actionGuid", "traceId"),
+        missing_identity_reason="ACTION_IDENTITY_INCOMPLETE",
+    ),
+    _source_spec(
+        "source_trace_snapshot",
+        "trace",
+        "trace-snapshot-info",
+        ("bizSystemId", "traceId"),
+    ),
+    _source_spec(
+        "source_trace_logs",
+        "trace",
+        "trace-logs",
+        ("traceId",),
+    ),
+    TransitionSpec(
+        transition_id="inspect_call_tree",
+        consumes_kind="trace_locate",
+        surface="CORE_LIVE",
+        command="investigate",
+        action="inspect_call_tree",
+        required_identity=("bizSystemId", "applicationId", "actionGuid", "traceId"),
+        missing_identity_reason="ACTION_IDENTITY_INCOMPLETE",
+    ),
+    _source_spec(
+        "source_trace_snapshot",
+        "trace_locate",
+        "trace-snapshot-info",
+        ("bizSystemId", "traceId"),
+    ),
+    _source_spec(
+        "source_trace_logs",
+        "trace_locate",
+        "trace-logs",
+        ("traceId",),
+    ),
+    _source_spec(
+        "source_trace_exceptions",
+        "trace_tree_node",
+        "trace-exceptions",
+        ("bizSystemId", "treeId", "traceId", "queryTimestamp"),
+    ),
+    _source_spec(
+        "source_trace_stack",
+        "trace_tree_node",
+        "trace-stack",
+        ("bizSystemId", "treeId", "traceId", "queryTimestamp"),
+    ),
+    _source_spec(
+        "source_trace_sql",
+        "trace_tree_node",
+        "trace-sql-info",
+        ("bizSystemId", "treeId", "traceId", "queryTimestamp"),
+    ),
+    _source_spec(
+        "source_trace_locate",
+        "error_trace",
+        "trace-locate",
+        ("bizSystemId", "applicationId", "traceGuid", "timestampTrace"),
+    ),
+    _source_spec(
+        "source_agent_version",
+        "instance",
+        "agent-version",
+        ("bizSystemId", "applicationId", "instanceId"),
+    ),
+    _source_spec(
+        "source_instance_cpu_chart",
+        "instance",
+        "instance-cpu-chart",
+        ("bizSystemId", "applicationId", "instanceId"),
+    ),
+    _source_spec(
+        "source_jvm_chart",
+        "instance",
+        "jvm-chart",
+        ("bizSystemId", "applicationId", "instanceId"),
+        ("time_context", "chart"),
+    ),
+    _source_spec(
+        "source_external_traces",
+        "external_dependency",
+        "external-traces",
+        ("bizSystemId", "applicationId", "componentName"),
+    ),
+    _source_spec(
+        "source_alarm_detail",
+        "alarm_event",
+        "alarm-detail",
+        ("alarmEventId",),
+    ),
+    _source_spec(
+        "source_alarm_metric_series",
+        "alarm_detail",
+        "alarm-metric-series",
+        (
+            "alarmEventId",
+            "metric",
+            "codeIndex",
+            "policyId",
+            "policyCheckMode",
+            "product",
+            "targetType",
+            "eventItems",
+        ),
+    ),
+    _source_spec(
+        "source_application_instances",
+        "alarm_detail",
+        "application-instances",
+        ("bizSystemId", "applicationId"),
+    ),
+    TransitionSpec(
+        transition_id="investigate_trace",
+        consumes_kind="alarm_detail",
+        surface="CORE_LIVE",
+        command="investigate",
+        action="investigate_trace",
+        predicate="candidate_required",
+    ),
+)
+
+
+_ITEM_KIND_POLICIES = {
+    "business_system_candidate": "HAS_TRANSITIONS",
+    "candidate": "HAS_TRANSITIONS",
+    "trace": "HAS_TRANSITIONS",
+    "trace_locate": "HAS_TRANSITIONS",
+    "trace_tree_node": "HAS_TRANSITIONS",
+    "error_trace": "HAS_TRANSITIONS",
+    "instance": "HAS_TRANSITIONS",
+    "external_dependency": "HAS_TRANSITIONS",
+    "alarm_event": "HAS_TRANSITIONS",
+    "alarm_detail": "HAS_TRANSITIONS",
+    "metric_series_point": "EVIDENCE_ONLY",
+    "jvm_chart": "EVIDENCE_ONLY",
+    "application_info": "EVIDENCE_ONLY",
+    "agent_version": "EVIDENCE_ONLY",
+    "instance_cpu_chart": "EVIDENCE_ONLY",
+    "health_window": "EVIDENCE_ONLY",
+    "trace_sql": "EVIDENCE_ONLY",
+    "trace_snapshot_span": "EVIDENCE_ONLY",
+    "trace_exception": "EVIDENCE_ONLY",
+    "trace_stack": "EVIDENCE_ONLY",
+    "alarm_rules": "EVIDENCE_ONLY",
+    "alarm_target_group": "EVIDENCE_ONLY",
+    "external_traces": "EVIDENCE_ONLY",
+    "error_smart_actions": "EVIDENCE_ONLY",
+    "error_smart_exceptions": "EVIDENCE_ONLY",
+    "trace_logs": "EVIDENCE_ONLY",
+    "request_info": "EVIDENCE_ONLY",
+    "action_chart": "EVIDENCE_ONLY",
+    "apdex_series": "EVIDENCE_ONLY",
+    "apm_profiles": "EVIDENCE_ONLY",
+    "instance_agent_check": "EVIDENCE_ONLY",
+    "health_level_statistics": "EVIDENCE_ONLY",
+    "alarm_summary": "EVIDENCE_ONLY",
+}
+
+
+def evaluate_item_transitions(item: Mapping[str, Any], ref: str) -> Dict[str, Any]:
+    """Project current Runtime continuation contracts for one immutable item."""
+    kind = str(item.get("kind") or item.get("item_type") or "")
+    identity = item.get("wire_identity")
+    wire_identity = identity if isinstance(identity, Mapping) else {}
+    available = []
+    blocked = []
+    for spec in _TRANSITIONS:
+        if spec.consumes_kind != kind:
+            continue
+        missing = tuple(
+            field for field in spec.required_identity if wire_identity.get(field) in (None, "", [])
+        )
+        if missing:
+            blocked.append(spec.project(ref, status="BLOCKED", missing=missing))
+        elif spec.predicate == "verified_trace_action":
+            ranking_blocker = _candidate_ranking_blocker(item)
+            if ranking_blocker:
+                blocked.append(
+                    spec.project(ref, status="BLOCKED", reason_code=ranking_blocker)
+                )
+            elif not _verified_trace_action(item, wire_identity):
+                blocked.append(
+                    spec.project(
+                        ref,
+                        status="BLOCKED",
+                        reason_code="UNRESOLVED_TRACE_ACTION_TYPE",
+                    )
+                )
+            else:
+                available.append(spec.project(ref, status="AVAILABLE"))
+        elif spec.predicate == "candidate_required":
+            blocked.append(
+                spec.project(
+                    ref,
+                    status="BLOCKED",
+                    reason_code="TRACE_CANDIDATE_REQUIRED",
+                )
+            )
+        else:
+            available.append(spec.project(ref, status="AVAILABLE"))
+    return {
+        "transition_policy": transition_policy_for_kind(kind),
+        "transitions": available,
+        "blocked_transitions": blocked,
+    }
+
+
+def transition_policy_for_kind(kind: str) -> str:
+    return _ITEM_KIND_POLICIES.get(kind, "UNSUPPORTED")
+
+
+def transition_specs() -> Tuple[TransitionSpec, ...]:
+    return _TRANSITIONS
+
+
+def transition_spec(consumes_kind: str, transition_id: str) -> TransitionSpec:
+    for spec in _TRANSITIONS:
+        if spec.consumes_kind == consumes_kind and spec.transition_id == transition_id:
+            return spec
+    raise KeyError((consumes_kind, transition_id))
+
+
+def item_kind_policies() -> Dict[str, str]:
+    """Return a copy of the explicit mature Evidence-kind policy registry."""
+    return dict(_ITEM_KIND_POLICIES)
+
+
+def runtime_source_capability(command_name: str) -> str:
+    return _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY[command_name]
+
+
+def source_command_for_runtime_capability(capability: str) -> str:
+    for command_name, runtime_name in _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY.items():
+        if runtime_name == capability:
+            return command_name
+    raise KeyError(capability)
+
+
+def source_runtime_capabilities() -> Dict[str, str]:
+    return dict(_SOURCE_COMMAND_TO_RUNTIME_CAPABILITY)
+
+
+def _verified_trace_action(item: Mapping[str, Any], identity: Mapping[str, Any]) -> bool:
+    request_type = str(identity.get("requestType") or "")
+    semantic_kind = str(
+        item.get("semantic_kind")
+        or candidate_semantic_kind(str(item.get("name") or ""), request_type)
+    )
+    return resolve_verified_trace_action_type(semantic_kind, request_type) is not None
+
+
+def _candidate_ranking_blocker(item: Mapping[str, Any]) -> Optional[str]:
+    source = item.get("source")
+    if not isinstance(source, Mapping):
+        return None
+    ranking = source.get("ranking")
+    if ranking in {"error", "throughput"}:
+        return "RANKING_LINEAGE_NOT_INHERITED"
+    return None

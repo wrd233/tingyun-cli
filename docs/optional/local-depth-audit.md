@@ -20,15 +20,16 @@ Audit rule: retain a Runtime command only when handing it to an Agent would lose
 | evidence-compile / validate | depth | High | No | KEEP OPTIONAL | Enforces canonical Incident/Window/Run/Item lineage, Raw refs, hashes and deterministic publication. |
 | system-model compile / validate / diff | depth | High | No | KEEP OPTIONAL | Enforces byte-stable explicit-Run snapshots, freshness, conflict and non-deletion absence semantics. |
 
-Deprecated commands remain tested and callable. Their JSON adds:
+Deprecated commands remain tested and callable, but are hidden from default `depth --help`. Their JSON adds:
 
 ```json
 {
   "deprecation": {
     "status": "DEPRECATED_COMPATIBILITY_ENTRY",
-    "replacement": "..."
+    "replacement": "...",
+    "removal_target": "v2"
   }
 }
 ```
 
-This release does not delete their modules because tests, historical manifests/guides and external callers may still depend on the CLI shapes. New Agent guidance carries the useful investigation knowledge in `docs/golden-chains/`; a future breaking release may remove compatibility entries only after caller evidence exists.
+This release does not delete their modules because tests, historical manifests/guides and external callers may still depend on the CLI shapes. New Agent guidance carries the useful investigation knowledge in `docs/golden-chains/`; v2 is the declared removal target, subject to caller evidence and a breaking-release migration note.

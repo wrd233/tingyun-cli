@@ -141,10 +141,6 @@ def _recent_requests(rows, source, run_id, raw_ref):
             selection_provenance.update({"ranking_value": ranking_value, "wire_field": ranking_metric[1]})
         item = {"item_ref": f"request-candidate-{index:04d}", "item_type": "request_candidate", "kind": "candidate", "name": name, "semantic_kind": semantic_kind, "source_run_id": run_id, "source_refs": [raw_ref], "labels": {"applicationName": row.get("applicationName"), "requestType": row.get("requestType")}, "scope": _recent_scope(identity), "source": {"capability": source["capability"], "ranking": source["ranking"]}, "selection_provenance": selection_provenance, "metrics": metrics, "identity": _friendly_identity(identity), "wire_identity": identity}
         apply_action_contracts(item)
-        if source["ranking"] != "response":
-            item["available_actions"] = []
-            item["action_contracts"] = []
-            item["action_blockers"] = [{**blocker, "reason_code": "RANKING_LINEAGE_NOT_INHERITED"} for blocker in item["action_blockers"]] or [{"action": "investigate_trace", "surface": "CORE_LIVE", "status": "BLOCKED", "reason_code": "RANKING_LINEAGE_NOT_INHERITED", "missing_identity_fields": [], "cli": {"command": "investigate", "action": "investigate_trace"}, "input": {"source_run_id": run_id, "source_item_ref": item["item_ref"]}}]
         items.append(item)
     return items
 
@@ -159,7 +155,7 @@ def _instances(nodes, source, run_id, raw_ref):
         is_content_row = not has_explicit_type and instance_id not in (None, "") and name not in (None, "")
         if "INSTANCE" not in node_type and not is_content_row and not any(node.get(field) not in (None, "") for field in ("serverName", "agentId")):
             continue
-        items.append({"item_ref": f"instance-{len(items)+1:04d}", "item_type": "instance", "kind": "instance", "name": node.get("name") or str(instance_id), "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "instance", "business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "wire_identity": {"bizSystemId": source["business_system_id"], "applicationId": source["application_id"], "instanceId": instance_id}, "available_actions": []})
+        items.append(apply_action_contracts({"item_ref": f"instance-{len(items)+1:04d}", "item_type": "instance", "kind": "instance", "name": node.get("name") or str(instance_id), "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "instance", "business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "wire_identity": {"bizSystemId": source["business_system_id"], "applicationId": source["application_id"], "instanceId": instance_id}}))
     return items
 
 
@@ -777,7 +773,7 @@ def _external(rows, source, run_id, raw_ref):
         name = row.get("name") or row.get("text") or row.get("host") or row.get("domain") or row.get("value")
         dependency_uri = row.get("uri") or row.get("url") or row.get("value")
         dependency = name or dependency_uri
-        items.append({"item_ref": f"external-dependency-{index:04d}", "item_type": "external_dependency", "kind": "external_dependency", "name": str(name or ""), "dependency_uri": dependency_uri, "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "external_dependency", "business_system_id": source["business_system_id"], "application_id": source["application_id"], "dependency": dependency}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "application_id": source["application_id"], "dependency": dependency}, "wire_identity": {"text": row.get("text"), "value": row.get("value")}, "metrics": _external_metrics(row), "available_actions": []})
+        items.append(apply_action_contracts({"item_ref": f"external-dependency-{index:04d}", "item_type": "external_dependency", "kind": "external_dependency", "name": str(name or ""), "dependency_uri": dependency_uri, "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "external_dependency", "business_system_id": source["business_system_id"], "application_id": source["application_id"], "dependency": dependency}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "application_id": source["application_id"], "dependency": dependency}, "wire_identity": {"text": row.get("text"), "value": row.get("value")}, "metrics": _external_metrics(row)}))
     return items
 
 

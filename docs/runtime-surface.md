@@ -15,10 +15,10 @@ This file is the canonical high-level Runtime inventory. Endpoint details live i
 
 `status`, `run recent`, `run show`, `item show`, `can`, `inspect candidates`, and `sanitized-export` are local views/tools. They perform 0 HTTP and create 0 Run. Navigation commands do not write `runs.jsonl`, create `.inflight`, read auth values, mutate Runs, or freeze stale inflight work.
 
-- `run recent` uses the append-only index and tolerates malformed/old entries.
-- `run show` projects control-plane and bounded Artifact summaries without printing Raw or full datasets.
-- `item show` resolves a strict Run-bound item only through Manifest-declared Evidence Artifacts.
-- `can` projects existing `available_actions`, `action_contracts`, and blockers; it never recommends.
+- `run recent` uses the append-only index, accepts bounded `run-type/status/since/limit` filters, and tolerates malformed/old entries.
+- `run show` projects control-plane, bounded Artifact summaries, and bounded Item headers without printing Raw or full datasets.
+- `item show` resolves a strict Run-bound item only through Manifest-declared Evidence Artifacts and returns a secret-safe Node View.
+- `can` is the Transition subset of the same current Registry projection used by `item show`; it never recommends and never trusts stale persisted action fields.
 
 ## 3. Optional Deterministic Local Tools
 
@@ -35,7 +35,7 @@ All are 0 HTTP and create 0 Run. They do not choose priorities, recommend invest
 
 ## Deprecated compatibility surface
 
-The following `depth` entries remain callable for backward compatibility but are removed from the default Agent surface: trace candidate conversion/selection, window narrowing/peak choice, path triage, error clustering, external candidate analysis and workflow plans. Their output includes `DEPRECATED_COMPATIBILITY_ENTRY`. Decisions and rationale are recorded in `docs/optional/local-depth-audit.md`.
+The following `depth` entries remain callable for backward compatibility but are hidden from default help: trace candidate conversion/selection, window narrowing/peak choice, path triage, error clustering, external candidate analysis and workflow plans. Their output includes `DEPRECATED_COMPATIBILITY_ENTRY` and `removal_target: v2`. Decisions and rationale are recorded in `docs/optional/local-depth-audit.md`.
 
 ## Research-only or rejected
 

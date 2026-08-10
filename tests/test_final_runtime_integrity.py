@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import redirect_stdout
 from dataclasses import fields
+from io import StringIO
 from pathlib import Path
 
 import pytest
 
 import tingyun_cli
 import tingyun_cli.http
+from tingyun_cli.cli import main
 from tingyun_cli.commands import run_collect, run_discover, run_investigate, run_source_capability
 from tingyun_cli.config import Config
 from tingyun_cli.http import ExecutionResult, HttpExecutor
@@ -47,6 +50,13 @@ class SequenceTransport:
 
 def _config(root):
     return Config(base_url="https://tingyun.example", data_root=root, min_request_interval_seconds=0)
+
+
+def _run_cli(args):
+    stdout = StringIO()
+    with redirect_stdout(stdout):
+        assert main(args) == 0
+    return json.loads(stdout.getvalue())
 
 
 def _core_request():
@@ -210,23 +220,23 @@ def test_runtime_surface_routing_is_exact(surface, path, allowed, tmp_path):
 
 
 SOURCE_CASES = [
-    ("performance_error_series", "response", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"series": [{"time": "t", "value": 1}]}}, "performance_error_series.json"),
-    ("performance_throughput_series", "response", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"series": [{"time": "t", "value": 2}]}}, "performance_throughput_series.json"),
-    ("alarm_events", "response", None, {"status": 200, "data": {"content": [{"id": "alarm-1"}]}}, "alarm_events.json"),
-    ("alarm_detail", "response", {"alarmEventId": "alarm-1"}, {"status": 200, "data": {"id": "alarm-1"}}, "alarm_detail.json"),
-    ("alarm_metric_series", "response", {"alarmEventId": "alarm-1", "metric": "response", "codeIndex": "avg", "policyId": "p-1", "policyCheckMode": 1, "product": "SERVER", "targetType": "ACTION", "eventItems": [{"eventTraceId": "e-1"}]}, {"status": 200, "data": {"series": [{"time": "t", "value": 3}]}}, "alarm_metric_series.json"),
-    ("recent_requests", "response", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"content": [{"applicationId": "app-1", "actionId": "action-1", "requestType": "WEB"}]}}, "recent_requests.json"),
-    ("recent_requests", "error", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"content": [{"applicationId": "app-1", "actionId": "action-1", "requestType": "WEB"}]}}, "recent_requests.json"),
-    ("recent_requests", "throughput", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"content": [{"applicationId": "app-1", "actionId": "action-1", "requestType": "WEB"}]}}, "recent_requests.json"),
-    ("application_instances", "response", {"bizSystemId": "biz-1", "applicationId": "app-1"}, {"status": 200, "data": {"nodes": [{"type": "INSTANCE", "instanceId": "instance-1"}]}}, "instance_context.json"),
-    ("external_calls", "response", {"bizSystemId": "biz-1", "applicationId": "app-1"}, {"status": 200, "data": {"content": [{"host": "upstream.example", "callCount": 1}]}}, "external_calls.json"),
-    ("trace_exceptions", "response", {"bizSystemId": "biz-1", "treeId": "tree-1", "traceId": "trace-1", "queryTimestamp": 1000}, {"status": 200, "data": [{"type": "ExampleError", "msg": "failed", "stack": ["example.Frame.call(Frame.java:1)"]}]}, "trace_exceptions.json"),
-    ("trace_stack", "response", {"bizSystemId": "biz-1", "treeId": "tree-1", "traceId": "trace-1", "queryTimestamp": 1000}, {"status": 200, "data": ["example.Frame.call(Frame.java:1)"]}, "trace_stack.json"),
+    ("performance_error_series", "response", "business_system_candidate", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"series": [{"time": "t", "value": 1}]}}, "performance_error_series.json"),
+    ("performance_throughput_series", "response", "business_system_candidate", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"series": [{"time": "t", "value": 2}]}}, "performance_throughput_series.json"),
+    ("alarm_events", "response", None, None, {"status": 200, "data": {"content": [{"id": "alarm-1"}]}}, "alarm_events.json"),
+    ("alarm_detail", "response", "alarm_event", {"alarmEventId": "alarm-1"}, {"status": 200, "data": {"id": "alarm-1"}}, "alarm_detail.json"),
+    ("alarm_metric_series", "response", "alarm_detail", {"alarmEventId": "alarm-1", "metric": "response", "codeIndex": "avg", "policyId": "p-1", "policyCheckMode": 1, "product": "SERVER", "targetType": "ACTION", "eventItems": [{"eventTraceId": "e-1"}]}, {"status": 200, "data": {"series": [{"time": "t", "value": 3}]}}, "alarm_metric_series.json"),
+    ("recent_requests", "response", "business_system_candidate", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"content": [{"applicationId": "app-1", "actionId": "action-1", "requestType": "WEB"}]}}, "recent_requests.json"),
+    ("recent_requests", "error", "business_system_candidate", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"content": [{"applicationId": "app-1", "actionId": "action-1", "requestType": "WEB"}]}}, "recent_requests.json"),
+    ("recent_requests", "throughput", "business_system_candidate", {"bizSystemId": "biz-1"}, {"status": 200, "data": {"content": [{"applicationId": "app-1", "actionId": "action-1", "requestType": "WEB"}]}}, "recent_requests.json"),
+    ("application_instances", "response", "candidate", {"bizSystemId": "biz-1", "applicationId": "app-1"}, {"status": 200, "data": {"nodes": [{"type": "INSTANCE", "instanceId": "instance-1"}]}}, "instance_context.json"),
+    ("external_calls", "response", "candidate", {"bizSystemId": "biz-1", "applicationId": "app-1"}, {"status": 200, "data": {"content": [{"host": "upstream.example", "callCount": 1}]}}, "external_calls.json"),
+    ("trace_exceptions", "response", "trace_tree_node", {"bizSystemId": "biz-1", "treeId": "tree-1", "traceId": "trace-1", "queryTimestamp": 1000}, {"status": 200, "data": [{"type": "ExampleError", "msg": "failed", "stack": ["example.Frame.call(Frame.java:1)"]}]}, "trace_exceptions.json"),
+    ("trace_stack", "response", "trace_tree_node", {"bizSystemId": "biz-1", "treeId": "tree-1", "traceId": "trace-1", "queryTimestamp": 1000}, {"status": 200, "data": ["example.Frame.call(Frame.java:1)"]}, "trace_stack.json"),
 ]
 
 
-@pytest.mark.parametrize(("capability", "ranking", "wire_identity", "response", "artifact_name"), SOURCE_CASES)
-def test_all_advanced_source_recipes_execute_through_runtime(capability, ranking, wire_identity, response, artifact_name, tmp_path):
+@pytest.mark.parametrize(("capability", "ranking", "source_kind", "wire_identity", "response", "artifact_name"), SOURCE_CASES)
+def test_all_advanced_source_recipes_execute_through_runtime(capability, ranking, source_kind, wire_identity, response, artifact_name, tmp_path):
     root = tmp_path / f"{capability}-{ranking}"
     store = RunStore(root)
     source_run_id = None
@@ -235,7 +245,7 @@ def test_all_advanced_source_recipes_execute_through_runtime(capability, ranking
         source_item_ref = "item-0001"
         source_run_id = _write_item_run(store, {
             "item_ref": source_item_ref,
-            "kind": "trace_tree_node" if capability in {"trace_exceptions", "trace_stack"} else "fixture",
+                "kind": source_kind,
             "wire_identity": wire_identity,
         })
     transport = SequenceTransport([response])
@@ -275,11 +285,24 @@ def test_fake_core_golden_path_uses_execution_result_end_to_end(tmp_path):
         transport=SequenceTransport([{"status": 200, "data": [{"bizSystemId": "biz-1", "bizSystemName": "System"}]}]),
         clock=FakeClock(),
     )
+
+    discover_show = _run_cli(
+        ["--data-root", str(tmp_path), "run", "show", discover["run_id"]]
+    )
+    discover_ref = discover_show["artifacts"][0]["preview"][0]["ref"]
+    discover_can = _run_cli(
+        ["--data-root", str(tmp_path), "can", "--from", discover_ref]
+    )
+    collect_transition = next(
+        row for row in discover_can["transitions"] if row["transition_id"] == "collect"
+    )
+    collect_ref = collect_transition["invocation"]["input"]["from"]
+    collect_run_id, collect_item_ref = collect_ref.split("/", 1)
     collect = run_collect(
         store=store,
         config=_config(tmp_path),
-        source_run_id=discover["run_id"],
-        source_item_ref="item-0001",
+        source_run_id=collect_run_id,
+        source_item_ref=collect_item_ref,
         time_context_value="last_30m",
         transport=SequenceTransport([
             {"status": 200, "data": {"nodes": [{"id": "app-1"}], "edges": []}},
@@ -288,26 +311,103 @@ def test_fake_core_golden_path_uses_execution_result_end_to_end(tmp_path):
         ]),
         clock=FakeClock(),
     )
+    collect_preflight = json.loads(
+        (tmp_path / "runs" / collect["run_id"] / "preflight.json").read_text()
+    )
+    assert collect_preflight["expected_logical_request_count"] == collect_transition[
+        "logical_request_budget"
+    ]
+
+    collect_show = _run_cli(
+        ["--data-root", str(tmp_path), "run", "show", collect["run_id"]]
+    )
+    candidate_artifact = next(
+        artifact for artifact in collect_show["artifacts"] if artifact["name"] == "candidates"
+    )
+    candidate_ref = candidate_artifact["preview"][0]["ref"]
+    collect_can = _run_cli(
+        ["--data-root", str(tmp_path), "can", "--from", candidate_ref]
+    )
+    investigate_transition = next(
+        row
+        for row in collect_can["transitions"]
+        if row["transition_id"] == "investigate_trace"
+    )
+    investigate_ref = investigate_transition["invocation"]["input"]["from"]
+    investigate_run_id, investigate_item_ref = investigate_ref.split("/", 1)
     trace = run_investigate(
         store=store,
         config=_config(tmp_path),
-        source_run_id=collect["run_id"],
-        source_item_ref="item-0001",
-        action="investigate_trace",
+        source_run_id=investigate_run_id,
+        source_item_ref=investigate_item_ref,
+        action=investigate_transition["invocation"]["action"],
         transport=SequenceTransport([{"status": 200, "data": {"actionGuid": "guid-1", "data": {"id": "trace-1"}}}]),
         clock=FakeClock(),
     )
+    trace_preflight = json.loads(
+        (tmp_path / "runs" / trace["run_id"] / "preflight.json").read_text()
+    )
+    assert trace_preflight["expected_logical_request_count"] == investigate_transition[
+        "logical_request_budget"
+    ]
+
+    trace_show = _run_cli(
+        ["--data-root", str(tmp_path), "run", "show", trace["run_id"]]
+    )
+    trace_ref = trace_show["artifacts"][0]["preview"][0]["ref"]
+    trace_can = _run_cli(
+        ["--data-root", str(tmp_path), "can", "--from", trace_ref]
+    )
+    call_tree_transition = next(
+        row
+        for row in trace_can["transitions"]
+        if row["transition_id"] == "inspect_call_tree"
+    )
+    call_tree_ref = call_tree_transition["invocation"]["input"]["from"]
+    call_tree_run_id, call_tree_item_ref = call_tree_ref.split("/", 1)
     call_tree = run_investigate(
         store=store,
         config=_config(tmp_path),
-        source_run_id=trace["run_id"],
-        source_item_ref="item-0001",
-        action="inspect_call_tree",
+        source_run_id=call_tree_run_id,
+        source_item_ref=call_tree_item_ref,
+        action=call_tree_transition["invocation"]["action"],
         transport=SequenceTransport([{"status": 200, "data": {"nodes": [{"id": "root"}]}}]),
         clock=FakeClock(),
     )
+    call_tree_preflight = json.loads(
+        (tmp_path / "runs" / call_tree["run_id"] / "preflight.json").read_text()
+    )
+    assert call_tree_preflight["expected_logical_request_count"] == call_tree_transition[
+        "logical_request_budget"
+    ]
 
     assert [discover["status"], collect["status"], trace["status"], call_tree["status"]] == ["SUCCESS"] * 4
+
+    assert "collect" in discover_show["artifacts"][0]["preview"][0]["transition_ids"]
+    assert "collect" in [row["transition_id"] for row in discover_can["transitions"]]
+
+    assert "investigate_trace" in candidate_artifact["preview"][0]["transition_ids"]
+    assert "investigate_trace" in {
+        row["transition_id"] for row in collect_can["transitions"]
+    }
+
+    assert "inspect_call_tree" in trace_show["artifacts"][0]["preview"][0][
+        "transition_ids"
+    ]
+    assert "inspect_call_tree" in {
+        row["transition_id"] for row in trace_can["transitions"]
+    }
+    assert all(
+        output["actual_request_count"] == 0
+        for output in (
+            discover_show,
+            discover_can,
+            collect_show,
+            collect_can,
+            trace_show,
+            trace_can,
+        )
+    )
     for receipt in (discover, collect, trace, call_tree):
         run_path = tmp_path / "runs" / receipt["run_id"]
         manifest = json.loads((run_path / "manifest.json").read_text())

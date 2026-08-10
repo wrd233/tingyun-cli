@@ -11,8 +11,9 @@
 ## 默认第一步
 
 1. `alarm-events`（小窗口，如 last_60m 或用户给出的告警窗口）→ 找到目标告警的 `alarm_event` item。
-2. `source alarm-detail` → 得到 metric、policy、parentGroup（业务系统/应用）与 alarmEventItems。
-3. `source alarm-metric-series` → 指标曲线（阈值线 + 实际值）。
+2. `can --from <alarm-run/alarm-event>` → 确认 `source_alarm_detail` Transition。
+3. `source alarm-detail --from <alarm-run/alarm-event>` → 得到 metric、policy、parentGroup（业务系统/应用）与 alarmEventItems。
+4. `can --from <detail-run/alarm-detail>` 后执行 `source alarm-metric-series --from ...` → 指标曲线（阈值线 + 实际值）。
 
 ## 依据告警类型选择分支
 
@@ -53,4 +54,3 @@
 - instanceId 缺失 → BLOCKED，回 application-instances。
 - GC 图无 Full GC 序列 → 记录为"该窗口无 Full GC 记录"，不推断"必然无 Full GC"。
 - EMPTY 曲线 → 窗口内无数据，不扩大窗口强行找。
-

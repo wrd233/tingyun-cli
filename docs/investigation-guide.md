@@ -6,9 +6,9 @@ Use one Advanced Source recipe only when Core Evidence identifies the exact next
 
 For an exception branch, inspect Trace Detail first, then Call Tree. Select a `trace_tree_node` item emitted by Call Tree and run `source trace-exceptions` and, only when the explicit node stack is needed, `source trace-stack` on that exact item. Both requests are bound to Call Tree treeId plus Trace Detail traceId, bizSystemId, queryTimestamp, and the selected time context. A plain Trace item is intentionally insufficient, and the CLI never traverses all nodes.
 
-Read `action_contracts` before execution. `CORE_LIVE` and `ADVANCED_READ_ONLY` each create one immutable Run and state their logical request budget. `LOCAL_DEPTH` means 0 HTTP/0 Run. No Action Contract is a workflow engine. When an action is withheld, `action_blockers` names the missing identity or unproven lineage.
+Read the current `transitions` / `blocked_transitions` from `item show` or `can` before execution. `CORE_LIVE` and `ADVANCED_READ_ONLY` each create one immutable Run and state their logical request budget. Local views and Optional deterministic tools mean 0 HTTP/0 Run. No Transition Contract is a workflow engine. A blocked transition names the missing identity or unproven lineage; do not guess around it. The generated inventory is `docs/reference/transitions.md`.
 
-Use `depth narrow-window`, `select-trace`, `compare-windows`, `diff-call-trees`, `cluster-errors`, and `analyze-external` only on existing Evidence. Their output is local analysis, not a new fact acquisition or diagnosis.
+Use retained deterministic comparisons only on existing Evidence. The former selection/window/triage/clustering/external-analysis/workflow-plan `depth` entries remain callable solely for compatibility, are hidden from default help, and target removal in v2; their output is local analysis, not a new fact acquisition or diagnosis.
 
 Five workflow plans are available: `slow_transaction`, `external_dependency_timeout`, `instance_anomaly`, `transaction_error`, and `alarm_to_trace`. Plans do not execute. A `RESEARCH_ONLY` step is an honest optional gap, not an executable promise.
 

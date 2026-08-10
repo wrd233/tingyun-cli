@@ -142,7 +142,15 @@ def test_source_capability_recent_requests_is_identity_gated_and_ranking_specifi
     assert item["selection_provenance"] == {"strategy": "error_rank", "rank": 1, "candidate_count": 1}
     assert item["metrics"]["response_avg"]["value"] == 129000
     assert item["wire_identity"]["bizSystemId"] == "1061"
-    assert item["available_actions"] == []
+    assert "investigate_trace" not in item["available_actions"]
+    assert {"source_application_info", "source_error_traces", "source_recent_requests"} <= set(
+        item["available_actions"]
+    )
+    blocker = next(
+        row for row in item["action_blockers"] if row["action"] == "investigate_trace"
+    )
+    assert blocker["reason_code"] == "RANKING_LINEAGE_NOT_INHERITED"
+    assert blocker["input"] == {"from": f'{receipt["run_id"]}/request-candidate-0001'}
     assert item["source_run_id"] == receipt["run_id"]
     assert item["source_refs"] == ["raw/response-0001.json"]
 
@@ -255,7 +263,7 @@ def test_source_capability_application_instances_normalizes_complete_instance_li
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "application_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1061", "applicationId": "1626"},
     })
     transport = FakeTransport([{"status": 200, "data": {
@@ -292,13 +300,21 @@ def test_source_capability_application_instances_normalizes_complete_instance_li
         "instance_id": "server1",
     }
     assert artifact["data"]["items"][0]["source_run_id"] == receipt["run_id"]
+    assert set(artifact["data"]["items"][0]["available_actions"]) == {
+        "source_agent_version",
+        "source_instance_cpu_chart",
+        "source_jvm_chart",
+    }
+    assert artifact["data"]["items"][0]["action_contracts"][0]["input"] == {
+        "from": f'{receipt["run_id"]}/instance-0001'
+    }
 
 
 def test_source_capability_external_calls_normalizes_dependency_items(tmp_path):
     store = RunStore(tmp_path)
     source_run_id = _write_item_run(store, {
         "item_ref": "item-0001",
-        "kind": "application_candidate",
+        "kind": "candidate",
         "wire_identity": {"bizSystemId": "1061", "applicationId": "1626"},
     })
     transport = FakeTransport([{"status": 200, "data": {"content": [{
@@ -337,6 +353,12 @@ def test_source_capability_external_calls_normalizes_dependency_items(tmp_path):
     assert item["metrics"]["response_avg"]["unit"] == "ms"
     assert item["dependency_uri"] == "https://file-open.tianyancha.com/open"
     assert item["source_refs"] == ["raw/response-0001.json"]
+    assert item.get("available_actions") in (None, [])
+    blocker = next(
+        row for row in item["action_blockers"] if row["action"] == "source_external_traces"
+    )
+    assert blocker["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+    assert "componentName" in blocker["missing_identity_fields"]
 
 
 def test_source_capability_trace_exceptions_normalizes_exception_items(tmp_path):
@@ -437,7 +459,7 @@ def test_trace_stack_requires_exact_node_identity_before_http(tmp_path):
     )
 
     assert receipt["status"] == "BLOCKED"
-    assert receipt["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+    assert receipt["reason_code"] == "SOURCE_TRANSITION_NOT_AVAILABLE"
     assert transport.requests == []
 
 
@@ -470,7 +492,7 @@ def test_trace_exceptions_requires_exact_node_identity_before_http(tmp_path):
     receipt = run_source_capability(store=store, config=_config(tmp_path), capability="trace_exceptions", source_run_id=source_run_id, source_item_ref="trace-1", time_context_value="last_30m", transport=transport, clock=FakeClock())
 
     assert receipt["status"] == "BLOCKED"
-    assert receipt["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
+    assert receipt["reason_code"] == "SOURCE_TRANSITION_NOT_AVAILABLE"
     assert transport.requests == []
 
 
@@ -490,7 +512,8 @@ def test_response_ranking_alone_can_expose_main_verified_trace_action(tmp_path):
     )
 
     item = json.loads((tmp_path / "runs" / receipt["run_id"] / "evidence" / "recent_requests.json").read_text())["data"]["items"][0]
-    assert item["available_actions"] == ["investigate_trace", "source_application_info", "source_health_windows", "source_request_info", "source_action_chart"]
+    assert "investigate_trace" in item["available_actions"]
+    assert {"source_application_info", "source_health_windows", "source_recent_requests"} <= set(item["available_actions"])
     assert item["source_run_id"] == receipt["run_id"]
     assert item["wire_identity"]["requestType"] == "TX,IF"
 

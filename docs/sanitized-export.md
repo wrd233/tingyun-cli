@@ -14,7 +14,7 @@ tingyun sanitized-export --run-id run-... --output .tingyun-runs/exports/run-saf
 - 使用一个共享 pseudonym state 处理整个 export，同一原始身份在 manifest、coverage、evidence 和 safe raw request metadata 中得到同一 pseudonym；
 - 清洗数组、嵌套值和 composite strings 中已知 identity token，但保留普通 metric number；
 - 移除本地绝对路径；
-- 移除可执行 `available_actions`；
+- 移除可执行 `available_actions`、`action_contracts`、`action_blockers`、`transitions` 与 `blocked_transitions`；
 - 移除可点击内部 `links` / `url`；
 - 默认排除任意 Raw response body；只允许经过清洗的 safe request metadata；
 - 清洗 error、attempt、raw summary 和 rich trace evidence 中可能承载的敏感字符串；

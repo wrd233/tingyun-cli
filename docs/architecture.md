@@ -11,7 +11,7 @@ collect
   -> Agent reads identity/topology/performance/candidates
 investigate
   -> Child Run
-  -> new evidence and available_actions
+  -> new immutable evidence
 source (advanced, explicit)
   -> one fixed read recipe
   -> SOURCE Run
@@ -53,18 +53,23 @@ source_run_id + source_item_ref
 
 CLI 推荐把它严格序列化为 `run-id/item-ref` 并通过 `--from` 传递；内部立即归一化回相同双字段，不建立第二套身份。
 
-## Available Actions
+## Runtime Transitions
 
 形成规则：
 
 ```text
 item kind
 + required wire identity present
-+ action stable
-= available_actions
++ verified predicate satisfied
++ transition stable
+= AVAILABLE current transition
 ```
 
-它只表示可以执行，不表示推荐、优先级或诊断理由。
+所有成熟 Evidence kind 在一个 plain-Python Registry 中显式声明为 `HAS_TRANSITIONS`、`EVIDENCE_ONLY` 或 `TERMINAL`。`run show`、`item show`、`can` 与执行前校验共享该 Registry；不可变旧 Run 在读取时动态获得当前 Runtime 能力。旧 `available_actions/action_contracts/action_blockers` 是兼容序列化，不是 Current Truth。
+
+Transition 只表示可以执行，不表示推荐、优先级或诊断理由。canonical invocation 只生成 `--from <run/item>`，Legacy 双参数仅作为输入兼容。
+
+Transition projection 是版本化 Runtime Surface，不是不可变 Evidence Fact，也不进入 Evidence Composition 或 Living System Model。Model 继续只表达被指定 Runs 实际观察到的实体、关系、窗口与覆盖。
 
 Runtime 在执行 `investigate` 前会重新检查 action-specific identity。当前仅有：
 
@@ -73,7 +78,7 @@ investigate_trace: bizSystemId + applicationId + actionId + requestType
 inspect_call_tree: bizSystemId + applicationId + actionGuid + traceId
 ```
 
-`investigate_trace` 还必须通过唯一的 semantic-kind + requestType resolver。当前仅编码已验证映射：Web+WEB -> WEB、Web+TX -> TX、Background+BG -> BG、Web+TX,IF -> TX。未知 semantic、DubboProvider+TX,IF 或顺序不同的 composite requestType 不暴露 Action，也不能靠旧 Evidence 中的手写 `available_actions` 绕过执行前校验。
+`investigate_trace` 还必须通过唯一的 semantic-kind + requestType resolver。当前仅编码已验证映射：Web+WEB -> WEB、Web+TX -> TX、Background+BG -> BG、Web+TX,IF -> TX。未知 semantic、DubboProvider+TX,IF 或顺序不同的 composite requestType 不暴露 Transition，也不能靠旧 Evidence 中的手写 action fields 绕过执行前校验。
 
 Trace proof 与 Navigation proof 分开。`BG` 和 `TX,IF` 可以有 `investigate_trace`，但没有独立 route proof 时不输出内部 URL。
 
