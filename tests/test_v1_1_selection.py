@@ -204,9 +204,43 @@ def test_inspect_candidates_rejects_symlink_escape_and_reports_missing_or_corrup
         ])
     payloads.append(json.loads(output.getvalue()))
 
+    for run_id, content in (
+        ("run-structure", {}),
+        (
+            "run-unsafe-item",
+            {"data": {"items": [{"item_ref": "../escape", "kind": "candidate"}]}},
+        ),
+    ):
+        evidence_path = tmp_path / "runs" / run_id / "evidence"
+        evidence_path.mkdir(parents=True)
+        (evidence_path / "candidates.json").write_text(
+            json.dumps(content), encoding="utf-8"
+        )
+        output = StringIO()
+        with redirect_stdout(output):
+            main([
+                "--data-root", str(tmp_path), "inspect", "candidates", "all",
+                "--run-id", run_id,
+            ])
+        payloads.append(json.loads(output.getvalue()))
+
+    invalid_utf8_path = tmp_path / "runs" / "run-invalid-utf8" / "evidence"
+    invalid_utf8_path.mkdir(parents=True)
+    (invalid_utf8_path / "candidates.json").write_bytes(b"\xff\xfe")
+    output = StringIO()
+    with redirect_stdout(output):
+        main([
+            "--data-root", str(tmp_path), "inspect", "candidates", "all",
+            "--run-id", "run-invalid-utf8",
+        ])
+    payloads.append(json.loads(output.getvalue()))
+
     assert [row["reason_code"] for row in payloads] == [
         "UNSAFE_CANDIDATE_EVIDENCE_REF",
         "CANDIDATE_EVIDENCE_NOT_FOUND",
+        "MALFORMED_CANDIDATE_EVIDENCE",
+        "MALFORMED_CANDIDATE_EVIDENCE",
+        "MALFORMED_CANDIDATE_EVIDENCE",
         "MALFORMED_CANDIDATE_EVIDENCE",
     ]
     assert all(row["status"] == "LOCAL_ERROR" for row in payloads)

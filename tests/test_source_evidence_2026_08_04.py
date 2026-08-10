@@ -158,6 +158,8 @@ def test_alarm_detail_summary_consumes_capture_verified_nested_event_shape():
         "severity": 1,
         "trigger_time": 1785840780000,
     }
+    assert trigger["wire_identity"]["codeIndex"] == "A"
+    assert "source_alarm_metric_series" in trigger["available_actions"]
     assert "recovery_time" not in trigger["alarm"]
     assert resolved["alarm"]["observed_value"] == 0.192
     assert resolved["alarm"]["recovery_time"] == 1785840290000

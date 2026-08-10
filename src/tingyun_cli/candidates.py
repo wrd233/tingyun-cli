@@ -5,6 +5,8 @@ import operator
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from .refs import EvidenceRef, EvidenceRefError
+
 
 ALLOWED_CANDIDATE_METRICS = {
     "response_avg",
@@ -266,7 +268,7 @@ def load_candidates_artifact(run_path: Path) -> Dict[str, Any]:
         )
     try:
         artifact = json.loads(resolved.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise CandidateArtifactError(
             "MALFORMED_CANDIDATE_EVIDENCE",
             "Candidate Evidence is not valid JSON",
@@ -276,11 +278,27 @@ def load_candidates_artifact(run_path: Path) -> Dict[str, Any]:
             "CANDIDATE_EVIDENCE_READ_FAILED",
             "Candidate Evidence could not be read",
         ) from exc
-    if not isinstance(artifact, dict):
+    data = artifact.get("data") if isinstance(artifact, dict) else None
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(artifact, dict) or not isinstance(items, list):
         raise CandidateArtifactError(
             "MALFORMED_CANDIDATE_EVIDENCE",
-            "Candidate Evidence must be a JSON object",
+            "Candidate Evidence must contain data.items",
         )
+    for item in items:
+        item_ref = item.get("item_ref") if isinstance(item, dict) else None
+        if not isinstance(item_ref, str):
+            raise CandidateArtifactError(
+                "MALFORMED_CANDIDATE_EVIDENCE",
+                "Candidate Evidence Items require a string item_ref",
+            )
+        try:
+            EvidenceRef(run_root.name, item_ref)
+        except EvidenceRefError as exc:
+            raise CandidateArtifactError(
+                "MALFORMED_CANDIDATE_EVIDENCE",
+                "Candidate Evidence contains an unsafe item_ref",
+            ) from exc
     return artifact
 
 

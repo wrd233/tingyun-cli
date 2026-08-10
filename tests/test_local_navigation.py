@@ -246,6 +246,7 @@ def test_bounded_navigation_options_fail_locally_without_side_effects(
     _, output = _run_cli(["--data-root", str(tmp_path), *args])
 
     assert output["status"] == "LOCAL_ERROR"
+    assert output["schema_version"] == 2
     assert output["reason_code"] == reason_code
     assert output["actual_request_count"] == 0
     assert not (tmp_path / ".inflight").exists()

@@ -113,9 +113,11 @@ def _alarm_detail(rows, source, run_id, raw_ref):
         for metric in metrics:
             item_index += 1
             wire = {"alarmEventId": alarm_id, "bizSystemId": business_id, "applicationId": application_id}
-            for field in ("metric", "codeIndex"):
-                if metric.get(field) not in (None, ""):
-                    wire[field] = metric[field]
+            if metric.get("metric") not in (None, ""):
+                wire["metric"] = metric["metric"]
+            code_index = metric.get("codeIndex") or metric.get("conditionName")
+            if code_index not in (None, ""):
+                wire["codeIndex"] = code_index
             for field in ("policyId", "policyCheckMode", "product"):
                 if row.get(field) not in (None, ""):
                     wire[field] = row[field]

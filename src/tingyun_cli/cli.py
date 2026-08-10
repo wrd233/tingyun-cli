@@ -239,7 +239,7 @@ def main(argv=None) -> int:
                 result = can_item(config.data_root, args.typed_ref)
         except LocalNavigationError as exc:
             result = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "command": "item show" if args.command == "item" else args.command if args.command != "run" else f"run {args.run_command}",
                 "status": "LOCAL_ERROR",
                 "reason_code": exc.reason_code,
