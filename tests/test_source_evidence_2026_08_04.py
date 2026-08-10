@@ -6,6 +6,7 @@ from tingyun_cli.commands import run_source_capability
 from tingyun_cli.config import Config
 from tingyun_cli.local_navigation import show_item
 from tingyun_cli.source_capabilities import jvm_chart_request
+from tingyun_cli.source_normalization import normalize_source
 from tingyun_cli.storage import RunStore
 
 
@@ -121,6 +122,46 @@ def test_alarm_events_resolve_event_type_matches_recovery_list(tmp_path):
     assert item["identity"]["business_system_id"] == "1060"
     assert item["identity"]["application_id"] == "1615"
     assert artifact["data"]["raw_shape"] == {"data_type": "object", "keys": ["content", "pageNumber", "pageSize", "totalElements"]}
+
+
+def test_alarm_detail_summary_consumes_capture_verified_nested_event_shape():
+    trigger_items, _ = normalize_source(
+        "alarm_detail",
+        _fixture("alarm_trace_list_trigger.json"),
+        {"capability": "read_alarm_event_detail"},
+        run_id="run-alarm-trigger",
+        raw_ref="raw/response-0001.json",
+    )
+    resolve_items, _ = normalize_source(
+        "alarm_detail",
+        _fixture("alarm_trace_list_resolve.json"),
+        {"capability": "read_alarm_event_detail"},
+        run_id="run-alarm-resolve",
+        raw_ref="raw/response-0001.json",
+    )
+
+    trigger = trigger_items[0]
+    resolved = resolve_items[0]
+    assert trigger["target"] == {
+        "type": "INSTANCE",
+        "display": "sps-KylinV10SP3-Zgt-10-190-61-21-GFGS:8767(10.190.61.21)",
+    }
+    assert trigger["alarm"] == {
+        "name": "浙港通-JVM",
+        "metric": "jvm_mem_utilization",
+        "code_index": "A",
+        "threshold": 0.6,
+        "observed_value": 0.6378,
+        "policy_id": 135,
+        "policy_check_mode": 1,
+        "product": "$$apm",
+        "severity": 1,
+        "trigger_time": 1785840780000,
+    }
+    assert "recovery_time" not in trigger["alarm"]
+    assert resolved["alarm"]["observed_value"] == 0.192
+    assert resolved["alarm"]["recovery_time"] == 1785840290000
+    assert "trigger_time" not in resolved["alarm"]
 
 
 def test_application_instances_uses_instance_select_and_normalizes_rows(tmp_path):

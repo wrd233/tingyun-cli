@@ -105,7 +105,11 @@ def _alarm_detail(rows, source, run_id, raw_ref):
         event_items = row.get("eventItems") or row.get("alarmEventItems") or []
         event_trace_ids = [item.get("eventTraceId") for item in event_items if isinstance(item, Mapping) and item.get("eventTraceId") not in (None, "")]
         target = row.get("target") if isinstance(row.get("target"), Mapping) else {}
-        metrics = [metric for metric in row.get("metrics", []) if isinstance(metric, Mapping)] or [row]
+        metrics = _alarm_event_details(event_items)
+        if not metrics:
+            metrics = [metric for metric in row.get("metrics", []) if isinstance(metric, Mapping)]
+        if not metrics:
+            metrics = [row]
         for metric in metrics:
             item_index += 1
             wire = {"alarmEventId": alarm_id, "bizSystemId": business_id, "applicationId": application_id}
@@ -457,6 +461,31 @@ def _trace_sql(response, source, run_id, raw_ref):
 
 
 def _trace_snapshot(rows, source, run_id, raw_ref):
+    parent_sample = source.get("trace_sample")
+    expected_trace_id = (
+        parent_sample.get("trace_id")
+        if isinstance(parent_sample, Mapping)
+        else source.get("trace_id")
+    )
+    observed_trace_ids = sorted({
+        str(row.get("tranceId"))
+        for row in rows
+        if isinstance(row, Mapping) and row.get("tranceId") not in (None, "")
+    })
+    if (
+        expected_trace_id not in (None, "")
+        and observed_trace_ids
+        and any(value != str(expected_trace_id) for value in observed_trace_ids)
+    ):
+        return [], {
+            "span_count": 0,
+            "completeness": "UNKNOWN",
+            "protocol_mismatch": {
+                "reason_code": "TRACE_SAMPLE_IDENTITY_MISMATCH",
+                "expected_trace_id": str(expected_trace_id),
+                "observed_trace_ids": observed_trace_ids,
+            },
+        }
     items = []
     for index, row in enumerate(rows, 1):
         observed_time = {
@@ -931,7 +960,7 @@ def _trace_stack(response, source, run_id, raw_ref):
 def _trace_sample_from_source(source, trace_id, observed_time):
     existing = source.get("trace_sample")
     sample = dict(existing) if isinstance(existing, Mapping) else {}
-    sample["trace_id"] = trace_id
+    sample.setdefault("trace_id", trace_id)
     continuation = source.get("continuation_from")
     if "trace_sample_ref" not in sample and isinstance(continuation, Mapping):
         parent_run_id = continuation.get("run_id")
@@ -1007,7 +1036,15 @@ def _graph_nodes(response):
 
 def _target_name(row, fallback):
     target = row.get("target")
-    return str(target.get("value") if isinstance(target, Mapping) else fallback)
+    if not isinstance(target, Mapping):
+        return str(fallback)
+    return str(
+        target.get("valueText")
+        or target.get("displayName")
+        or target.get("label")
+        or target.get("value")
+        or fallback
+    )
 
 
 def _alarm_target_summary(target):
@@ -1023,27 +1060,36 @@ def _alarm_target_summary(target):
     if semantic_type is None:
         return {}
     summary = {"type": semantic_type}
-    display = target.get("name") or target.get("displayName") or target.get("label")
+    display = target.get("valueText") or target.get("displayName") or target.get("label") or target.get("name")
     if display not in (None, ""):
         summary["display"] = display
     return summary
 
 
 def _alarm_detail_summary(row, metric, event_items):
-    starts = [
-        item.get("startTime")
+    trigger_times = [
+        item.get("beginTime")
         for item in event_items
-        if isinstance(item, Mapping) and item.get("startTime") not in (None, "")
+        if isinstance(item, Mapping)
+        and item.get("triggerType") is True
+        and item.get("beginTime") not in (None, "")
     ]
-    ends = [
-        item.get("endTime")
+    recovery_times = [
+        item.get("ctime")
         for item in event_items
-        if isinstance(item, Mapping) and item.get("endTime") not in (None, "")
+        if isinstance(item, Mapping)
+        and item.get("resolveType") is True
+        and item.get("ctime") not in (None, "")
+    ]
+    event_levels = [
+        item.get("eventLevel")
+        for item in event_items
+        if isinstance(item, Mapping) and item.get("eventLevel") not in (None, "")
     ]
     values = {
-        "name": row.get("name") or row.get("alarmName"),
+        "name": row.get("name") or row.get("alarmName") or row.get("policyName"),
         "metric": metric.get("metric"),
-        "code_index": metric.get("codeIndex"),
+        "code_index": metric.get("codeIndex") or metric.get("conditionName"),
         "threshold": _first_present((metric, "threshold"), (row, "threshold")),
         "observed_value": _first_present(
             (metric, "currentValue"),
@@ -1056,10 +1102,23 @@ def _alarm_detail_summary(row, metric, event_items):
         "severity": _first_present(
             (row, "severity"), (row, "eventLevel"), (row, "level")
         ),
-        "trigger_time": min(starts) if starts else row.get("triggerTime"),
-        "recovery_time": max(ends) if ends else row.get("recoveryTime"),
+        "trigger_time": min(trigger_times) if trigger_times else row.get("triggerTime"),
+        "recovery_time": max(recovery_times) if recovery_times else row.get("recoveryTime"),
     }
+    if values["severity"] in (None, "") and event_levels:
+        values["severity"] = event_levels[0]
     return {key: value for key, value in values.items() if value not in (None, "")}
+
+
+def _alarm_event_details(event_items):
+    details = []
+    for event in event_items:
+        if not isinstance(event, Mapping):
+            continue
+        rows = event.get("alarmEventDetails")
+        if isinstance(rows, list):
+            details.extend(dict(row) for row in rows if isinstance(row, Mapping))
+    return details
 
 
 def _first_present(*candidates):

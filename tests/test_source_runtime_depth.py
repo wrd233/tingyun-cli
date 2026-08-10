@@ -263,9 +263,12 @@ def test_alarm_detail_instance_target_projects_exact_instance_identity(tmp_path)
         "name": "heap-threshold",
         "metric": "heap_used",
         "code_index": "avg",
+        "threshold": 80,
+        "observed_value": 92,
         "policy_id": "policy-1",
         "policy_check_mode": 1,
         "product": "SERVER",
+        "severity": "WARNING",
         "trigger_time": 1000,
         "recovery_time": 2000,
     }
@@ -353,8 +356,10 @@ def test_alarm_item_show_bounds_large_event_payload_to_key_summary(tmp_path):
     response["data"]["alarmEventItems"] = [
         {
             "eventTraceId": f"event-{index}",
-            "startTime": 1000 + index,
-            "endTime": 2000 + index,
+            "beginTime": 1000 + index,
+            "ctime": 2000 + index,
+            **({"triggerType": True} if index == 0 else {}),
+            **({"resolveType": True} if index == 999 else {}),
         }
         for index in range(1000)
     ]

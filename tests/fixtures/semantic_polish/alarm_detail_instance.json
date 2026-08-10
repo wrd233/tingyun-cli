@@ -13,13 +13,15 @@
       {"key": "$biz_system_id", "value": "biz-1"}
     ],
     "metrics": [
-      {"metric": "heap_used", "codeIndex": "avg"}
+      {"metric": "heap_used", "codeIndex": "avg", "threshold": 80, "currentValue": 92}
     ],
     "policyId": "policy-1",
     "policyCheckMode": 1,
     "product": "SERVER",
+    "severity": "WARNING",
     "alarmEventItems": [
-      {"eventTraceId": "event-1", "startTime": 1000, "endTime": 2000}
+      {"eventTraceId": "event-1", "triggerType": true, "beginTime": 1000, "ctime": 1500},
+      {"eventTraceId": "event-2", "resolveType": true, "beginTime": 1900, "ctime": 2000}
     ]
   }
 }

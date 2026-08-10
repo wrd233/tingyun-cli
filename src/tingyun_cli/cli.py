@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from .candidate_matching import match_candidates
-from .candidates import inspect_candidates_all, inspect_candidates_filter, inspect_candidates_top
+from .candidates import inspect_candidates_all, inspect_candidates_filter, inspect_candidates_top, load_candidates_artifact
 from .compare import compare_windows, diff_call_trees
 from .commands import export_sanitized_run, plan_collect, run_collect, run_discover, run_investigate, run_source_capability
 from .config import load_config
@@ -270,7 +270,7 @@ def main(argv=None) -> int:
             else:
                 if not args.name:
                     raise ValueError("candidate name is required")
-                artifact = _read_json(run_path / "evidence" / "candidates.json")
+                artifact = load_candidates_artifact(run_path)
                 matched = match_candidates(artifact, run_id=args.run_id, name=args.name, application=args.application, route_fragment=args.route_fragment, request_type=args.request_type)
                 result = _inspect_match_result(
                     matched, artifact=artifact, run_id=args.run_id
@@ -333,8 +333,8 @@ def _inspect_reason_code(message: str) -> str:
 
 def _add_source_identity_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--from", dest="typed_ref")
-    parser.add_argument("--source-run-id")
-    parser.add_argument("--source-item-ref")
+    parser.add_argument("--source-run-id", help=argparse.SUPPRESS)
+    parser.add_argument("--source-item-ref", help=argparse.SUPPRESS)
 
 
 def _normalize_source_identity(parser: argparse.ArgumentParser, args) -> None:
@@ -450,8 +450,13 @@ def _inspect_match_result(result, *, artifact, run_id):
     for match in result.get("matches", []):
         item = by_ref.get(match.get("item_ref"), {})
         item_ref = match.get("item_ref")
+        safe_match = {
+            key: value
+            for key, value in match.items()
+            if key not in {"links", "navigation"}
+        }
         matches.append({
-            **match,
+            **safe_match,
             "ref": f"{run_id}/{item_ref}",
             "kind": item.get("kind") or item.get("item_type") or "candidate",
             "identity": item.get("wire_identity", {}),
@@ -475,6 +480,12 @@ def _inspect_match_result(result, *, artifact, run_id):
 
 
 def _inspect_candidates_result(result, *, mode, run_id):
+    items = result.get("items") if isinstance(result, dict) else None
+    adapted_items = [
+        _inspect_candidate_item(item, run_id=run_id)
+        for item in items or []
+        if isinstance(item, dict)
+    ]
     return sanitize_projection({
         **result,
         "schema_version": 2,
@@ -485,8 +496,26 @@ def _inspect_candidates_result(result, *, mode, run_id):
             "evidence_ref": "evidence/candidates.json",
             "kind": "candidates",
         },
+        "items": adapted_items,
         "actual_request_count": 0,
     })
+
+
+def _inspect_candidate_item(item, *, run_id):
+    item_ref = item.get("item_ref")
+    return {
+        **{
+            key: value
+            for key, value in item.items()
+            if key not in {"links", "navigation"}
+        },
+        "ref": f"{run_id}/{item_ref}",
+        "kind": item.get("kind") or item.get("item_type") or "candidate",
+        "identity": item.get("wire_identity", {}),
+        "display": display_for_item(item),
+        "evidence_ref": "evidence/candidates.json",
+        "navigation": navigation_for_item(item),
+    }
 
 
 def _items_from_json(data):

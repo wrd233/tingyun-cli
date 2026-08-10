@@ -7,6 +7,7 @@ import pytest
 from tingyun_cli.cli import main
 from tingyun_cli.action_contracts import action_contracts_for_item
 from tingyun_cli.commands import export_sanitized_run
+from tingyun_cli.projection import navigation_for_item
 from tingyun_cli.storage import RunStore
 
 
@@ -50,6 +51,33 @@ def _historical_items_run(root, items):
         coverage={"schema_version": 1, "overall": "SUCCESS", "artifacts": {}},
     )
     return run.run_id
+
+
+def test_verified_navigation_filters_each_nested_link():
+    item = {
+        "navigation": {
+            "status": "SUCCESS",
+            "verification": "DERIVED_FROM_VERIFIED_ROUTE",
+            "links": [
+                {
+                    "url": "/verified",
+                    "verification": "DERIVED_FROM_VERIFIED_ROUTE",
+                },
+                {"url": "/unverified", "verification": "UNVERIFIED"},
+            ],
+        }
+    }
+
+    assert navigation_for_item(item) == {
+        "status": "AVAILABLE",
+        "verification": "DERIVED_FROM_VERIFIED_ROUTE",
+        "links": [
+            {
+                "url": "/verified",
+                "verification": "DERIVED_FROM_VERIFIED_ROUTE",
+            }
+        ],
+    }
 
 
 def test_can_projects_current_collect_transition_for_historical_discovery_item(tmp_path):

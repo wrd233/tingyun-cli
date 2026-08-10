@@ -317,10 +317,10 @@ def test_trace_child_evidence_keeps_each_parent_sample_distinct():
         {
             "capability": "read_trace_snapshot",
             "business_system_id": "1062",
-            "trace_id": "trace-b",
+            "trace_id": "337759079",
             "query_timestamp": 2000,
             "trace_sample": {
-                "trace_id": "trace-b",
+                "trace_id": "337759079",
                 "trace_sample_ref": "run-trace-b/item-0001",
                 "observed_time": {"timestamp_epoch_ms": 2000},
             },
@@ -335,6 +335,33 @@ def test_trace_child_evidence_keeps_each_parent_sample_distinct():
     assert snapshot_sample["trace_sample_ref"] == "run-trace-b/item-0001"
     assert sql_sample["trace_id"] != snapshot_sample["trace_id"]
     assert sql_sample["observed_time"] != snapshot_sample["observed_time"]
+
+
+def test_trace_snapshot_fails_closed_when_response_trace_differs_from_parent_sample():
+    items, extra = normalize_source(
+        "trace_snapshot",
+        _fixture("trace_snapshot.json"),
+        {
+            "capability": "read_trace_snapshot",
+            "business_system_id": "1062",
+            "trace_id": "trace-a",
+            "query_timestamp": 1000,
+            "trace_sample": {
+                "trace_id": "trace-a",
+                "trace_sample_ref": "run-trace-a/item-0001",
+                "observed_time": {"timestamp_epoch_ms": 1000},
+            },
+        },
+        run_id="run-snapshot",
+        raw_ref="raw/response-0001.json",
+    )
+
+    assert items == []
+    assert extra["protocol_mismatch"] == {
+        "reason_code": "TRACE_SAMPLE_IDENTITY_MISMATCH",
+        "expected_trace_id": "trace-a",
+        "observed_trace_ids": ["337759079"],
+    }
 
 
 def test_health_windows_empty_is_emphatic_empty(tmp_path):

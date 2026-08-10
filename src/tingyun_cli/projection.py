@@ -107,10 +107,12 @@ def navigation_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
         result = {
             str(key): value
             for key, value in navigation.items()
-            if key != "status" and key not in {"reason"}
+            if key not in {"status", "reason", "links"}
         }
-        links = _verified_links(item.get("links"))
-        if "url" not in result and links:
+        links = _verified_links(navigation.get("links")) + _verified_links(
+            item.get("links")
+        )
+        if links:
             result["links"] = links
         if result.get("url") or result.get("links"):
             return sanitize_projection({"status": "AVAILABLE", **result})

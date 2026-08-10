@@ -18,6 +18,7 @@ This file is the canonical high-level Runtime inventory. Endpoint details live i
 - `run recent` uses the append-only index, accepts bounded `run-type/status/since/limit` filters, and tolerates malformed/old entries.
 - `run show` projects stable `created_at` from the Run manifest or append-only index, plus bounded Artifact summaries and Item headers without printing Raw or full datasets.
 - `item show` resolves a strict Run-bound item only through Manifest-declared Evidence Artifacts and returns a secret-safe Node View.
+- Every `inspect candidates` mode adapts legacy candidate data to schema v2 Items with canonical ref, kind, identity, display, Evidence source and verified navigation; missing, malformed or unsafe Candidate Evidence returns a local machine error.
 - `requested_time_context` is the requested query window; `observed_time` is the entity/sample time recorded by Evidence. The compatibility `time_context` field retains requested-window meaning.
 - Navigation is machine-readable: verified routes return `AVAILABLE`; absent verification returns `NOT_AVAILABLE` with a reason and never leaks an unverified URL.
 - Safe legacy non-`run-*` Run IDs remain readable, while absolute paths, separators, traversal and symlink escapes remain rejected.

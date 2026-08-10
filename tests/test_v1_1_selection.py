@@ -127,6 +127,38 @@ def test_inspect_candidates_match_cli_is_local_and_does_not_mutate_data_root(tmp
     assert all_payload["status"] == "SUCCESS"
     assert all_payload["source"]["evidence_ref"] == "evidence/candidates.json"
     assert all_payload["actual_request_count"] == 0
+    assert all_payload["items"][0]["ref"] == "run-collect-a/item-0001"
+    assert all_payload["items"][0]["kind"] == "candidate"
+    assert all_payload["items"][0]["identity"] == {}
+    assert all_payload["items"][0]["evidence_ref"] == "evidence/candidates.json"
+    assert all_payload["items"][0]["navigation"]["status"] == "AVAILABLE"
+
+
+def test_inspect_match_never_returns_unverified_legacy_links(tmp_path):
+    artifact = _candidate_artifact()
+    item = artifact["data"]["items"][0]
+    item["links"] = [{"url": "/must-not-leak", "verification": "UNVERIFIED"}]
+    item["navigation"] = {"status": "MISSING", "reason": "URL_NOT_VERIFIED"}
+    run_path = tmp_path / "runs" / "run-collect-a"
+    (run_path / "evidence").mkdir(parents=True)
+    (run_path / "evidence" / "candidates.json").write_text(
+        json.dumps(artifact), encoding="utf-8"
+    )
+
+    output = StringIO()
+    with redirect_stdout(output):
+        main([
+            "--data-root", str(tmp_path), "inspect", "candidates", "match",
+            "--run-id", "run-collect-a", "--name", item["name"],
+        ])
+
+    match = json.loads(output.getvalue())["matches"][0]
+    assert match["navigation"] == {
+        "status": "NOT_AVAILABLE",
+        "reason": "NO_VERIFIED_ROUTE",
+    }
+    assert "links" not in match
+    assert "/must-not-leak" not in json.dumps(match)
 
 
 def test_inspect_candidates_rejects_run_path_escape(tmp_path):
@@ -142,6 +174,43 @@ def test_inspect_candidates_rejects_run_path_escape(tmp_path):
     assert payload["status"] == "LOCAL_ERROR"
     assert payload["reason_code"] == "INVALID_TYPED_REF"
     assert payload["actual_request_count"] == 0
+
+
+def test_inspect_candidates_rejects_symlink_escape_and_reports_missing_or_corrupt(tmp_path):
+    outside = tmp_path / "outside.json"
+    outside.write_text(json.dumps(_candidate_artifact()), encoding="utf-8")
+    run_path = tmp_path / "runs" / "run-symlink"
+    (run_path / "evidence").mkdir(parents=True)
+    (run_path / "evidence" / "candidates.json").symlink_to(outside)
+
+    payloads = []
+    for run_id in ("run-symlink", "run-missing"):
+        output = StringIO()
+        with redirect_stdout(output):
+            main([
+                "--data-root", str(tmp_path), "inspect", "candidates", "all",
+                "--run-id", run_id,
+            ])
+        payloads.append(json.loads(output.getvalue()))
+
+    corrupt_path = tmp_path / "runs" / "run-corrupt" / "evidence"
+    corrupt_path.mkdir(parents=True)
+    (corrupt_path / "candidates.json").write_text("{not-json", encoding="utf-8")
+    output = StringIO()
+    with redirect_stdout(output):
+        main([
+            "--data-root", str(tmp_path), "inspect", "candidates", "all",
+            "--run-id", "run-corrupt",
+        ])
+    payloads.append(json.loads(output.getvalue()))
+
+    assert [row["reason_code"] for row in payloads] == [
+        "UNSAFE_CANDIDATE_EVIDENCE_REF",
+        "CANDIDATE_EVIDENCE_NOT_FOUND",
+        "MALFORMED_CANDIDATE_EVIDENCE",
+    ]
+    assert all(row["status"] == "LOCAL_ERROR" for row in payloads)
+    assert all(row["actual_request_count"] == 0 for row in payloads)
 
 
 def test_trace_target_check_prefers_exact_lineage_and_rejects_wrong_target():
@@ -209,3 +278,14 @@ def test_v1_1_cli_surfaces_are_reachable_from_actual_argparse(argv, expected):
 
     assert stopped.value.code == 0
     assert expected in output.getvalue()
+
+
+def test_default_help_hides_legacy_dual_identity_flags():
+    output = StringIO()
+    with redirect_stdout(output), pytest.raises(SystemExit) as stopped:
+        main(["source", "jvm-chart", "--help"])
+
+    assert stopped.value.code == 0
+    assert "--from" in output.getvalue()
+    assert "--source-run-id" not in output.getvalue()
+    assert "--source-item-ref" not in output.getvalue()

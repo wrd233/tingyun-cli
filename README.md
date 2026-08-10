@@ -22,7 +22,7 @@ tingyun can --from run-.../item-0007
 tingyun investigate --from run-.../item-0007 --action investigate_trace
 ```
 
-旧的 `--source-run-id + --source-item-ref` 仍作为输入兼容；它们不能与 `--from` 混用。所有新输出只生成 `--from`。Typed Ref 只是现有双字段身份的 canonical 表达，不改变底层 lineage，也不允许裸 ID 或名称猜测。读取器接受旧版安全的非 `run-*` Run ID，但仍拒绝路径分隔符、绝对路径和目录穿越。
+旧的 `--source-run-id + --source-item-ref` 仍作为隐藏输入兼容；它们不能与 `--from` 混用，默认 help 只展示 `--from`。所有新输出只生成 `--from`。Typed Ref 只是现有双字段身份的 canonical 表达，不改变底层 lineage，也不允许裸 ID 或名称猜测。读取器接受旧版安全的非 `run-*` Run ID，但仍拒绝路径分隔符、绝对路径和目录穿越。
 
 ## 三类 Runtime Surface
 

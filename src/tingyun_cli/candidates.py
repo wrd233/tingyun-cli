@@ -21,6 +21,12 @@ ALLOWED_CANDIDATE_METRICS = {
     "apdex",
 }
 
+
+class CandidateArtifactError(ValueError):
+    def __init__(self, reason_code: str, message: str):
+        super().__init__(message)
+        self.reason_code = reason_code
+
 _FIELD_TO_METRIC = {
     "responseTimeMillisecondAvg": ("response_avg", "ms"),
     "responseP50": ("p50", "ms"),
@@ -238,8 +244,48 @@ def _completeness(response: Dict[str, Any], row_count: int) -> str:
     return "UNKNOWN"
 
 
+def load_candidates_artifact(run_path: Path) -> Dict[str, Any]:
+    run_root = Path(run_path).resolve()
+    candidate_path = Path(run_path) / "evidence" / "candidates.json"
+    try:
+        resolved = candidate_path.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise CandidateArtifactError(
+            "CANDIDATE_EVIDENCE_READ_FAILED",
+            "Candidate Evidence path could not be resolved",
+        ) from exc
+    if resolved != run_root and run_root not in resolved.parents:
+        raise CandidateArtifactError(
+            "UNSAFE_CANDIDATE_EVIDENCE_REF",
+            "Candidate Evidence path escapes its Run",
+        )
+    if not resolved.is_file():
+        raise CandidateArtifactError(
+            "CANDIDATE_EVIDENCE_NOT_FOUND",
+            "Candidate Evidence not found",
+        )
+    try:
+        artifact = json.loads(resolved.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise CandidateArtifactError(
+            "MALFORMED_CANDIDATE_EVIDENCE",
+            "Candidate Evidence is not valid JSON",
+        ) from exc
+    except OSError as exc:
+        raise CandidateArtifactError(
+            "CANDIDATE_EVIDENCE_READ_FAILED",
+            "Candidate Evidence could not be read",
+        ) from exc
+    if not isinstance(artifact, dict):
+        raise CandidateArtifactError(
+            "MALFORMED_CANDIDATE_EVIDENCE",
+            "Candidate Evidence must be a JSON object",
+        )
+    return artifact
+
+
 def _load_candidates(run_path: Path) -> Dict[str, Any]:
-    return json.loads((Path(run_path) / "evidence" / "candidates.json").read_text(encoding="utf-8"))
+    return load_candidates_artifact(run_path)
 
 
 def _validate_metric(metric: str) -> None:
