@@ -129,7 +129,7 @@ export async function stopChild(child, timeout = 2500) {
   }
 }
 
-export async function startGateway({ repo, python }) {
+export async function startGateway({ repo, python }, providerPort) {
   const url = gatewayUrl()
   const key = await gatewayKey(true)
   const online = () => healthy(url, key)
@@ -141,6 +141,7 @@ export async function startGateway({ repo, python }) {
   }
   if ((await probe(url, key)) === null && process.env.TY_AUTO_GATEWAY !== '0') {
     const env = { PATH: process.env.PATH, PYTHONPATH: join(repo, 'src'), TY_HOME: home }
+    if (providerPort) env.TY_PROVIDER_PORT = providerPort
     for (const k of ['TY_BIND', 'TY_PORT', 'TINGYUN_DATA_ROOT']) if (process.env[k]) env[k] = process.env[k]
     child = spawn(python, ['-m', 'tingyun_cli.gateway'], { cwd: repo, env, stdio: 'ignore' })
     process.once('exit', kill)

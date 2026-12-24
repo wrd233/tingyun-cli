@@ -1,6 +1,7 @@
 // Offline harness. All upstream URLs are allocated here on IPv4 loopback.
 import assert from 'node:assert/strict'
 import http from 'node:http'
+import net from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { playwrightPath } from './playwright.mjs'
 import { existsSync, realpathSync } from 'node:fs'
@@ -264,22 +265,22 @@ try {
       ),
     )
     await page.goto(logs.match(/dsh web: (http[^\s]+)/)[1])
-    await page.waitForTimeout(3000)
-    await page
-      .getByText(/^(继续|Continue)$/)
-      .first()
-      .click({ timeout: 6000 })
-      .catch(() => {})
-    await wait(600)
-    await page.keyboard.press('Escape')
-    await page.waitForTimeout(400)
-    await page
-      .locator(
-        '[aria-label=打开右侧边栏],[title=打开右侧边栏],[aria-label="Open right sidebar" i],[title="Open right sidebar" i]',
-      )
-      .first()
-      .click()
-    await page.getByText('听云 APM').first().click()
+    // First-run dialogs can arrive after the shell, and the sidebar may already be open.
+    const guide = page.getByText('听云 APM').first()
+    const openSidebar = page.locator(
+      '[aria-label=打开右侧边栏],[title=打开右侧边栏],[aria-label="Open right sidebar" i],[title="Open right sidebar" i]',
+    ).first()
+    const welcome = page.getByText(/^(继续|Continue)$/).first()
+    await until(async () => {
+      if (await welcome.isVisible()) await welcome.click({ timeout: 1000 }).catch(() => {})
+      else if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape')
+      else if (await guide.isVisible()) return true
+      else if (await openSidebar.isVisible()) {
+        await openSidebar.click({ timeout: 1000 }).catch(() => page.keyboard.press('Escape'))
+      }
+      return false
+    })
+    await guide.click()
     await page.getByText('● 网关在线').waitFor()
     for (const [name, value] of Object.entries({ base: base + '/path', account, password }))
       await page.locator('input[name=' + name + ']').fill(value)
@@ -487,9 +488,18 @@ while true; do sleep 0.1; done
       TY_PROFILE: 'web',
     })
     assert.throws(() => execFileSync(local, ['--bind', '0.0.0.0'], { stdio: 'pipe' }))
+    // Simulate a second dsh process keeping the shared profile socket open.
+    const other = net.createServer((socket) => socket.destroy()).unref()
+    other.listen(join(home, 'provider.sock'))
+    await once(other, 'listening')
+    const owned = join(home, 'provider-' + process.env.TY_WEB_PORT + '.sock')
     const launcher = launch(local, ['--tunnel', 'cloudflared', '--managed'])
     await until(() => logs.includes('https://offline-test.trycloudflare.com'))
     assert.ok(await online())
+    assert.ok(existsSync(owned))
+    const status = await send({ command: 'status' })
+    assert.equal(status.status, 200)
+    assert.equal((await status.json()).auth, 'CONFIGURED')
     assert.ok(
       (await readFile(
         join(process.env.DSH_HOME, 'profiles/web/node_modules/dsh-plugin-tingyun/client.js'),
@@ -500,6 +510,10 @@ while true; do sleep 0.1; done
     await until(() => launcher.exitCode !== null)
     assert.equal(launcher.exitCode, 0)
     assert.ok(existsSync(join(work, 'tunnel-stopped')))
+    assert.ok(!existsSync(owned))
+    assert.ok(existsSync(join(home, 'provider.sock')))
+    other.close()
+    await once(other, 'close')
     assert.ok(!existsSync(join(home, 'provider.sock')))
     assert.ok(!(await online()))
   } else {

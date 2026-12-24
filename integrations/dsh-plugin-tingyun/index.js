@@ -125,7 +125,7 @@ async function prepareProviderSocket(sockPath) {
   try {
     stat = await lstat(sockPath)
   } catch (err) {
-    if (err?.code === 'ENOENT') return
+    if (err?.code === 'ENOENT') return true
     throw err
   }
   if (!stat.isSocket()) throw Error('Unsafe provider socket path')
@@ -144,10 +144,11 @@ async function prepareProviderSocket(sockPath) {
       resolve(err?.code !== 'ECONNREFUSED' && err?.code !== 'ENOENT')
     })
   })
-  if (active) throw Error('Provider socket already active')
+  if (active) return false
   await unlink(sockPath).catch((err) => {
     if (err?.code !== 'ENOENT') throw err
   })
+  return true
 }
 
 export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {}) {
@@ -206,8 +207,17 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
       }
     })
   })
-  const sockPath = join(home, 'provider.sock')
-  await prepareProviderSocket(sockPath)
+  let port = process.env.TY_PROVIDER_PORT
+  if (port && !/^[1-9][0-9]{0,4}$/.test(port)) throw Error('Invalid provider port')
+  let sockPath = join(home, port ? `provider-${port}.sock` : 'provider.sock')
+  if (!(await prepareProviderSocket(sockPath))) {
+    // Direct dsh launches and verified external gateways normally use provider.sock.
+    // A second Web host must never unlink the first host's live endpoint.
+    if (port || !ctx.webServer.port) throw Error('Provider socket already active')
+    port = String(ctx.webServer.port)
+    sockPath = join(home, `provider-${port}.sock`)
+    if (!(await prepareProviderSocket(sockPath))) throw Error('Provider socket already active')
+  }
   server.listen(sockPath)
   await once(server, 'listening')
   let gateway, tool, dispose
@@ -218,7 +228,7 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
   }
   try {
     await chmod(sockPath, 0o600)
-    gateway = await startGateway(paths)
+    gateway = await startGateway(paths, port)
     tool = registerTool(ctx, gateway)
     const host = { read, saveToken, capture }
     async function control(input, parent) {

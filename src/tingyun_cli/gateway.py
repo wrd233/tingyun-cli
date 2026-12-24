@@ -117,7 +117,10 @@ def bridge_config(home, root, key, *, allow_unconfigured=False):
     def read(op):
         with socket.socket(socket.AF_UNIX) as conn:
             conn.settimeout(25)
-            conn.connect(str(home / "provider.sock"))
+            port = os.getenv("TY_PROVIDER_PORT")
+            if port and not re.fullmatch(r"[1-9][0-9]{0,4}", port):
+                raise ValueError("invalid provider port")
+            conn.connect(str(home / (f"provider-{port}.sock" if port else "provider.sock")))
             conn.sendall((op + "\n").encode())
             return json.loads(conn.makefile("rb").readline(65536))
 
