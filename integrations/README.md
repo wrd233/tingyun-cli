@@ -1,11 +1,11 @@
 # 连接公司内网后 5 分钟上线验收清单
 
-准备好 Python 3.9+、Node 22、已验证的 dsh 0.2.1-rc.2 和两台获准互访的设备。以下命令从仓库根目录执行。五分钟按依赖和虚拟网络已就绪估算。先用只读听云账号，关闭终端跟踪、浏览器网络导出及隧道请求记录。请勿把密码或密钥粘贴到聊天、脚本、命令行或 Git。
+准备好 Python 3.9+、Node 22+（升级到 dsh 0.3.0+ 时需 Node `^24.22.3 || >=26.13.1`）、兼容范围内的 dsh（`0.2.1-rc.2` – `0.3.x`）和两台获准互访的设备。以下命令从仓库根目录执行。五分钟按依赖和虚拟网络已就绪估算。先用只读听云账号，关闭终端跟踪、浏览器网络导出及隧道请求记录。请勿把密码或密钥粘贴到聊天、脚本、命令行或 Git。
 
 ### 第 1 分钟 · 安装与启动
 
 ```bash
-cd /Users/mac/Downloads/work/tingyun-cli
+cd /path/to/tingyun-cli
 integrations/dsh-plugin-tingyun/install web
 source integrations/gateway/env.example
 integrations/start-local

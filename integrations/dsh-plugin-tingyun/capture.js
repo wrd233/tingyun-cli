@@ -7,7 +7,7 @@ const privateKey =
   /authorization|cookie|password|passwd|pwd|token|secret|credential|session|account|user(name|id)?$|login|apikey|authcode|ticket|signature|accesskey|refreshkey/i
 const privateText = /\b(bearer|basic)\s+|authorization|cookie|password|passwd|token\s*[:=]|secret\s*[:=]/i
 export const business = (path) =>
-  /^\/(server|nalarm)-api\//.test(path) &&
+  /^\/(server-api|nalarm-api|server-config|alarm-api)\//.test(path) &&
   !/login|logout|oauth|authenticate|password|captcha|heartbeat|keepalive|\/poll(?:ing)?\b|\/ping\b|\.(js|map|css|png|jpg|svg|woff2?|ico|gif|webp|ttf)$/i.test(
     path,
   )

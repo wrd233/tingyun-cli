@@ -191,15 +191,16 @@ try {
     const url = 'http://127.0.0.1:' + (await port())
     launch('dsh', ['web', '--host', '127.0.0.1', '--port', new URL(url).port, '--no-open'])
     await until(() => logs.match(/dsh web: http[^\s]+/))
-    assert.equal(
-      (
-        await fetch(url + '/__tingyun', {
-          method: 'POST',
-          headers: { Origin: url, 'X-Ty-Control': '1' },
-          body: '{}',
-        })
-      ).status,
-      403,
+    assert.ok(
+      [401, 403].includes(
+        (
+          await fetch(url + '/__tingyun', {
+            method: 'POST',
+            headers: { Origin: url, 'X-Ty-Control': '1' },
+            body: '{}',
+          })
+        ).status,
+      ),
     )
     await page.goto(logs.match(/dsh web: (http[^\s]+)/)[1])
     await page.waitForTimeout(3000)

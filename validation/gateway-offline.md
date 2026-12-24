@@ -11,7 +11,7 @@
 
 ## 实装和复现
 
-Node v22.23.2，dsh 0.2.1-rc.2。npm 默认和系统 CA 模式均报 UNABLE_TO_GET_ISSUER_CERT_LOCALLY，未降低证书验证要求，未改全局安装。无法确认最新发布版本。可信 CA 配好后，在可联网环境执行下列命令。若新版超出插件 engines.dsh 的精确版本，先核对 API 和重新跑隔离验收，再调整兼容声明。
+Node v22.23.2，dsh 0.2.1-rc.2。npm 默认和系统 CA 模式均报 UNABLE_TO_GET_ISSUER_CERT_LOCALLY，未降低证书验证要求，未改全局安装。无法确认最新发布版本。可信 CA 配好后，在可联网环境执行下列命令（注意：dsh 0.3.0+ 要求 Node `^24.22.3 || >=26.13.1`）。插件已兼容 dsh `0.2.1-rc.2` 与 `0.3.x`（`engines.dsh: ">=0.2.1-rc.2 <0.4.0"`，并在 `/__tingyun` 同时兼容旧版 `requestRejection` 与新版 `webServer` 默认 `auth: 'required'` 的 `peer` 准入）；升级后仍需重新跑 `integrations/check-offline` 实测确认。
 
 ```bash
 npm view @deepseek-ai/dsh version
@@ -23,8 +23,8 @@ dsh --version
 实装 npm 包未带顶层 docs/、extension-cookbook 或 adding-a-tool 源文档。直接核对了安装目录的 launcher README、dsh-credentials、credentials-local、authorization、tools、host-webserver、client-connection、client-ui-sidebar-right 相关包的文档或声明，参考内置 sidebar-browser、tool-todo 的实际注册与 Web bundle 清单。用独立 DSH_HOME 执行离线打包、安装、Web 启动与浏览器操作。没有改个人 profile。
 
 ```bash
-cd /Users/mac/Downloads/work/tingyun-cli
-export TY_PLAYWRIGHT="$HOME/Downloads/work/tingyun-capture/tingyun-capture/node_modules/playwright"
+cd /path/to/tingyun-cli
+export TY_PLAYWRIGHT="/path/to/node_modules/playwright"
 integrations/check-offline
 ```
 
@@ -34,7 +34,7 @@ integrations/check-offline
 
 | 检查 | 本轮结果 |
 |---|---|
-| Python 基线与重构 | 355 → 378 项通过，含原有合同和新增网关、认证、重定向、脱敏测试 |
+| Python 基线与重构 | 355 → 379 项通过，含原有合同和新增网关、认证、重定向、脱敏与未配置回退测试 |
 | 仓库门禁 | 协议一致性、Transition reference、Research drift 与 health、7 个 JSON Schema 解析、compileall、29 个 Markdown 相对文件链接、git diff --check 均通过 |
 | offline.mjs | 模拟宿主服务，实装 defineTool、授权流程、Chrome、HTTP 网关、Fake 登录和过期，401 后回调换令牌并仅重试一次，检查取消、导出和泄密 |
 | --managed | 在无头 Chrome 页运行同一托管适配器，实测登录、流量观察、采集、刷新和 Diff。未验有头窗口手工体验 |

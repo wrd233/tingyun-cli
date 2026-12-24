@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { realpathSync } from 'node:fs'
-import { readFile, mkdir, lstat, chmod } from 'node:fs/promises'
+import { readFile, mkdir, lstat, chmod, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import net from 'node:net'
@@ -97,6 +97,36 @@ function validate({ base, account, password }) {
   return { base: u.origin, account, password, token: '' }
 }
 
+async function prepareProviderSocket(sockPath) {
+  let stat
+  try {
+    stat = await lstat(sockPath)
+  } catch (err) {
+    if (err?.code === 'ENOENT') return
+    throw err
+  }
+  if (!stat.isSocket()) throw Error('Unsafe provider socket path')
+  const active = await new Promise((resolve) => {
+    const probe = net.createConnection(sockPath)
+    probe.setTimeout(1000)
+    probe.once('connect', () => {
+      probe.destroy()
+      resolve(true)
+    })
+    probe.once('timeout', () => {
+      probe.destroy()
+      resolve(true)
+    })
+    probe.once('error', (err) => {
+      resolve(err?.code !== 'ECONNREFUSED' && err?.code !== 'ENOENT')
+    })
+  })
+  if (active) throw Error('Provider socket already active')
+  await unlink(sockPath).catch((err) => {
+    if (err?.code !== 'ENOENT') throw err
+  })
+}
+
 export async function startHost(
   ctx,
   { silentLogin, surfaceFactory, repo = process.env.TY_REPO || process.cwd() } = {},
@@ -160,9 +190,11 @@ export async function startHost(
       }
     })
   })
-  server.listen(join(home, 'provider.sock'))
+  const sockPath = join(home, 'provider.sock')
+  await prepareProviderSocket(sockPath)
+  server.listen(sockPath)
   await once(server, 'listening')
-  await chmod(join(home, 'provider.sock'), 0o600)
+  await chmod(sockPath, 0o600)
   const host = { read, saveToken, capture }
   async function control(input, parent) {
     if (input.op === 'configure') await configure(input)
@@ -185,12 +217,16 @@ export async function startHost(
   const dispose = ctx.webServer.register({
     kind: 'exact',
     path: '/__tingyun',
-    async handler(req, res) {
+    async handler(req, res, peer) {
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Content-Type', 'application/json')
       const parent = ctx.webServer.protocol + '//' + req.headers.host
+      const authRejected =
+        typeof ctx.connection?.requestRejection === 'function'
+          ? Boolean(ctx.connection.requestRejection(req))
+          : !peer
       if (
-        ctx.connection.requestRejection(req) ||
+        authRejected ||
         !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
         !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host) ||
         req.method !== 'POST' ||
@@ -213,6 +249,7 @@ export async function startHost(
     async close() {
       dispose()
       server.close()
+      await unlink(sockPath).catch(() => {})
       await surface?.close()
     },
   }

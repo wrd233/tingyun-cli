@@ -27,6 +27,9 @@ FIELDS = {
 }
 
 
+LOCAL_COMMANDS = frozenset({"status", "run recent", "run show", "item show", "can"})
+
+
 class StrictParser(argparse.ArgumentParser):
     def error(self, message):
         raise ValueError("invalid parameters")
@@ -93,7 +96,7 @@ def private_key(home, create=False):
     return key
 
 
-def bridge_config(home, root, key):
+def bridge_config(home, root, key, *, allow_unconfigured=False):
     def read(op):
         with socket.socket(socket.AF_UNIX) as conn:
             conn.settimeout(25)
@@ -101,16 +104,28 @@ def bridge_config(home, root, key):
             conn.sendall((op + "\n").encode())
             return json.loads(conn.makefile("rb").readline(65536))
 
-    session = read("current")
-    base = session["base"]
-    if not base or key in session.get("token", ""):
-        raise ValueError
+    try:
+        session = read("current")
+    except (OSError, ValueError):
+        if allow_unconfigured:
+            return Config("", root, token_provider=lambda: None, private_values=(key,))
+        raise RuntimeError("credential provider unavailable")
+    if not isinstance(session, dict):
+        session = {}
+    base = session.get("base") or ""
+    token = session.get("token") or ""
+    if key in token:
+        raise ValueError("separate credentials required")
+    if not base:
+        if allow_unconfigured:
+            return Config("", root, token_provider=lambda: None, private_values=(key,))
+        raise RuntimeError("upstream not configured")
 
     def recover():
         try:
             fresh = read("refresh")
-            if (fresh["base"] == base and fresh.get("token") and key not in fresh["token"]
-                    and session.get("token") != fresh["token"]):
+            if (isinstance(fresh, dict) and fresh.get("base") == base and fresh.get("token")
+                    and key not in fresh["token"] and session.get("token") != fresh["token"]):
                 session.update(fresh)
                 return True
         except (KeyError, ValueError, OSError):
@@ -163,7 +178,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             data = json.loads(self.rfile.read(length))
             args = command_args(data)
-            config = self.server.config_factory()
+            try:
+                config = self.server.config_factory(data["command"])
+            except TypeError:
+                config = self.server.config_factory()
             private = (*config.private_values, config.auth_value)
             if scrub(data, *private) != data:
                 raise ValueError
@@ -185,7 +203,7 @@ class Gateway(HTTPServer):
 
     def get_request(self):
         conn, addr = super().get_request()
-        conn.settimeout(8)
+        conn.settimeout(30)
         return conn, addr
 
     def handle_error(self, *args):
@@ -211,9 +229,11 @@ def main():
         base = os.environ["TINGYUN_BASE_URL"].rstrip("/")
         if key in os.getenv("TINGYUN_AUTHORIZATION", ""):
             raise ValueError("separate credentials required")
-        factory = lambda: Config(base, root, private_values=(key,))
+        factory = lambda _command=None: Config(base, root, private_values=(key,))
     else:
-        factory = lambda: bridge_config(home, root, key)
+        factory = lambda command=None: bridge_config(
+            home, root, key, allow_unconfigured=command in LOCAL_COMMANDS
+        )
     with Gateway((host, int(os.getenv("TY_PORT", "18761"))), key, factory) as server:
         server.serve_forever()
 

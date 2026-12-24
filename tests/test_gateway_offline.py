@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 
 from tingyun_cli.config import Config
-from tingyun_cli.gateway import command_args, private_key, public_result
+from tingyun_cli.gateway import Gateway, LOCAL_COMMANDS, bridge_config, command_args, private_key, public_result
 from tingyun_cli.http import HttpExecutor
 from tingyun_cli.privacy import scrub
 from tingyun_cli.storage import RunStore
@@ -111,3 +111,73 @@ def test_dynamic_auth_transport(tmp_path, mode, monkeypatch):
         finally:
             server.shutdown()
             worker.join()
+
+
+def test_gateway_unconfigured_status_and_503_on_acquire():
+    import http.client
+    import socket
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory(prefix="tygw-", dir="/tmp") as td:
+        base_dir = Path(td)
+        home = base_dir / "h"
+        runs = base_dir / "r"
+        key = private_key(home, True)
+
+        factory = lambda command=None: bridge_config(
+            home, runs, key, allow_unconfigured=command in LOCAL_COMMANDS
+        )
+
+        def post(server_port, payload):
+            conn = http.client.HTTPConnection("127.0.0.1", server_port, timeout=10)
+            conn.request(
+                "POST",
+                "/v1/command",
+                json.dumps(payload),
+                {"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+            )
+            res = conn.getresponse()
+            body = json.loads(res.read())
+            conn.close()
+            return res.status, body
+
+        with Gateway(("127.0.0.1", 0), key, factory) as server:
+            worker = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+            worker.start()
+            try:
+                # 1) No provider.sock yet: status succeeds with NOT_CONFIGURED, acquire returns 503.
+                code, data = post(server.server_port, {"command": "status"})
+                assert code == 200
+                assert data["status"] == "SUCCESS"
+                assert data["base_url"] == "NOT_CONFIGURED"
+                assert data["auth"] == "NOT_CONFIGURED"
+
+                code, data = post(server.server_port, {"command": "discover"})
+                assert code == 503
+                assert data == {"error": "service unavailable"}
+
+                # 2) provider.sock responds with empty session (dsh running, Tingyun not configured yet).
+                sock_path = home / "provider.sock"
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as srv:
+                    srv.bind(str(sock_path))
+                    srv.listen(4)
+
+                    def serve_once(count):
+                        for _ in range(count):
+                            conn, _ = srv.accept()
+                            with conn:
+                                conn.recv(64)
+                                conn.sendall(b"{}\n")
+
+                    t = Thread(target=serve_once, args=(2,), daemon=True)
+                    t.start()
+                    code, data = post(server.server_port, {"command": "status"})
+                    assert code == 200
+                    assert data["base_url"] == "NOT_CONFIGURED"
+                    code, data = post(server.server_port, {"command": "discover"})
+                    assert code == 503
+                    t.join(timeout=5)
+            finally:
+                server.shutdown()
+                worker.join()
