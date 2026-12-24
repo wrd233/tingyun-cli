@@ -5,3 +5,8 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .tingyun-runs/
+/research/sources/captures/
+/integrations/dsh-plugin-tingyun/*.tgz
+/integrations/dsh-plugin-tingyun/node_modules/
+gateway.key
+provider.sock

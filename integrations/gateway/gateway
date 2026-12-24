@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/../.."
+export PYTHONPATH="$PWD/src"
+umask 077
+case "${1:-start}" in
+  init) exec python3 -m tingyun_cli.gateway --init ;;
+  start) shift || true; exec python3 -m tingyun_cli.gateway "$@" ;;
+  check) exec python3 integrations/gateway/verify.py ;;
+  *) echo 'gateway init | start [--standalone] | check' >&2; exit 2 ;;
+esac

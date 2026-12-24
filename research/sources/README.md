@@ -1,6 +1,10 @@
 # 听云协议研究来源登记
 本目录保存本轮离线研究输入。`sessions/`、`official-docs/`、`exports/` 为真实源材料，默认不提交 Git；长期版本化目标仅为本 README 与 `research/protocol/`。
 
+## 浏览器录制
+
+`captures/<timestamp>-<slug>/` 是 gitignored 的本机观察材料。每个序号对应一对 `LIVE-xxx-request.json`、`LIVE-xxx-response.json`，另存相对路由时间线和仅含字段路径的差异报告。登录交换、认证头和原始页面不保存。录制可能包含业务标识，不能直接作为可分发的 Live handoff。见[操作手册](../../integrations/README.md)。
+
 ## Live evidence 本地约定
 
 `research/sources/live/` 预留给运行验证机器上的 live evidence 原始材料，目录内容 local-only，不提交 Git。该目录不得保存 Authorization、Cookie、Token 或其他可用凭证；协议文件只引用稳定 run identity（例如 `live_evidence_round_2_2026-07-07`）和字段血缘摘要。若 raw evidence 不在当前 Codex workspace，不创建空文件或伪造迁移，只记录 raw evidence local-only on validation host / durable migration pending。

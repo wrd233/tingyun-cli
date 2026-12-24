@@ -4,6 +4,8 @@
 
 当前验证范围：Core Golden Path 已在限定目标、时间窗和 runtime version 上完成 Live 验证；Advanced Source 按单项协议证据晋升，不整体声称 Live-Proven。当前离线状态见 [`validation/current-status.md`](validation/current-status.md)。
 
+[dsh 插件、远程网关与五分钟上线清单](integrations/README.md) · [离线交付与验收记录](validation/gateway-offline.md)
+
 ## 最短工作流
 
 ```bash

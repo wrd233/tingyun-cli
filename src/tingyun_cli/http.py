@@ -9,10 +9,23 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
 
 from .config import Config
+from .privacy import scrub
 from .safety import assert_read_endpoint, assert_source_read_endpoint
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class UrlLibTransport:
+    def recover_auth(self) -> bool:
+        try:
+            return bool(self.config.auth_recovery and self.config.auth_recovery())
+        except Exception:
+            # Never persist a host/auth exception, including its message.
+            return False
+
     def __init__(self, config: Config):
         self.config = config
 
@@ -30,25 +43,24 @@ class UrlLibTransport:
             else:
                 data = urllib.parse.urlencode(body).encode("utf-8")
                 headers["Content-Type"] = "application/x-www-form-urlencoded"
-        if self.config.auth_value:
-            headers[self.config.auth_header] = self.config.auth_value
+        token = self.config.auth_value
+        if token:
+            headers[self.config.auth_header] = token
         raw = urllib.request.Request(url, data=data, headers=headers, method=request["method"])
         try:
-            with urllib.request.urlopen(raw, timeout=30) as response:
-                text = response.read().decode("utf-8")
-                parsed = json.loads(text) if text else {}
-                if isinstance(parsed, dict):
-                    parsed.setdefault("transport_status", response.status)
-                return parsed
+            response = urllib.request.build_opener(_NoRedirect).open(raw, timeout=30)
         except urllib.error.HTTPError as exc:
-            text = exc.read().decode("utf-8", errors="replace")
+            response = exc
+        with response:
             try:
-                parsed = json.loads(text)
-            except json.JSONDecodeError:
-                parsed = {"body": text}
-            if isinstance(parsed, dict):
-                parsed["transport_status"] = exc.code
-            return parsed
+                parsed = json.loads(response.read())
+            except (ValueError, UnicodeError):
+                parsed = None
+            if not isinstance(parsed, dict):
+                parsed = {"success": False, "code": "INVALID_ENVELOPE"}
+            parsed["transport_status"] = response.status
+            return scrub(parsed, token, *self.config.private_values)
+
 
 
 @dataclass(frozen=True)
@@ -93,18 +105,20 @@ class HttpExecutor:
             self.sequence += 1
             request_id = f"request-{self.sequence:04d}"
             record = self._request_record(request_id, request, attempt)
-            self.store.write_json(self.run.path / "raw" / f"{request_id}.json", record)
+            self.store.write_json(self.run.path / "raw" / f"{request_id}.json", scrub(record, self.config.auth_value, *self.config.private_values))
             request_ref = f"raw/{request_id}.json"
             attempt_refs.append(request_ref)
             try:
                 response = self.transport.send(request)
+                if not isinstance(self.transport, UrlLibTransport):
+                    response = scrub(response, self.config.auth_value, *self.config.private_values)
             except (TimeoutError, ConnectionResetError, OSError) as exc:
                 error_ref = f"raw/error-{self.sequence:04d}.json"
                 self.store.write_json(self.run.path / error_ref, {
                     "request_id": request_id,
                     "attempt": attempt,
                     "error_type": type(exc).__name__,
-                    "message": str(exc),
+                    "message": "transport failed",
                 })
                 attempt_refs.append(error_ref)
                 if not transient_retried:
@@ -198,7 +212,7 @@ class HttpExecutor:
 
     def _failure_response(self, response: Dict[str, Any]) -> tuple[bool, Optional[str]]:
         status = response.get("transport_status", response.get("status"))
-        if isinstance(status, int) and status >= 400:
+        if isinstance(status, int) and status >= 300:
             return True, "UPSTREAM_HTTP_ERROR"
         if response.get("success") is False:
             return True, "BUSINESS_ERROR"

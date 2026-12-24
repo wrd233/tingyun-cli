@@ -1,0 +1,37 @@
+{
+  "name": "dsh-plugin-tingyun",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "proxy.js",
+    "capture.js",
+    "managed.js",
+    "cordis.patch.yml"
+  ],
+  "engines": {
+    "node": ">=22.15",
+    "dsh": "0.2.1-rc.2"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "for file in index client proxy capture managed; do node --check $file.js || exit 1; done"
+  }
+}

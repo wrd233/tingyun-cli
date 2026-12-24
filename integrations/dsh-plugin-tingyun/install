@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+npm run build
+archive=$(npm pack --silent)
+dsh plugin --profile "${1:-web}" add --offline "$PWD/$archive"

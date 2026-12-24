@@ -1,0 +1,203 @@
+import http from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { business } from './capture.js'
+
+export async function readBody(req, max = 4194304) {
+  const parts = []
+  let size = 0
+  for await (const chunk of req) {
+    if ((size += chunk.length) > max) throw Error()
+    parts.push(chunk)
+  }
+  return Buffer.concat(parts)
+}
+
+export function sensitive(record, headers = {}) {
+  const auth = headers.authorization || record.token || ''
+  return [
+    record.account,
+    record.password,
+    record.token,
+    auth,
+    auth.split(' ').at(-1),
+    ...(headers.cookie || '').split(';').map((c) => c.trim().split('=').slice(1).join('=')),
+  ]
+}
+
+// Runs only inside the isolated upstream frame. No secrets embedded in scripts.
+function observe() {
+  const route = () =>
+    fetch('/__ty_route', { method: 'POST', body: location.pathname + location.hash }).catch(() => {})
+  for (const key of ['pushState', 'replaceState']) {
+    const original = history[key]
+    history[key] = function (...args) {
+      const value = original.apply(this, args)
+      route()
+      return value
+    }
+  }
+  for (const event of ['hashchange', 'popstate', 'DOMContentLoaded']) addEventListener(event, route)
+  addEventListener('message', async (e) => {
+    if (e.source !== parent || e.data !== 'ty-fill') return
+    const pass = document.querySelector('input[type=password]')
+    const form = pass?.form || document
+    const user = form.querySelector(
+      'input[autocomplete=username],input[type=email],input[type=text],input:not([type])',
+    )
+    if (!pass || !user || (pass.form && new URL(pass.form.action).origin !== location.origin)) return
+    const response = await fetch('/__ty_fill', { method: 'POST' })
+    if (!response.ok) return
+    const data = await response.json()
+    for (const [el, val] of [
+      [user, data.account],
+      [pass, data.password],
+    ]) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, val)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  })
+}
+
+// A random localhost subdomain isolates cookies and scripts from the dsh origin.
+export async function openProxy(host, parent) {
+  const domain = randomBytes(20).toString('hex') + '.localhost'
+  let origin,
+    fillUntil = 0
+  const server = http.createServer((req, res) =>
+    serve(req, res).catch(() => {
+      res.writeHead(502)
+      res.end()
+    }),
+  )
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  origin = 'http://' + domain + ':' + server.address().port
+  const base = (await host.read()).base
+
+  async function serve(req, res) {
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader(
+      'Content-Security-Policy',
+      `frame-ancestors ${parent}; base-uri 'self'; form-action 'self'; connect-src 'self'; default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'`,
+    )
+    const deny = () => {
+      res.writeHead(403)
+      res.end()
+    }
+    if (
+      req.headers.host !== new URL(origin).host ||
+      !/^\/(?!\/)/.test(req.url) ||
+      !['GET', 'POST', 'HEAD', 'PUT', 'DELETE', 'PATCH'].includes(req.method)
+    )
+      return deny()
+    const url = new URL(req.url, base)
+    if (
+      url.origin !== base ||
+      (req.headers.origin && req.headers.origin !== origin) ||
+      (req.headers['sec-fetch-site'] === 'cross-site' && req.headers['sec-fetch-dest'] !== 'iframe')
+    )
+      return deny()
+    const record = await host.read()
+    if (record.base !== base) return deny()
+    const secrets = sensitive(record, req.headers)
+    const bytes = await readBody(req)
+    if (url.pathname.startsWith('/__ty_')) {
+      if (req.headers.origin !== origin || req.method !== 'POST') return deny()
+      if (url.pathname === '/__ty_route') {
+        host.capture.route(bytes.toString(), secrets)
+        return res.end()
+      }
+      if (url.pathname !== '/__ty_fill' || Date.now() > fillUntil) return deny()
+      fillUntil = 0
+      res.setHeader('Content-Type', 'application/json')
+      return res.end(JSON.stringify({ account: record.account, password: record.password }))
+    }
+    const headers = {}
+    for (const k of [
+      'accept',
+      'accept-language',
+      'content-type',
+      'authorization',
+      'cookie',
+      'x-requested-with',
+      'x-xsrf-token',
+      'x-csrf-token',
+    ]) {
+      if (req.headers[k]) headers[k] = req.headers[k]
+    }
+    if (req.headers.origin) headers.origin = base
+    const finish = host.capture.begin(
+      req.method,
+      url,
+      headers['content-type'] || '',
+      bytes.toString(),
+      secrets,
+    )
+    let status = 0,
+      text = ''
+    try {
+      const upstream = await fetch(url, {
+        method: req.method,
+        headers,
+        body: bytes.length ? bytes : undefined,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(30000),
+      })
+      status = upstream.status
+      const type = upstream.headers.get('content-type') || ''
+      let data = Buffer.from(await upstream.arrayBuffer())
+      text = data.toString()
+      const cookies = upstream.headers.getSetCookie()
+      if (cookies.length) {
+        secrets.push(...cookies.map((c) => c.split(';')[0].split('=').slice(1).join('=')))
+        res.setHeader(
+          'Set-Cookie',
+          cookies.map((c) => c.replace(/;\s*domain=[^;]*/gi, '')),
+        )
+      }
+      const location = upstream.headers.get('location')
+      if (location) {
+        const next = new URL(location, url)
+        if (next.origin !== base) return deny()
+        res.setHeader('Location', origin + next.pathname + next.search + next.hash)
+      }
+      if (
+        business(url.pathname) &&
+        headers.authorization &&
+        headers.authorization !== record.token &&
+        status >= 200 &&
+        status < 300 &&
+        !/AUTH_EXPIRED/.test(text)
+      )
+        await host.saveToken(base, headers.authorization)
+      if (type.includes('text/html')) {
+        host.capture.route(url.pathname, secrets)
+        const hook = '<script>(' + observe.toString() + ')()</script>'
+        const html = text.replaceAll(base, origin)
+        data = Buffer.from(
+          /<head(?:\s[^>]*)?>/i.test(html)
+            ? html.replace(/<head(?:\s[^>]*)?>/i, (m) => m + hook)
+            : hook + html,
+        )
+      }
+      res.setHeader('Content-Type', type || 'application/octet-stream')
+      res.writeHead(status)
+      res.end(data)
+    } finally {
+      await finish(status, text)
+    }
+  }
+  return {
+    origin,
+    fill() {
+      fillUntil = Date.now() + 5000
+    },
+    close() {
+      server.close()
+      server.closeAllConnections()
+    },
+  }
+}

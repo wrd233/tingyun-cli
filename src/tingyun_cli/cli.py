@@ -9,39 +9,26 @@ from .candidates import inspect_candidates_all, inspect_candidates_filter, inspe
 from .compare import compare_windows, diff_call_trees
 from .commands import export_sanitized_run, plan_collect, run_collect, run_discover, run_investigate, run_source_capability
 from .config import load_config
+from .legacy_depth import DEPRECATED_DEPTH_COMMANDS, run_legacy_depth
 from .evidence_adapter import adapt_evidence
 from .evidence_composition import CompositionError, compile_evidence
 from .evidence_validation import validate_compiled_dir
 from .item_catalog import safe_run_path
 from .local_navigation import LocalNavigationError, can_item, local_status, recent_runs, show_item, show_run
 from .projection import display_for_item, navigation_for_item, sanitize_projection
-from .narrowing import adaptive_window_narrow, locate_peak
 from .promotion import promotion_matrix
 from .refs import EvidenceRef, EvidenceRefError
-from .transitions import runtime_source_capability
-from .selection import select_trace, trace_candidates_from_rows
+from .transitions import runtime_source_capability, source_runtime_capabilities
 from .storage import RunStore
-from .triage import analyze_external_dependencies, classify_request_path, cluster_error_signatures
 from .trace_sample_assessment import assess_trace_sample, candidate_from_evidence
 from .system_model import SystemModelError, compile_system_model, diff_system_models, validate_system_model
 from .trace_url import build_trace_detail_url
-from .workflows import workflow_plan
 
 
-DEPRECATED_DEPTH_COMMANDS = {
-    "trace-candidates": "Use normalized acquisition Evidence Items and item show.",
-    "select-trace": "Let the Agent select from bounded Evidence candidates.",
-    "narrow-window": "Let the Agent choose follow-up windows from explicit evidence.",
-    "triage-path": "Move request-path triage into Agent guidance.",
-    "locate-peak": "Let the Agent choose a peak while preserving metric semantics.",
-    "cluster-errors": "Move candidate clustering into Agent analysis.",
-    "analyze-external": "Move external-dependency candidate analysis into Agent guidance.",
-    "workflow-plan": "Use the Golden Chain guides; the CLI is not a workflow planner.",
-}
+_source_capability_name = runtime_source_capability  # Historical import used by Registry consumers.
 
-
-def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="tingyun")
+def parse_args(argv=None, parser=None):
+    parser = parser or argparse.ArgumentParser(prog="tingyun")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--data-root", type=Path)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -177,7 +164,10 @@ def main(argv=None) -> int:
     alarm_events = source_sub.add_parser("alarm-events")
     alarm_events.add_argument("--time-context", required=True)
     alarm_events.add_argument("--event-type", default="1,4,7", help="Comma-separated alarm event types: 1,4,7 trigger; 2,3,5,6 resolve/recovery")
-    for name in ("performance-error-series", "performance-throughput-series", "alarm-detail", "alarm-metric-series", "application-instances", "external-calls", "trace-exceptions", "trace-stack", "jvm-chart", "application-info", "agent-version", "instance-cpu-chart", "health-windows", "trace-sql-info", "trace-snapshot-info", "request-info", "action-charts", "apdex-series", "external-traces", "error-smart-actions", "error-smart-exceptions", "instance-agent-check", "health-level-statistics", "trace-logs", "error-traces", "trace-locate"):
+    independent = ("alarm-rules", "alarm-config-catalog", "apm-profiles", "alarm-summary")
+    for name in source_runtime_capabilities():
+        if name in independent or name in {"alarm-events", "recent-requests"}:
+            continue
         source_parser = source_sub.add_parser(name)
         _add_source_identity_args(source_parser)
         source_parser.add_argument("--time-context", required=True)
@@ -187,7 +177,7 @@ def main(argv=None) -> int:
             source_parser.add_argument("--chart", choices=["heap", "gc", "threads", "session"], required=True)
         if name == "action-charts":
             source_parser.add_argument("--chart", choices=["request_trace_type", "response_time_breakdown", "throughput_diagram"], required=True)
-    for name in ("alarm-rules", "alarm-config-catalog", "apm-profiles", "alarm-summary"):
+    for name in independent:
         source_parser = source_sub.add_parser(name)
         source_parser.add_argument("--time-context", required=True)
         if name == "alarm-summary":
@@ -202,6 +192,17 @@ def main(argv=None) -> int:
         args.command == "source" and hasattr(args, "source_run_id")
     ):
         _normalize_source_identity(parser, args)
+    return args
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    result = dispatch(args, load_config(args.config, data_root=args.data_root) if args.command != "depth" else None)
+    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
+def dispatch(args, config):
     if args.command == "depth":
         data_root = None
         if args.depth_command in {"evidence-compile", "system-model-compile"}:
@@ -216,9 +217,7 @@ def main(argv=None) -> int:
                 }
         except (CompositionError, SystemModelError) as exc:
             result = {"schema_version": 1, "command": f"depth {args.depth_command}", "status": "BLOCKED", "reason_code": exc.code, "message": str(exc), "actual_request_count": 0}
-        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-        return 0
-    config = load_config(args.config, data_root=args.data_root)
+        return result
     if args.command in {"status", "run", "item", "can"}:
         try:
             if args.command == "status":
@@ -246,8 +245,7 @@ def main(argv=None) -> int:
                 "message": str(exc),
                 "actual_request_count": 0,
             }
-        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-        return 0
+        return result
     if args.command == "inspect":
         try:
             run_path = safe_run_path(config.data_root, args.run_id)
@@ -277,8 +275,7 @@ def main(argv=None) -> int:
                 )
         except ValueError as exc:
             result = {"schema_version": 2, "command": f"inspect candidates {args.mode}", "status": "LOCAL_ERROR", "reason_code": getattr(exc, "reason_code", _inspect_reason_code(str(exc))), "message": str(exc), "actual_request_count": 0}
-        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-        return 0
+        return result
     store = RunStore(config.data_root)
     store.freeze_stale_inflight()
     if args.command == "discover":
@@ -306,7 +303,7 @@ def main(argv=None) -> int:
         result = run_source_capability(
             store=store,
             config=config,
-            capability=_source_capability_name(args.source_command),
+            capability=runtime_source_capability(args.source_command),
             source_run_id=getattr(args, "source_run_id", None),
             source_item_ref=getattr(args, "source_item_ref", None),
             time_context_value=args.time_context,
@@ -317,8 +314,7 @@ def main(argv=None) -> int:
         )
     else:
         result = export_sanitized_run(store, args.run_id, args.output)
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-    return 0
+    return result
 
 
 def _inspect_reason_code(message: str) -> str:
@@ -355,11 +351,9 @@ def _normalize_source_identity(parser: argparse.ArgumentParser, args) -> None:
         parser.error("provide --from or both --source-run-id and --source-item-ref")
 
 
-def _source_capability_name(command_name: str) -> str:
-    return runtime_source_capability(command_name)
-
-
 def _run_depth_command(args, *, data_root=None) -> dict:
+    if args.depth_command in DEPRECATED_DEPTH_COMMANDS:
+        return run_legacy_depth(args, _read_json)
     if args.depth_command == "promotion-matrix":
         return {"schema_version": 1, "command": "depth promotion-matrix", "status": "SUCCESS", "actual_request_count": 0, "capabilities": promotion_matrix()}
     if args.depth_command == "trace-url":
@@ -379,37 +373,12 @@ def _run_depth_command(args, *, data_root=None) -> dict:
                 host=args.host,
             ),
         }
-    if args.depth_command == "trace-candidates":
-        rows = adapt_evidence(_read_json(args.input), "candidate_items")
-        items = trace_candidates_from_rows(rows, scope=json.loads(args.scope), source=json.loads(args.source), time_window=json.loads(args.time_window))
-        return {"schema_version": 1, "command": "depth trace-candidates", "status": "SUCCESS", "actual_request_count": 0, "candidate_count": len(items), "items": items}
-    if args.depth_command == "select-trace":
-        selected = select_trace(_items_from_json(_read_json(args.input)), strategy=args.strategy, trace_id=args.trace_id)
-        return {"schema_version": 1, "command": "depth select-trace", "status": "SUCCESS", "actual_request_count": 0, "selected": selected}
-    if args.depth_command == "narrow-window":
-        windows = adapt_evidence(_read_json(args.input), "performance_windows")
-        result = adaptive_window_narrow(windows, signal=args.signal, min_window_minutes=args.min_window_minutes, max_steps=args.max_steps, request_budget=args.request_budget)
-        return {"schema_version": 1, "command": "depth narrow-window", "status": result["status"], "actual_request_count": 0, "result": result}
-    if args.depth_command == "triage-path":
-        return {"schema_version": 1, "command": "depth triage-path", "status": "SUCCESS", "actual_request_count": 0, "classification": classify_request_path(args.path)}
-    if args.depth_command == "locate-peak":
-        windows = adapt_evidence(_read_json(args.input), "performance_windows")
-        result = locate_peak(windows=windows, metric_semantic_status=args.metric_semantic_status, candidates=[], request_budget=args.request_budget)
-        return {"schema_version": 1, "command": "depth locate-peak", "status": result["status"], "actual_request_count": 0, "result": result}
-    if args.depth_command == "cluster-errors":
-        events = adapt_evidence(_read_json(args.input), "error_events")
-        return {"schema_version": 1, "command": "depth cluster-errors", "status": "SUCCESS", "actual_request_count": 0, "clusters": cluster_error_signatures(events)}
     if args.depth_command == "compare-windows":
         return {"schema_version": 1, "command": "depth compare-windows", "status": "SUCCESS", "actual_request_count": 0, "comparison": compare_windows(before=_read_json(args.before), incident=_read_json(args.incident))}
     if args.depth_command == "diff-call-trees":
         baseline = adapt_evidence(_read_json(args.baseline), "call_tree")
         abnormal = adapt_evidence(_read_json(args.abnormal), "call_tree")
         return {"schema_version": 1, "command": "depth diff-call-trees", "status": "SUCCESS", "actual_request_count": 0, "diff": diff_call_trees(baseline, abnormal)}
-    if args.depth_command == "analyze-external":
-        return {"schema_version": 1, "command": "depth analyze-external", "status": "SUCCESS", "actual_request_count": 0, "analysis": analyze_external_dependencies(_read_json(args.input))}
-    if args.depth_command == "workflow-plan":
-        plan = workflow_plan(args.workflow, source=_read_json(args.source), max_live_requests=args.max_live_requests)
-        return {"schema_version": 1, "command": "depth workflow-plan", "status": plan["status"], "actual_request_count": 0, "plan": plan}
     if args.depth_command == "trace-sample-assess":
         candidate = candidate_from_evidence(_read_json(args.candidate), args.candidate_item_ref)
         assessment = assess_trace_sample(candidate, _read_json(args.trace), alarm_metric=args.alarm_metric)
@@ -516,15 +485,3 @@ def _inspect_candidate_item(item, *, run_id):
         "evidence_ref": "evidence/candidates.json",
         "navigation": navigation_for_item(item),
     }
-
-
-def _items_from_json(data):
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict):
-        nested = data.get("data", {})
-        if isinstance(nested, dict) and isinstance(nested.get("items"), list):
-            return nested["items"]
-        if isinstance(data.get("items"), list):
-            return data["items"]
-    raise ValueError("input JSON must be an item list or contain data.items")

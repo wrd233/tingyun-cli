@@ -1,0 +1,222 @@
+"""Authenticated command API. No remote configuration, paths or raw reads."""
+import argparse
+import hmac
+import ipaddress
+import json
+import os
+import re
+import secrets
+import socket
+import stat
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from .cli import dispatch, parse_args
+from .config import Config
+from .privacy import scrub
+from .projection import sanitize_projection
+from .refs import EvidenceRef
+from .time_context import resolve_time_context
+from .transitions import source_runtime_capabilities
+
+FIELDS = {
+    "status": (), "discover": ("query",), "run recent": ("limit", "run_type", "status", "since"),
+    "run show": ("run_id", "item_preview"), "item show": ("from",), "can": ("from",),
+    "collect": ("from", "time_context"), "investigate": ("from", "action"),
+    "source": ("recipe", "from", "time_context", "event_type", "chart", "ranking", "error_name"),
+}
+
+
+class StrictParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError("invalid parameters")
+
+
+def command_args(data):
+    if not isinstance(data, dict):
+        raise ValueError
+    command = data.get("command")
+    if not isinstance(command, str) or command not in FIELDS or data.keys() - {"command", *FIELDS[command]}:
+        raise ValueError
+    argv = command.split()
+    if command == "source":
+        if data.get("recipe") not in source_runtime_capabilities():
+            raise ValueError
+        argv.append(data["recipe"])
+    if command == "run show":
+        EvidenceRef(data.get("run_id", ""), "item")
+        argv.append(data["run_id"])
+    for key, value in data.items():
+        if key in {"command", "run_id", "recipe"}:
+            continue
+        if key in {"limit", "item_preview"}:
+            if type(value) is not int or not 1 <= value <= (10 if key == "item_preview" else 20):
+                raise ValueError
+        elif not isinstance(value, str) or not 0 < len(value) <= 512 or not value.isprintable():
+            raise ValueError
+        if key == "from":
+            EvidenceRef.parse(value)
+        if key == "time_context":
+            resolve_time_context(value)
+        if key == "action" and value not in {"investigate_trace", "inspect_call_tree"}:
+            raise ValueError
+        if key == "event_type" and not re.fullmatch("[1-7](,[1-7]){0,6}", value):
+            raise ValueError
+        argv.append("--" + key.replace("_", "-") + "=" + str(value))
+    return parse_args(argv, StrictParser())
+
+
+def public_result(value):
+    if isinstance(value, list):
+        return [public_result(v) for v in value]
+    if isinstance(value, dict):
+        return {k: public_result(v) for k, v in value.items()
+                if k not in {"manifest_path", "coverage_path", "index_manifest_path", "run_path"}
+                and not (k == "path" and isinstance(v, str) and v.startswith("/"))}
+    return value
+
+
+def private_key(home, create=False):
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if home.is_symlink() or home.stat().st_uid != os.getuid() or home.stat().st_mode & 0o077:
+        raise PermissionError("private directory required")
+    path = home / "gateway.key"
+    if create and not path.exists():
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as stream:
+            stream.write(secrets.token_hex(32))
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid():
+        raise PermissionError("private key file required")
+    key = path.read_text().strip()
+    if not re.fullmatch("[0-9a-f]{64}", key) or len(set(key)) < 10:
+        raise ValueError("use generated key")
+    return key
+
+
+def bridge_config(home, root, key):
+    def read(op):
+        with socket.socket(socket.AF_UNIX) as conn:
+            conn.settimeout(25)
+            conn.connect(str(home / "provider.sock"))
+            conn.sendall((op + "\n").encode())
+            return json.loads(conn.makefile("rb").readline(65536))
+
+    session = read("current")
+    base = session["base"]
+    if not base or key in session.get("token", ""):
+        raise ValueError
+
+    def recover():
+        try:
+            fresh = read("refresh")
+            if (fresh["base"] == base and fresh.get("token") and key not in fresh["token"]
+                    and session.get("token") != fresh["token"]):
+                session.update(fresh)
+                return True
+        except (KeyError, ValueError, OSError):
+            pass
+        return False
+
+    return Config(base, root, token_provider=lambda: session.get("token"), auth_recovery=recover,
+                  private_values=(key, session.get("token"), session.get("account")))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send_error(self, code, *args):
+        self.reply(401 if not self.authorized() else 400, {"error": "rejected"})
+
+    def authorized(self):
+        headers = getattr(self, "headers", None)
+        values = headers.get_all("Authorization", []) if headers else []
+        return len(values) == 1 and hmac.compare_digest(values[0].encode(), self.server.bearer)
+
+    def reply(self, status, obj):
+        body = json.dumps(obj, allow_nan=False).encode()
+        if len(body) > 262144:
+            return self.reply(413, {"error": "projection too large"})
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/healthz":
+            return self.reply(200, {"ok": True})
+        self.send_error(404)
+
+    def do_POST(self):
+        if not self.authorized():
+            return self.reply(401, {"error": "unauthorized"})
+        if self.path != "/v1/command":
+            return self.reply(404, {"error": "unknown route"})
+        try:
+            if ("Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) != 1
+                    or self.headers.get_content_type() != "application/json"):
+                raise ValueError
+            length = int(self.headers["Content-Length"])
+            if not 0 < length <= 8192:
+                raise ValueError
+            data = json.loads(self.rfile.read(length))
+            args = command_args(data)
+            config = self.server.config_factory()
+            private = (*config.private_values, config.auth_value)
+            if scrub(data, *private) != data:
+                raise ValueError
+            result = dispatch(args, config)
+            if "data_root" in result:
+                result["data_root"].pop("path", None)
+            return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+        except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
+            return self.reply(400, {"error": "invalid request"})
+        except Exception:
+            return self.reply(503, {"error": "service unavailable"})
+
+
+class Gateway(HTTPServer):
+    def __init__(self, address, key, factory):
+        self.bearer = ("Bearer " + key).encode()
+        self.config_factory = factory
+        super().__init__(address, Handler)
+
+    def get_request(self):
+        conn, addr = super().get_request()
+        conn.settimeout(8)
+        return conn, addr
+
+    def handle_error(self, *args):
+        pass  # Never log request lines, client disconnects or upstream errors.
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--standalone", action="store_true")
+    parser.add_argument("--init", action="store_true")
+    opts = parser.parse_args()
+    home = Path(os.getenv("TY_HOME", Path.home() / ".ty-gateway"))
+    key = private_key(home, create=True)
+    if opts.init:
+        return
+    host = os.getenv("TY_BIND", "127.0.0.1")
+    ip = ipaddress.IPv4Address(host)
+    if not (ip.is_loopback or ip.is_private or ip in ipaddress.ip_network("100.64.0.0/10")) or ip.is_unspecified:
+        raise ValueError("use a loopback or private interface")
+    root = Path(os.getenv("TINGYUN_DATA_ROOT", ".tingyun-runs"))
+    if opts.standalone:
+        base = os.environ["TINGYUN_BASE_URL"].rstrip("/")
+        if key in os.getenv("TINGYUN_AUTHORIZATION", ""):
+            raise ValueError("separate credentials required")
+        factory = lambda: Config(base, root, private_values=(key,))
+    else:
+        factory = lambda: bridge_config(home, root, key)
+    with Gateway((host, int(os.getenv("TY_PORT", "18761"))), key, factory) as server:
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

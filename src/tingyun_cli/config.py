@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
+
+TokenProvider = Callable[[], Optional[str]]
+AuthRecovery = Callable[[], bool]
 
 
 @dataclass(frozen=True)
@@ -15,9 +18,14 @@ class Config:
     auth_header: str = "Authorization"
     auth_env: str = "TINGYUN_AUTHORIZATION"
 
+    token_provider: Optional[TokenProvider] = None
+    auth_recovery: Optional[AuthRecovery] = None
+
+    private_values: tuple = field(default=(), repr=False)
+
     @property
     def auth_value(self) -> Optional[str]:
-        return os.environ.get(self.auth_env)
+        return self.token_provider() if self.token_provider else os.environ.get(self.auth_env)
 
 
 def load_config(path: Optional[Path] = None, *, data_root: Optional[Path] = None) -> Config:
