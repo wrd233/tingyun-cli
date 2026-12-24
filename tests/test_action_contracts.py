@@ -90,7 +90,15 @@ def test_alarm_bridge_exposes_proven_sources_and_blocks_unproven_trace_jump():
 
     actions = action_contracts_for_item(item, source_run_id="run-alarm-detail")
 
-    assert set(actions["available_actions"]) == {"source_alarm_metric_series", "source_application_instances"}
+    assert set(actions["available_actions"]) == {"source_alarm_metric_series", "source_application_instances",
+        "source_interface_list",
+        "source_app_components",
+        "source_app_callers",
+        "source_app_callees",
+        "source_app_problems",
+        "source_app_problem_detail",
+        "source_app_events",
+    }
     assert actions["action_contracts"][0]["surface"] == "ADVANCED_READ_ONLY"
     blocker = next(row for row in actions["action_blockers"] if row["action"] == "investigate_trace")
     assert blocker["reason_code"] == "TRACE_CANDIDATE_REQUIRED"

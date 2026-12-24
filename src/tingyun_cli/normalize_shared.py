@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 from typing import Mapping
+from .projection import bounded_projection
 from .normalize_trace import _trace_sample_from_source
 
 
 def _rows_items(kind, rows, source, run_id, raw_ref):
     items = []
+    if kind == "external_traces":
+        rows = rows[:source.get("page_size", 20)]
+    elif kind == "error_smart_exceptions":
+        rows = rows[:100]
     for index, row in enumerate(rows, 1):
         if kind == "error_smart_exceptions":
             row = {key: None if value == "NULL" else value for key, value in row.items()}
@@ -19,7 +24,7 @@ def _rows_items(kind, rows, source, run_id, raw_ref):
             "source": {"capability": source.get("capability")},
             "identity": _row_identity(kind, row, source),
             "wire_identity": _row_wire(kind, row, source),
-            "attributes": dict(row),
+            "attributes": bounded_projection(row) if kind in ("error_smart_exceptions", "external_traces") else dict(row),
             "available_actions": [],
             "action_contracts": [],
             "action_blockers": [],
@@ -52,8 +57,13 @@ def _row_identity(kind, row, source):
 
 
 def _row_wire(kind, row, source):
+    if kind == "error_smart_exceptions":
+        return {"bizSystemId": source.get("business_system_id"), "bizSystemName": source.get("business_system_name", ""),
+                **{key: row.get(key) for key in ("errorName", "errorLevel", "errorMode")}}
     if kind == "external_traces":
-        return {"bizSystemId": row.get("bizSystemId"), "applicationId": row.get("applicationId"), "instanceId": row.get("instanceId"), "actionType": row.get("actionType")}
+        return {k: row[k] for k in ("id", "bizSystemId", "applicationId", "instanceId", "actionType",
+                                     "actionId", "actionGuid", "timestampTrace", "componentType",
+                                     "componentSubtype", "componentName", "opName") if k in row}
     if kind == "error_smart_actions":
         return {"bizSystemId": source.get("business_system_id"), "actionId": row.get("actionId") or row.get("actionCode")}
     if kind == "trace_logs":

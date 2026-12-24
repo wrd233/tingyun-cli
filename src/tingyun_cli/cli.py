@@ -18,6 +18,7 @@ from .local_navigation import LocalNavigationError, can_item, local_status, rece
 from .projection import display_for_item, navigation_for_item, sanitize_projection
 from .promotion import promotion_matrix
 from .refs import EvidenceRef, EvidenceRefError
+from .investigation_sources import ERROR_PATHS, OPTIONS
 from .transitions import runtime_source_capability, source_runtime_capabilities
 from .storage import RunStore
 from .trace_sample_assessment import assess_trace_sample, candidate_from_evidence
@@ -176,6 +177,13 @@ def parse_args(argv=None, parser=None):
             continue
         source_parser = source_sub.add_parser(name)
         _add_source_identity_args(source_parser)
+        runtime = runtime_source_capability(name)
+        if runtime in ("trace_search", "external_traces"):
+            source_parser.add_argument("--page", type=int, choices=range(1, 21), default=1)
+        for option in OPTIONS.get(runtime, ()):
+            source_parser.add_argument("--" + option.replace("_", "-"), type=int if option == "page_size" else str)
+        if runtime in ERROR_PATHS:
+            source_parser.add_argument("--error-name")
         source_parser.add_argument("--time-context", required=True)
         if name == "error-traces":
             source_parser.add_argument("--error-name", required=True, help="Exact error signature name, e.g. HTTP ERROR CODE: 500")
@@ -318,6 +326,8 @@ def dispatch(args, config):
             event_type=getattr(args, "event_type", "1,4,7"),
             chart=getattr(args, "chart", "heap"),
             error_name=getattr(args, "error_name", None),
+            **{k: getattr(args, k) for k in OPTIONS.get(runtime_source_capability(args.source_command), ())
+               if getattr(args, k, None) is not None},
         )
     else:
         result = export_sanitized_run(store, args.run_id, args.output)

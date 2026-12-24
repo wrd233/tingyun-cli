@@ -102,6 +102,21 @@
     "local_foundations": ["deterministic Research View/Health/Diff", "Evidence-backed Living System Model v0 compile/validate/diff"]
   },
   "capabilities": [
+    {"id": "app_components", "title": "应用组件清单", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A27/47/68 · one identity-bound POST READ"},
+    {"id": "app_callers", "title": "应用上游", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A15 · one identity-bound POST READ"},
+    {"id": "app_callees", "title": "应用下游", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A13 · one identity-bound POST READ"},
+    {"id": "app_problems", "title": "平台疑似问题", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A8 · one identity-bound POST READ"},
+    {"id": "app_problem_detail", "title": "平台疑似问题详情（仅观察到空列表）", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A28/48/67 · one identity-bound POST READ"},
+    {"id": "error_impact_detail", "title": "错误影响分布", "uses": ["ep_post_server_api_error_smart_errorandexception_detail"], "verification": "VERIFIED", "semantic": "B203/230/256 · one identity-bound POST READ"},
+    {"id": "error_messages", "title": "异常消息", "uses": ["ep_post_server_api_error_smart_exceptionmessages_list"], "verification": "VERIFIED", "semantic": "B206 · one identity-bound POST READ"},
+    {"id": "error_trend", "title": "异常次数趋势", "uses": ["ep_post_server_api_error_smart_exceptiontrend_chart"], "verification": "VERIFIED", "semantic": "B204 · one identity-bound POST READ"},
+    {"id": "external_response_chart", "title": "外调响应与吞吐", "uses": ["ep_post_server_api_application_ext_charts_response_throught"], "verification": "VERIFIED", "semantic": "A72 · one identity-bound POST READ"},
+    {"id": "external_time_percentage", "title": "外调耗时占比", "uses": ["ep_post_server_api_component_chart_time_consuming_percentage"], "verification": "VERIFIED", "semantic": "A74 · one identity-bound POST READ"},
+    {"id": "interface_list", "title": "服务接口清单", "uses": ["ep_post_server_api_webaction_list_interfacelist"], "verification": "VERIFIED", "semantic": "A100 · one identity-bound POST READ"},
+    {"id": "action_decompose", "title": "事务或接口组件分解", "uses": ["ep_post_server_api_component_performancedecompose_list"], "verification": "VERIFIED", "semantic": "A106 · one identity-bound POST READ"},
+    {"id": "action_response_quantile", "title": "响应分位序列", "uses": ["ep_post_server_api_webaction_charts_response_quantlie"], "verification": "VERIFIED", "semantic": "A107 · one identity-bound POST READ"},
+    {"id": "biz_overview", "title": "业务系统总览", "uses": ["ep_post_server_api_application_business_overview_by_bizsystemid"], "verification": "VERIFIED", "semantic": "B28 · one identity-bound POST READ"},
+    {"id": "app_events", "title": "应用事件", "uses": ["ep_post_server_api_graph_event"], "verification": "VERIFIED", "semantic": "A19/39 · one identity-bound POST READ"},
     {
       "id": "list_business_systems",
       "title": "业务系统发现",
@@ -413,7 +428,7 @@
         "ep_post_server_api_graph_suggestions",
         "ep_post_server_api_graph_query_overview"
       ],
-      "semantic": "trace_current_overview.content[].id 被 Trace Detail 请求精确消费为 traceId；traceGuid 是独立字段，不能互换。该路径提供有界只读 candidate dataset，并绕过 Candidate-direct actionType resolver；本轮只进入 Protocol-known / Live-verified，不进入 Runtime Surface。",
+      "semantic": "trace_current_overview.content[].id 被 Trace Detail 请求精确消费为 traceId；traceGuid 是独立字段，不能互换。该路径提供有界只读 candidate dataset，并绕过 Candidate-direct actionType resolver；v1.3 仅开放 trace-search 的固定 overview 查询，使用列表 actionGuid、id 与 timestamp 续接 callTree，不开放通用 suggestions。",
       "verification": "VERIFIED"
     },
     {

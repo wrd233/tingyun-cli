@@ -68,6 +68,8 @@ TY_REF='替换为上一步明确选中的run-id/item-ref' python3 integrations/g
 
 首次调用检查 status、run recent、discover、run show，列出候选引用。若同名，先用 item show 核实身份。第二次对指定目标执行 item show、can、collect，窗口 last_30m。未选引用时不采集。HTTP 200 仍需检查 JSON 的 status。PARTIAL 可继续使用成功证据，FAILED 不等于 EMPTY。401 先核网关密钥，503 先检查 dsh 是否启动且填写了地址，AUTH_EXPIRED 先在侧栏重新登录并触发业务 API，再发起新的采集。
 
+同源详情弹窗在当前侧栏打开，点「← 返回」回到上一页，录制持续运行。跨源弹窗仍被拦截。
+
 ### 录制登录后的实例页
 
 录制器按配置同源筛选 XHR/Fetch，支持 trace-api、topo-api、infra-api、agent-api、api 等新前缀。排除静态、登录认证、验证码、心跳及轮询，只保存可解析的 JSON 或表单响应对。请求头不落盘，敏感字段与已知凭据在写入前过滤。未知接口按方法和完整路径归类，疑似写操作只在 diff 标注，不扩展运行时白名单。采集回执可直接查看 artifact_summary。
@@ -90,6 +92,6 @@ TY_REF='替换为上一步明确选中的run-id/item-ref' python3 integrations/g
 | can | from，完整可执行与阻断契约 |
 | collect | from、time_context |
 | investigate | from、action，取当前可执行的 investigate_trace 或 inspect_call_tree |
-| source | recipe、time_context，按 [Source 合同](../docs/reference/source-commands.md) 传 from、event_type、chart、ranking 或 error_name。仅 alarm-events 接受 page 1–20，每次一页 |
+| source | recipe、time_context，按 [Source 合同](../docs/reference/source-commands.md) 传 from、event_type、chart、ranking 或 error_name。alarm-events、trace-search、external-traces 接受 page 1–20，后两者支持 page_size 1–50。其他筛选项按合同使用下划线字段名，每次一页 |
 
 工具的取消信号中止客户端等待，已经开始的网关请求可能仍会完成并保留不可变 Run。网关单进程串行处理，适合小范围受控测试。dsh 通过当前用户私有 Unix socket 供应最新凭据，网关不接收远程改密。真实静默续期尚无协议依据。插件仅预留 `startHost(ctx, {silentLogin})` 回调，输入当前记录和 AbortSignal，返回完整认证值。默认在 401 后重新读取宿主，只有令牌已变化才重试。禁止将录制内容直接执行为登录模板。

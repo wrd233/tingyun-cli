@@ -15,6 +15,7 @@ from tingyun_cli.transitions import (
 
 def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
     has_transitions = {
+        "application_info", "error_smart_exceptions", "app_component", "service_interface", "interface_item",
         "business_system_candidate",
         "candidate",
         "trace",
@@ -29,7 +30,6 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
     evidence_only = {
         "metric_series_point",
         "jvm_chart",
-        "application_info",
         "agent_version",
         "instance_cpu_chart",
         "health_window",
@@ -41,7 +41,6 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
         "alarm_target_group",
         "external_traces",
         "error_smart_actions",
-        "error_smart_exceptions",
         "trace_logs",
         "request_info",
         "action_chart",
@@ -76,6 +75,8 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
                 "source_agent_version",
                 "source_instance_cpu_chart",
                 "source_jvm_chart",
+                "source_trace_search",
+                "source_interface_list",
             },
             set(),
         ),
@@ -100,7 +101,11 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
                     "eventItems": [{"eventTraceId": "event-1"}],
                 },
             },
-            {"source_alarm_metric_series", "source_application_instances"},
+            {
+                "source_alarm_metric_series", "source_application_instances",
+                "source_interface_list", "source_app_components", "source_app_callers",
+                "source_app_callees", "source_app_problems", "source_app_problem_detail", "source_app_events",
+            },
             {"investigate_trace"},
         ),
         (
@@ -248,7 +253,13 @@ def test_every_available_transition_passes_real_runtime_identity_validation(
     tmp_path, monkeypatch
 ):
     monkeypatch.delenv("TINGYUN_AUTHORIZATION", raising=False)
+    app = {"bizSystemId": "biz-1", "applicationId": "app-1"}
     items = {
+        "application_info": app,
+        "service_interface": dict(app, actionId="4", actionType="IF"),
+        "interface_item": dict(app, actionId="4", actionType="IF"),
+        "app_component": dict(app, componentType="External", componentSubtype="dubbo", componentName="/example"),
+        "error_smart_exceptions": dict(app, errorName="sample.Error", errorMode="Code Exception", errorLevel="EX"),
         "business_system_candidate": {"bizSystemId": "biz-1"},
         "candidate": {
             "bizSystemId": "biz-1",

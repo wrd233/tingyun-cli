@@ -42,7 +42,15 @@ function registerTool(ctx, gateway) {
     item_preview: { type: 'integer', description: '1–20 items per artifact' },
     offset: { type: 'integer', description: 'run show, zero-based' },
     sort: { type: 'string', enum: ['default', 'total_time_desc', 'excl_time_desc', 'response_desc', 'error_rate_desc'] },
-    page: { type: 'integer', description: 'alarm-events only, 1–20' },
+    page: { type: 'integer', minimum: 1, maximum: 20 },
+    page_size: { type: 'integer', minimum: 1, maximum: 50 },
+    trace_status: { type: 'string', enum: ['2'] },
+    timeframe: { type: 'string', pattern: '^[0-9]{1,9}-[0-9]{1,9}$' },
+    request_id: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,128}$' },
+    action_type: { type: 'string', enum: ['TX', 'IF', 'BG'] },
+    action_name: { type: 'string', maxLength: 256 },
+    sort_field: { type: 'string', enum: ['timestamp', 'response'] },
+    sort_direction: { type: 'string', enum: ['asc', 'desc', 'ASC', 'DESC'] },
     with_transitions: { type: 'boolean' },
   }
   for (const k of [
@@ -62,11 +70,31 @@ function registerTool(ctx, gateway) {
     name: 'tingyun_read',
     description:
       'Read one Tingyun command. Use discover then run show (run_id), item show / can (from). Collect with from and time_context. Only use available transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
-    parameters,
+    // dsh accepts a subset of JSON Schema. Keep the extra bounds in execute.
+    parameters: Object.fromEntries(Object.entries(parameters).map(([key, rule]) => {
+      const { minimum, maximum, maxLength, pattern, ...schema } = rule
+      return [key, schema]
+    })),
     output: { schema: { type: 'json' }, render: (_, v) => [{ type: 'text', text: JSON.stringify(v) }] },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
       if (Object.keys(args).some((k) => !Object.hasOwn(parameters, k))) throw Error('Unknown command field')
+      for (const [key, value] of Object.entries(args)) {
+        const rule = parameters[key]
+        if (rule.type === 'integer' && (!Number.isInteger(value) || value < rule.minimum || value > rule.maximum))
+          throw Error('Invalid integer')
+        if (rule.type === 'string' && (typeof value !== 'string' || value.length > (rule.maxLength || 512) ||
+            !value || /[\x00-\x1f\x7f]/.test(value) || (rule.pattern && !new RegExp(rule.pattern).test(value)) ||
+            (rule.enum && !rule.enum.includes(value)))) throw Error('Invalid string')
+      }
+      if (args.timeframe) {
+        const [low, high] = args.timeframe.split('-').map(Number)
+        if (low >= high) throw Error('Invalid timeframe')
+      }
+      if (args.action_name && !/^[\p{L}\p{N}_./$()-]+$/u.test(args.action_name)) throw Error('Invalid action name')
+      if (args.error_name && args.recipe !== 'error-traces' && !/^[\p{L}\p{N}_.$: ()/-]{1,256}$/u.test(args.error_name))
+        throw Error('Invalid error name')
+      if (Buffer.byteLength(JSON.stringify(args)) > 8192) throw Error('Request too large')
       if (!(await gateway.online())) throw Error('网关未就绪')
       const res = await fetch(gateway.url + '/v1/command', {
         method: 'POST',

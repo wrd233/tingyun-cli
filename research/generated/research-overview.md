@@ -2,19 +2,34 @@
 
 > Generated from the four canonical files in `research/protocol/`; do not edit by hand.
 
-Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **50**; workflows: **5**; gaps: **20**.
+Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **65**; workflows: **5**; gaps: **20**.
 
 ## Capability maturity and Runtime status
 
 | Capability | Verification | Runtime | Workflows | Gaps |
 |---|---|---|---:|---:|
+| `action_decompose` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `action_response_quantile` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `analyze_transaction_errors` | VERIFIED | NOT_PROMOTED | 1 | 2 |
+| `app_callees` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `app_callers` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `app_components` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `app_events` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `app_problem_detail` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `app_problems` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `assess_trace_sample` | VERIFIED | NOT_PROMOTED | 1 | 0 |
+| `biz_overview` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `compile_investigation_evidence` | VERIFIED | NOT_PROMOTED | 1 | 0 |
+| `error_impact_detail` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `error_messages` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `error_trend` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `external_response_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `external_time_percentage` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `get_trace_agent_context` | PARTIALLY_VERIFIED | NOT_PROMOTED | 1 | 1 |
 | `get_trace_call_tree` | VERIFIED | NOT_PROMOTED | 4 | 0 |
 | `get_trace_detail` | VERIFIED | ADVANCED_READ_ONLY | 4 | 5 |
 | `get_trace_stack` | VERIFIED | ADVANCED_READ_ONLY | 2 | 1 |
+| `interface_list` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `list_alarm_events` | VERIFIED | ADVANCED_READ_ONLY | 2 | 1 |
 | `list_business_systems` | VERIFIED | NOT_PROMOTED | 1 | 1 |
 | `list_component_operations` | PARTIALLY_VERIFIED | RESEARCH_ONLY | 1 | 1 |
@@ -55,7 +70,7 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **50**; w
 | `read_trace_snapshot` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_trace_sql` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `resolve_action_context` | PARTIALLY_VERIFIED | NOT_PROMOTED | 1 | 2 |
-| `search_trace_candidates` | VERIFIED | NOT_PROMOTED | 1 | 1 |
+| `search_trace_candidates` | VERIFIED | ADVANCED_READ_ONLY | 1 | 1 |
 | `search_trace_logs` | PARTIALLY_VERIFIED | NOT_PROMOTED | 2 | 0 |
 | `validate_compiled_evidence` | VERIFIED | NOT_PROMOTED | 1 | 0 |
 

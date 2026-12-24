@@ -4,6 +4,7 @@ import json
 from typing import Any, Dict, Mapping, Optional, Tuple
 from .candidates import is_inspect_call_tree_eligible, is_investigate_trace_eligible
 from .item_catalog import ItemCatalogError, resolve_item
+from .investigation_sources import PATHS, ERROR_PATHS, investigation_request, validate_options
 from .source_capabilities import (
     action_chart_request,
     agent_version_request,
@@ -119,6 +120,7 @@ def _validate_source_inputs(
     event_type: str = "1,4,7",
     chart: str = "heap",
     error_name: Optional[str] = None,
+    options=None,
     clock=None,
 ) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any], Dict[str, Any], str, str, Dict[str, Any], int]:
     try:
@@ -168,6 +170,7 @@ def _validate_source_inputs(
             event_type=event_type,
             chart=chart,
             error_name=error_name,
+            options=options,
         )
     except ValueError as exc:
         code = str(exc)
@@ -187,11 +190,29 @@ def _source_request_for_capability(
     event_type: str = "1,4,7",
     chart: str = "heap",
     error_name: Optional[str] = None,
+    options=None,
 ) -> Tuple[Dict[str, Any], str, str, Dict[str, Any]]:
     identity = (source or {}).get("wire_identity", {})
     parent = {"source_run_id": (source or {}).get("source_run_id"), "source_item_ref": (source or {}).get("item_ref")}
     if isinstance((source or {}).get("trace_sample"), Mapping):
         parent["trace_sample"] = dict(source["trace_sample"])
+    opts = dict(options or {})
+    if capability in ERROR_PATHS and error_name is not None:
+        opts["error_name"] = error_name
+    validate_options(capability, page, opts)
+    if capability in PATHS:
+        request = investigation_request(capability, source, time_context, page, opts)
+        metadata = {"capability": capability, "business_system_id": identity["bizSystemId"],
+                    "application_id": identity.get("applicationId"), **parent}
+        if capability == "trace_search":
+            metadata["page_size"] = request["body"]["page"]["size"]
+            metadata["bound_identity"] = {
+                k: identity[k] for k in ("bizSystemId", "applicationId", "instanceId", "actionId")
+                if identity.get(k) not in (None, "")
+            }
+            if "actionTypes" in request["body"]["labels"]:
+                metadata["bound_identity"]["actionType"] = request["body"]["labels"]["actionTypes"][0]
+        return request, capability + ".json", capability, metadata
     if capability == "alarm_events":
         if type(page) is not int or not 1 <= page <= 20:
             raise ValueError("INVALID_PAGE")
@@ -225,7 +246,11 @@ def _source_request_for_capability(
         metadata = {"capability": "read_application_overview" if capability == "application_instances" else "list_external_calls", "business_system_id": str(biz_id), "application_id": str(app_id), **parent}
         if capability == "application_instances":
             return application_instances_request(str(biz_id), str(app_id), time_context), "instance_context.json", "instance_context", metadata
-        return external_uri_request(str(biz_id), str(app_id), time_context), "external_calls.json", "external_calls", metadata
+        request = external_uri_request(str(biz_id), str(app_id), time_context)
+        if source.get("kind") == "app_component":
+            metadata["component"] = {k: identity[k] for k in ("componentType", "componentSubtype", "componentName")}
+            request["body"].update(componentName=identity["componentName"], instanceId="0", opName="")
+        return request, "external_calls.json", "external_calls", metadata
     if capability in {"trace_exceptions", "trace_stack"}:
         if (source or {}).get("kind") != "trace_tree_node":
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
@@ -300,19 +325,24 @@ def _source_request_for_capability(
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         return apdex_series_request(str(biz_id), time_context), "apdex_series.json", "apdex_series", {"capability": "read_apdex_series", "business_system_id": str(biz_id), **parent}
     if capability == "external_traces":
-        if (source or {}).get("kind") != "external_dependency":
+        if (source or {}).get("kind") not in ("external_dependency", "app_component"):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         required = ("bizSystemId", "applicationId", "componentName")
         if any(identity.get(field) in (None, "") for field in required):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
-        return external_traces_request(identity, time_context), "external_traces.json", "external_traces", {"capability": "read_external_traces", "business_system_id": str(identity["bizSystemId"]), "application_id": str(identity["applicationId"]), "component_name": str(identity["componentName"]), **parent}
+        size = opts.get("page_size", 20)
+        request = external_traces_request(identity, time_context, page=page, page_size=size)
+        metadata = {"capability": "read_external_traces", "business_system_id": str(identity["bizSystemId"]),
+                    "application_id": str(identity["applicationId"]), "component_name": identity["componentName"],
+                    "page_size": size, **parent}
+        return request, "external_traces.json", "external_traces", metadata
     if capability in {"error_smart_actions", "error_smart_exceptions"}:
         biz_id = identity.get("bizSystemId")
         if not biz_id:
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         kind = "actions" if capability == "error_smart_actions" else "exceptions"
         request = error_smart_request(kind, str(biz_id), str(identity.get("bizSystemName") or ""), identity.get("applicationId"), time_context)
-        return request, f"{capability}.json", capability, {"capability": "read_error_smart_actions" if capability == "error_smart_actions" else "read_error_smart_exceptions", "business_system_id": str(biz_id), **parent}
+        return request, f"{capability}.json", capability, {"capability": "read_error_smart_actions" if capability == "error_smart_actions" else "read_error_smart_exceptions", "business_system_id": str(biz_id), "business_system_name": identity.get("bizSystemName") or "", **parent}
     if capability == "instance_agent_check":
         application_id = identity.get("applicationId")
         if application_id in (None, ""):

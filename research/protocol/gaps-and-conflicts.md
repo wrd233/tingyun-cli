@@ -1,5 +1,12 @@
 # Gaps and Conflicts
 
+### 2026-12-24 v1.3 补证
+
+- DubboProvider TX,IF 已能沿 interfaceList 或 Candidate → trace_current_overview（A119 的 actionTypes=[IF]）→ trace.id/actionGuid/timestamp → callTree 取证。直查 detail 的旧 resolver 仍不据此放宽。C30 的 traceStatus 只出现 2，未证明状态名称。A107 实测为 80 分位。
+- P0-5 在 app_component 入口闭环。A47/68 的 componentName 与 A71/73 精确匹配，A71 value 被 A85 用作 opName。旧的无组件归属 URI 仍不能猜测 componentName。
+- B203/230/256 是 HTTP 200 顶层分布对象，errorName 为去填充 Base64。B91/92 为其他统计图。A28/48/67 只有空详情，平台信号不代表 CLI 根因。所有写操作继续拒绝。
+
+
 本文件只记录未解决问题、冲突和未来 validation task。所有未知连接保留为 Gap，不在协议中补全。
 
 Resolved note: Candidate Dataset Source Gate 已由真实 Session 证据关闭。v1 Primary Stable Candidate Source 是 `POST /server-api/graph/query/overview?request_overview`；Export / Download 保留为研究验证来源和未来 File-native Evidence Source，不作为 Runtime fallback。返回恰好 1000 行仍然不是 `FULL` 证明。

@@ -28,7 +28,43 @@ export function sensitive(record, headers = {}) {
 }
 
 // Runs only inside the isolated upstream frame. No secrets embedded in scripts.
-function observe() {
+function observe(upstream) {
+  function local(value) {
+    if (!value) return null
+    try {
+      const url = new URL(value, document.baseURI)
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null
+      if (url.origin === upstream) return new URL(location.origin + url.pathname + url.search + url.hash)
+      return url.origin === location.origin ? url : null
+    } catch {
+      return null
+    }
+  }
+  window.open = (value) => {
+    const target = local(value)
+    if (!target) return null
+    location.assign(target.href)
+    return window
+  }
+  addEventListener('click', (event) => {
+    const link = event.target.closest?.('a[target="_blank" i],area[target="_blank" i]')
+    if (!link) return
+    event.preventDefault()
+    window.open(link.getAttribute('href'))
+  }, true)
+  addEventListener('submit', (event) => {
+    const form = event.target
+    const button = event.submitter
+    if ((button?.formTarget || form.target).toLowerCase() !== '_blank') return
+    const target = local(button?.getAttribute('formaction') || form.action)
+    if (!target) return event.preventDefault()
+    form.target = '_self'
+    form.action = target.href
+    if (button) {
+      button.formTarget = '_self'
+      button.formAction = target.href
+    }
+  }, true)
   const route = () =>
     fetch('/__ty_route', { method: 'POST', body: location.pathname + location.hash }).catch(() => {})
   for (const key of ['pushState', 'replaceState']) {
@@ -41,7 +77,9 @@ function observe() {
   }
   for (const event of ['hashchange', 'popstate', 'DOMContentLoaded']) addEventListener(event, route)
   addEventListener('message', async (e) => {
-    if (e.source !== parent || e.data !== 'ty-fill') return
+    if (e.source !== parent) return
+    if (e.data === 'ty-back') return history.back()
+    if (e.data !== 'ty-fill') return
     const pass = document.querySelector('input[type=password]')
     const form = pass?.form || document
     const user = form.querySelector(
@@ -181,7 +219,7 @@ export async function openProxy(host, parent) {
         await host.saveToken(base, headers.authorization)
       if (type.includes('text/html')) {
         host.capture.route(url.pathname, secrets)
-        const hook = '<script>(' + observe.toString() + ')()</script>'
+        const hook = '<script>(' + observe.toString() + ')(' + JSON.stringify(base) + ')</script>'
         const html = text.replaceAll(base, origin)
         data = Buffer.from(
           /<head(?:\s[^>]*)?>/i.test(html)

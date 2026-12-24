@@ -18,13 +18,15 @@ from .privacy import scrub
 from .projection import sanitize_projection
 from .refs import EvidenceRef
 from .time_context import resolve_time_context
+from .investigation_sources import ERROR_PATHS, OPTIONS, validate_options
 from .transitions import source_runtime_capabilities
 
 FIELDS = {
     "status": (), "discover": ("query",), "run recent": ("limit", "run_type", "status", "since"),
     "run show": ("run_id", "item_preview", "offset", "sort"), "item show": ("from", "with_transitions"), "can": ("from",),
     "collect": ("from", "time_context"), "investigate": ("from", "action"),
-    "source": ("recipe", "from", "time_context", "event_type", "page", "chart", "ranking", "error_name"),
+    "source": ("recipe", "from", "time_context", "event_type", "page", "chart", "ranking", "error_name",
+               "page_size", "trace_status", "timeframe", "request_id", "action_type", "action_name", "sort_field", "sort_direction"),
 }
 
 
@@ -44,8 +46,13 @@ def command_args(data):
         raise ValueError
     argv = command.split()
     if command == "source":
-        if data.get("recipe") not in source_runtime_capabilities():
+        if not isinstance(data.get("recipe"), str) or data.get("recipe") not in source_runtime_capabilities():
             raise ValueError
+        runtime = source_runtime_capabilities()[data["recipe"]]
+        keys = set().union(*OPTIONS.values())
+        if runtime in ERROR_PATHS:
+            keys.add("error_name")
+        validate_options(runtime, data.get("page", 1), {k: data[k] for k in keys & data.keys()})
         argv.append(data["recipe"])
     if command == "run show":
         EvidenceRef(data.get("run_id", ""), "item")
@@ -62,8 +69,8 @@ def command_args(data):
         if key == "offset":
             if type(value) is not int or value < 0:
                 raise ValueError
-        elif key in {"limit", "item_preview", "page"}:
-            if type(value) is not int or not 1 <= value <= 20:
+        elif key in {"limit", "item_preview", "page", "page_size"}:
+            if type(value) is not int or not 1 <= value <= (50 if key == "page_size" else 20):
                 raise ValueError
         elif not isinstance(value, str) or not 0 < len(value) <= 512 or not value.isprintable():
             raise ValueError

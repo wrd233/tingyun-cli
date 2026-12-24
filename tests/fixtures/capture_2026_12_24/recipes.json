@@ -1,0 +1,22 @@
+{
+  "app_components": {"status":200,"data":[{"componentType":"External","componentList":[{"componentType":"External","componentSubType":"dubbo","componentName":"/example.Service/read","requestCountTotal":1,"respTimeAvg":2624,"throughput":0.00000579,"errorRate":0}]},{"componentType":"Database","componentList":[{"componentType":"Database","componentSubType":"mysql","componentName":"sample"}]}]},
+  "external_calls": {"code":200,"data":{"totalElements":1,"content":[{"text":"example.invalid:20880","value":"example.invalid:20880"}]}},
+  "external_traces": {"code":200,"data":{"totalElements":1,"content":[{"id":"81","bizSystemId":1,"applicationId":2,"instanceId":3,"actionType":"IF","actionId":4,"componentType":4,"componentSubtype":"dubbo","componentName":"/example.Service/read","opName":"example.invalid:20880","respTime":5028}]}},
+  "external_response_chart": {"code":200,"data":{"series":[{"name":"响应时间","data":[{"x":1000,"y":3198.82,"tooltip":"omit"}]},{"name":"吞吐率","data":[{"x":1000,"y":0.1}]}]}},
+  "external_time_percentage": {"code":200,"data":{"series":[{"name":"example","data":[{"name":"调用者耗时百分比","y":49.44}]}]}},
+  "interface_list": {"code":200,"data":{"totalElements":1,"content":[{"actionId":4,"actionName":"DubboProvider/example.Service/read","applicationId":2,"actionType":"IF","response":147778,"count":21,"error":0}]}},
+  "action_decompose": {"code":200,"data":{"content":[{"componentType":"Code","totalTime":35,"count":21,"rate":"0.0","respTime":"2","respTimeDouble":2},{"componentType":"Database","totalTime":100,"rate":"1.0"}]}},
+  "action_response_quantile": {"code":200,"data":{"series":[{"name":"50分位值","data":[{"x":1000,"y":120,"tooltip":"omit"}]},{"name":"80分位值","data":[{"x":1000,"y":130}]},{"name":"95分位值","data":[{"x":1000,"y":140}]},{"name":"99分位值","data":[{"x":1000,"y":160}]}]}},
+  "trace_search": {"status":200,"data":{"code":200,"data":{"totalElements":1,"pageNumber":1,"pageSize":15,"content":[{"requestId":"r123","id":"82","timestamp":1000,"bizSystemId":1,"applicationId":2,"instanceId":3,"actionType":"IF","actionId":4,"actionGuid":"guid-a","traceGuid":"guid-b","respTime":534506.941,"durationUs":534506941,"hasError":0,"errorCount":0}]}}},
+  "filtered_search": {"status":200,"data":{"code":200,"data":{"totalElements":0,"pageNumber":1,"pageSize":15,"content":[],"fastQuery":false}}},
+  "biz_overview": {"code":200,"data":{"bizSystemId":1,"applicationCount":4,"instanceCount":8,"hostCount":2,"containerCount":0,"dataCenterCount":1,"apdex":0.949,"error":0.1,"throught":0.56,"respTimeHisText":[0.5,0.8,0.95,0.99],"respTimeHis":[1,2,3,4]}},
+  "app_callers": {"status":200,"data":[{"entryAppType":"User","appUpperList":[{"entryAppType":"User","appId":0,"name":"User"}]}]},
+  "app_callees": {"status":200,"data":[{"appId":5,"name":"other"}]},
+  "app_events": {"status":200,"data":{"total":1,"eventList":[{"applicationId":2,"eventType":"agent_fuse","eventDisplayName":"探针熔断","timestamp":1000}]}},
+  "app_problems": {"status":200,"data":[{"problemInfo":[{"problemId":6,"problemDescribe":"示例应用存活探针"}],"problemContinued":false,"affectTarget":"$$sapp","targetValue":"2"}]},
+  "app_problem_detail": {"status":200,"data":[]},
+  "error_smart_exceptions": {"code":200,"data":{"content":[{"errorName":"example.Fault","errorLevel":"ER","errorMode":"Uncaught Exception","count":186}]}},
+  "error_impact_detail": {"userItems":[],"appItems":[{"key":"2","count":186,"requestCount":145217,"percent":1,"tracePercent":0.0013}],"instanceItems":[{"key":"3","count":88,"requestCount":75645,"percent":0.4731,"tracePercent":0.0012}],"actionItems":[],"apmDataItems":[]},
+  "error_messages": {"code":200,"data":{"content":[{"message":"sample","count":27,"tracePercent":0.041}]}},
+  "error_trend": {"code":200,"data":{"series":[{"name":"次数","data":[{"x":1000,"y":21,"tooltip":"omit"}]}]}}
+}

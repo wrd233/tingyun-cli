@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+import re
+
+
+def valid_business_id(value):
+    return isinstance(value, (str, int)) and not isinstance(value, bool) and bool(
+        re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(value))
+    )
+
 
 STABLE_READ_ENDPOINTS = {
     ("GET", "/server-api/data/business/getBusinessTree"),
@@ -11,6 +19,17 @@ STABLE_READ_ENDPOINTS = {
 }
 
 ADVANCED_SOURCE_READ_ENDPOINTS = {
+    ("POST", "/server-api/application/business/overview/{bizSystemId}"),
+    ("POST", "/server-api/application/ext/charts/response-throught"),
+    ("POST", "/server-api/component/chart/time-consuming-percentage"),
+    ("POST", "/server-api/component/performanceDecompose/list"),
+    ("POST", "/server-api/error/smart/errorAndException/detail"),
+    ("POST", "/server-api/error/smart/exceptionMessages/list"),
+    ("POST", "/server-api/error/smart/exceptionTrend/chart"),
+    ("POST", "/server-api/graph/event"),
+    ("POST", "/server-api/graph/query/overview"),
+    ("POST", "/server-api/webaction/charts/response-quantlie"),
+    ("POST", "/server-api/webaction/list/interfaceList"),
     ("POST", "/server-api/application/charts/error"),
     ("POST", "/server-api/application/charts/throught"),
     ("POST", "/nalarm-api/event/traceList"),
@@ -56,5 +75,10 @@ def assert_read_endpoint(method: str, path: str) -> None:
 
 def assert_source_read_endpoint(method: str, path: str) -> None:
     key = (method.upper(), path)
+    prefix = "/server-api/application/business/overview/"
+    if path.startswith(prefix):
+        if method.upper() == "POST" and valid_business_id(path[len(prefix):]):
+            return
+        raise ValueError("invalid business overview path")
     if key not in ADVANCED_SOURCE_READ_ENDPOINTS:
         raise ValueError(f"endpoint is not in advanced source read surface: {method.upper()} {path}")

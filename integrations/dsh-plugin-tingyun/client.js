@@ -77,6 +77,7 @@ window.__ModuleLoader__.load({
           btn('验证工具', () => send('verify')),
           btn('设置', () => edit(!editing)),
           btn('自动填账密', () => send('fill')),
+          btn('← 返回', () => frame.current?.contentWindow.postMessage('ty-back', state.origin)),
           btn('刷新', () => {
             if (frame.current) frame.current.src = state.origin
             else send('open')

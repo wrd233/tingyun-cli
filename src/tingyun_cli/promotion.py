@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from .investigation_sources import PATHS, endpoint_id
+
 
 def promotion_matrix() -> Dict[str, Dict[str, Any]]:
     rows = [
+        *(_advanced(name, endpoint_id(name), "search_trace_candidates" if name == "trace_search" else name) for name in PATHS),
         _core("read_response_timeseries", "ep_post_server_api_application_charts_response", "read_performance_timeseries"),
         _advanced("read_error_timeseries", "ep_post_server_api_application_charts_error", "read_performance_timeseries"),
         _advanced("read_throughput_timeseries", "ep_post_server_api_application_charts_throught", "read_performance_timeseries"),

@@ -254,7 +254,7 @@ def apdex_series_request(biz_system_id: str, time_context: Mapping[str, Any]) ->
     })
 
 
-def external_traces_request(identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+def external_traces_request(identity: Mapping[str, Any], time_context: Mapping[str, Any], *, page=1, page_size=20) -> Dict[str, Any]:
     endpoint = time_context["endpoint"]
     body = {
         "bizSystemId": str(identity["bizSystemId"]),
@@ -262,8 +262,8 @@ def external_traces_request(identity: Mapping[str, Any], time_context: Mapping[s
         "componentType": str(identity.get("componentType") or "External"),
         "componentSubtype": str(identity.get("componentSubtype") or "http"),
         "componentName": str(identity["componentName"]),
-        "pageNumber": "1",
-        "pageSize": "20",
+        "pageNumber": str(page),
+        "pageSize": str(page_size),
         "timePeriod": str(endpoint["timePeriod"]),
         "endTime": endpoint["endTime"],
         "lang": "zh_CN",

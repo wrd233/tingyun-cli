@@ -5,6 +5,7 @@ import pytest
 
 from tingyun_cli.commands import export_sanitized_run, run_source_capability
 from tingyun_cli.config import Config
+from tingyun_cli.investigation_sources import PATHS, investigation_request
 from tingyun_cli.safety import ADVANCED_SOURCE_READ_ENDPOINTS, assert_read_endpoint, assert_source_read_endpoint
 from tingyun_cli.source_capabilities import (
     action_chart_request,
@@ -115,11 +116,15 @@ def test_advanced_source_safety_surface_is_exactly_the_formal_recipe_paths():
         error_traces_request("biz-1", "app-1", "HTTP ERROR CODE: 500", time_context),
         trace_locate_request({"bizSystemId": "biz-1", "applicationId": "app-1", "actionType": "TX", "traceGuid": "guid-1", "timestampTrace": 1000}, time_context),
     ]
-    actual = {(request["method"], request["path"]) for request in requests}
+    source = {"wire_identity": {"bizSystemId": "42", "applicationId": "12", "actionId": "7",
+                                "actionType": "IF", "componentName": "example", "errorName": "ExampleError"}}
+    time_context["resolved"] = {"start_time": "2026-07-08 08:20"}
+    requests.extend(investigation_request(k, source, time_context, 1, {}) for k in PATHS)
+    for request in requests:
+        assert_source_read_endpoint(request["method"], request["path"])
+    actual = {(req["method"], req["path"].replace("/overview/42", "/overview/{bizSystemId}")) for req in requests}
 
     assert actual == ADVANCED_SOURCE_READ_ENDPOINTS
-    for method, path in actual:
-        assert_source_read_endpoint(method, path)
     with pytest.raises(ValueError):
         assert_read_endpoint("POST", "/server-api/webaction/list/responseList")
     with pytest.raises(ValueError):

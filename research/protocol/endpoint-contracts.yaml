@@ -1,4 +1,115 @@
 {
+  "capture_v1_3": {
+    "archive": "Private local A external-dubbo 119, B error-ranking-alarm 319, C trace-search-and-tabs 38. All HTTP 200.",
+    "recipes": {
+      "trace_search": {
+        "path": "/server-api/graph/query/overview",
+        "metric": "trace_current_overview",
+        "body": "json",
+        "samples": "A119 C2/13/19/30"
+      },
+      "app_components": {
+        "path": "/server-api/graph/query/overview",
+        "metric": "app_component_list",
+        "body": "json",
+        "samples": "A27/47/68"
+      },
+      "app_callers": {
+        "path": "/server-api/graph/query/overview",
+        "metric": "app_upper_list",
+        "body": "json",
+        "samples": "A15"
+      },
+      "app_callees": {
+        "path": "/server-api/graph/query/overview",
+        "metric": "app_under_app_list",
+        "body": "json",
+        "samples": "A13"
+      },
+      "app_problems": {
+        "path": "/server-api/graph/query/overview",
+        "metric": "problem_info_metric",
+        "body": "json",
+        "samples": "A8"
+      },
+      "app_problem_detail": {
+        "path": "/server-api/graph/query/overview",
+        "metric": "problem_detail_metric",
+        "body": "json",
+        "samples": "A28/48/67"
+      },
+      "error_impact_detail": {
+        "path": "/server-api/error/smart/errorAndException/detail",
+        "metric": null,
+        "body": "form",
+        "samples": "B203/230/256"
+      },
+      "error_messages": {
+        "path": "/server-api/error/smart/exceptionMessages/list",
+        "metric": null,
+        "body": "form",
+        "samples": "B206"
+      },
+      "error_trend": {
+        "path": "/server-api/error/smart/exceptionTrend/chart",
+        "metric": null,
+        "body": "form",
+        "samples": "B204"
+      },
+      "external_response_chart": {
+        "path": "/server-api/application/ext/charts/response-throught",
+        "metric": null,
+        "body": "form",
+        "samples": "A72"
+      },
+      "external_time_percentage": {
+        "path": "/server-api/component/chart/time-consuming-percentage",
+        "metric": null,
+        "body": "form",
+        "samples": "A74"
+      },
+      "interface_list": {
+        "path": "/server-api/webaction/list/interfaceList",
+        "metric": null,
+        "body": "form",
+        "samples": "A100"
+      },
+      "action_decompose": {
+        "path": "/server-api/component/performanceDecompose/list",
+        "metric": null,
+        "body": "form",
+        "samples": "A106"
+      },
+      "action_response_quantile": {
+        "path": "/server-api/webaction/charts/response-quantlie",
+        "metric": null,
+        "body": "form",
+        "samples": "A107"
+      },
+      "biz_overview": {
+        "path": "/server-api/application/business/overview/{bizSystemId}",
+        "metric": null,
+        "body": "form",
+        "samples": "B28"
+      },
+      "app_events": {
+        "path": "/server-api/graph/event",
+        "metric": null,
+        "body": "json",
+        "samples": "A19/39"
+      }
+    },
+    "external_calls": "A71 componentName -> content[].value -> A85 opName. A73 omits opName. componentSubType -> componentSubtype.",
+    "REJECTED_WRITE": [
+      "/server-api/graph/saveTopoLayout",
+      "/server-api/graph/saveTopoScale",
+      "/server-api/data/business/graph/updateGraphSettingList",
+      "/server-api/config/dataitem/saveOrUpdate",
+      "/server-api/config/dataitem/delete",
+      "/server-api/error/smart/settings/load/biz/modify",
+      "/nalarm-api/event/read"
+    ]
+  },
   "metadata": {
     "title": "Tingyun capability protocol endpoint contracts",
     "generated_from": "offline_local_evidence_only",

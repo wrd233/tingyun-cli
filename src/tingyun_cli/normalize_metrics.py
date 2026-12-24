@@ -160,9 +160,23 @@ def _health_level_statistics(response, source, run_id, raw_ref):
 
 def _external(rows, source, run_id, raw_ref):
     items = []
-    for index, row in enumerate(rows, 1):
+    for index, row in enumerate(rows[:100], 1):
         name = row.get("name") or row.get("text") or row.get("host") or row.get("domain") or row.get("value")
         dependency_uri = row.get("uri") or row.get("url") or row.get("value")
         dependency = name or dependency_uri
-        items.append(apply_action_contracts({"item_ref": f"external-dependency-{index:04d}", "item_type": "external_dependency", "kind": "external_dependency", "name": str(name or ""), "dependency_uri": dependency_uri, "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "external_dependency", "business_system_id": source["business_system_id"], "application_id": source["application_id"], "dependency": dependency}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "application_id": source["application_id"], "dependency": dependency}, "wire_identity": {"bizSystemId": source["business_system_id"], "applicationId": source["application_id"], "text": row.get("text"), "value": row.get("value")}, "metrics": _external_metrics(row)}))
+        identity = {"business_system_id": source["business_system_id"],
+                    "application_id": source["application_id"], "dependency": dependency}
+        wire = {"bizSystemId": source["business_system_id"], "applicationId": source["application_id"],
+                "text": row.get("text"), "value": row.get("value")}
+        if source.get("component") and row.get("value"):
+            wire.update(source["component"], opName=row["value"])
+        items.append(apply_action_contracts({
+            "item_ref": f"external-dependency-{index:04d}",
+            "item_type": "external_dependency", "kind": "external_dependency",
+            "name": str(name or ""), "dependency_uri": dependency_uri,
+            "source_run_id": run_id, "source_refs": [raw_ref],
+            "scope": {"type": "external_dependency", **identity},
+            "source": {"capability": source["capability"]},
+            "identity": identity, "wire_identity": wire, "metrics": _external_metrics(row),
+        }))
     return items

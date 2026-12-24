@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 from .config import Config
 from .http import ExecutionResult, HttpExecutor
+from .privacy import scrub
 from .preflight import Blocked, _validate_source_inputs
 from .run_results import (
     _auth_required_but_missing,
@@ -34,6 +35,7 @@ def run_source_capability(
     error_name: Optional[str] = None,
     transport=None,
     clock=None,
+    **options,
 ) -> Dict[str, Any]:
     requested_intent = {
         "capability": capability,
@@ -41,7 +43,8 @@ def run_source_capability(
         "source_item_ref": source_item_ref,
         "time_context": time_context_value,
         "ranking": ranking,
-        **({"page": page} if capability == "alarm_events" else {}),
+        **({"page": page} if capability in ("alarm_events", "trace_search", "external_traces") else {}),
+        **scrub(options, config.auth_value, *config.private_values),
         "event_type": event_type,
         "chart": chart,
         "error_name": error_name,
@@ -59,6 +62,7 @@ def run_source_capability(
             chart=chart,
             error_name=error_name,
             clock=clock,
+            options=options,
         )
     except Blocked as exc:
         return _blocked_run(store, "source", "SOURCE", str(exc), requested_intent=requested_intent)

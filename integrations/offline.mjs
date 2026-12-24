@@ -52,6 +52,10 @@ const fake = http.createServer(async (req, res) => {
     res.writeHead(status, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify(obj))
   }
+  if (['/detail', '/detail2', '/detail3'].includes(path)) {
+    res.writeHead(200, { 'Content-Type': 'text/html' })
+    return res.end('<main>' + req.url + '</main>')
+  }
   if (path === '/') {
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
@@ -59,6 +63,9 @@ const fake = http.createServer(async (req, res) => {
       'Content-Security-Policy': "frame-ancestors 'none'",
     })
     return res.end(`<!doctype html><form><input name="account" type=text><input name="password" type=password><button>Login</button></form><output></output>
+    <button onclick="window.open('/detail?id=1', '_blank')">Open detail</button>
+    <a href="/detail2" target="_blank">Detail link</a>
+    <form target="_blank" action="/detail3"><input type="hidden" name="id" value="3"><button>Form detail</button></form>
     <script>document.forms[0].onsubmit=async e=>{
       e.preventDefault()
       const response=await fetch('/login',{method:'POST',body:new URLSearchParams(new FormData(e.target))})
@@ -113,6 +120,14 @@ const fake = http.createServer(async (req, res) => {
   }
   if (path.endsWith('/queryBizDetailGraph')) return json({ data: { nodes: [{ id: 'n' }] } })
   if (path.endsWith('/charts/response')) return json({ data: { avg: [42] } })
+  if (path.endsWith('/query/overview') && req.url.includes('trace_current_overview')) {
+    const { labels, page } = JSON.parse(body)
+    if (labels.systemIds[0] !== 'biz-fake-1' || labels.traceStatus[0] !== '2' || page.size !== 7)
+      return json({}, 400)
+    return json({ status: 200, data: { code: 200, data: { content: [{
+      id: 'trace-test', actionGuid: 'action-test', applicationId: 2, bizSystemId: 'biz-fake-1', timestamp: 1000,
+    }] } } })
+  }
   if (path.endsWith('/query/overview')) return json(ranking)
   if (path === alarm) return json({ code: 200, data: { content: [event] } })
   return json({ data: { value: 12 } })
@@ -274,10 +289,18 @@ try {
       await page.locator('input[name=' + name + ']').fill(value)
     await page.getByText('保存到 dsh 凭据并打开').click()
     frame = page.frameLocator('iframe[title=听云]')
-    await frame.locator('form').waitFor()
+    await frame.locator('form').first().waitFor()
     page.once('dialog', (d) => d.accept('offline'))
     await page.getByText('🔴 开始录制').click()
     await page.getByText('⏹ 停止录制').waitFor()
+    for (const [label, target] of [['Open detail', '/detail?id=1'], ['Detail link', '/detail2'], ['Form detail', '/detail3?id=3']]) {
+      await frame.getByText(label).click()
+      await frame.getByText(target, { exact: true }).waitFor()
+      await page.getByText('← 返回').click()
+      await frame.getByText('Login').waitFor()
+    }
+    assert.ok(await frame.locator('body').evaluate(() =>
+      ['javascript:void(0)', 'data:text/plain,test', 'https://example.org/'].every(url => window.open(url) === null)))
     await page.getByText('自动填账密').click()
     stop = async () => {
       await page.getByText('● 已捕获 Token').waitFor()
@@ -375,11 +398,18 @@ try {
   check(smoke.stdout + smoke.stderr)
   assert.ok(smoke.stdout.includes('collect 200 SUCCESS'))
   await call('source', { recipe: 'alarm-events', time_context: 'last_30m', page: 2 })
+  const search = { recipe: 'trace-search', from, time_context: 'last_30m', trace_status: '2', page_size: 7 }
+  assert.equal((await call('source', search)).artifact_summary[0].item_count, 1)
   if (!real) {
+    const hit = await tool.execute({ command: 'source', ...search }, { signal: new AbortController().signal })
+    assert.equal(hit.artifact_summary[0].item_count, 1)
     assert.ok(record.payload.token === token)
     await assert.rejects(
       tool.execute({ command: 'status', path: '/' }, { signal: new AbortController().signal }),
     )
+    for (const options of [{ page_size: true }, { timeframe: '300-20' }, { request_id: 'a/b' }, { action_type: 'any' }])
+      await assert.rejects(tool.execute({ command: 'source', recipe: 'trace-search', ...options },
+        { signal: new AbortController().signal }))
     await assert.rejects(tool.execute({ command: 'status' }, { signal: AbortSignal.abort() }))
     token = 'expired'
     const before = trees
@@ -407,6 +437,10 @@ try {
   const folder = join(captures, (await readdir(captures))[0])
   assert.equal((await readdir(folder)).filter((f) => f.endsWith('-request.json')).length, 6)
   assert.ok((await readFile(join(folder, 'routes.json'), 'utf8')).includes('instances'))
+  if (real) {
+    const routes = await readFile(join(folder, 'routes.json'), 'utf8')
+    for (const path of ['/detail"', '/detail2"', '/detail3"']) assert.ok(routes.includes(path))
+  }
   const diff = await readFile(join(folder, 'capture-diff.md'), 'utf8')
   assert.ok(diff.includes('query.extra') && diff.includes('response_body.echo'))
   assert.ok(diff.includes('#1 response_body.data[0].id'))

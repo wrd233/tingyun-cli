@@ -11,6 +11,8 @@ Every canonical invocation uses one strict `--from <run/item>` reference.
 | Evidence kind | Policy |
 | --- | --- |
 | `action_chart` | `EVIDENCE_ONLY` |
+| `action_decompose` | `EVIDENCE_ONLY` |
+| `action_response_quantile` | `EVIDENCE_ONLY` |
 | `agent_version` | `EVIDENCE_ONLY` |
 | `alarm_detail` | `HAS_TRANSITIONS` |
 | `alarm_event` | `HAS_TRANSITIONS` |
@@ -19,22 +21,36 @@ Every canonical invocation uses one strict `--from <run/item>` reference.
 | `alarm_target_group` | `EVIDENCE_ONLY` |
 | `apdex_series` | `EVIDENCE_ONLY` |
 | `apm_profiles` | `EVIDENCE_ONLY` |
-| `application_info` | `EVIDENCE_ONLY` |
+| `app_callees` | `EVIDENCE_ONLY` |
+| `app_callers` | `EVIDENCE_ONLY` |
+| `app_component` | `HAS_TRANSITIONS` |
+| `app_events` | `EVIDENCE_ONLY` |
+| `app_problem_detail` | `EVIDENCE_ONLY` |
+| `app_problems` | `EVIDENCE_ONLY` |
+| `application_info` | `HAS_TRANSITIONS` |
+| `biz_overview` | `EVIDENCE_ONLY` |
 | `business_system_candidate` | `HAS_TRANSITIONS` |
 | `candidate` | `HAS_TRANSITIONS` |
+| `error_impact_detail` | `EVIDENCE_ONLY` |
+| `error_messages` | `EVIDENCE_ONLY` |
 | `error_smart_actions` | `EVIDENCE_ONLY` |
-| `error_smart_exceptions` | `EVIDENCE_ONLY` |
+| `error_smart_exceptions` | `HAS_TRANSITIONS` |
 | `error_trace` | `HAS_TRANSITIONS` |
+| `error_trend` | `EVIDENCE_ONLY` |
 | `external_dependency` | `HAS_TRANSITIONS` |
+| `external_response_chart` | `EVIDENCE_ONLY` |
+| `external_time_percentage` | `EVIDENCE_ONLY` |
 | `external_traces` | `EVIDENCE_ONLY` |
 | `health_level_statistics` | `EVIDENCE_ONLY` |
 | `health_window` | `EVIDENCE_ONLY` |
 | `instance` | `HAS_TRANSITIONS` |
 | `instance_agent_check` | `EVIDENCE_ONLY` |
 | `instance_cpu_chart` | `EVIDENCE_ONLY` |
+| `interface_item` | `HAS_TRANSITIONS` |
 | `jvm_chart` | `EVIDENCE_ONLY` |
 | `metric_series_point` | `EVIDENCE_ONLY` |
 | `request_info` | `EVIDENCE_ONLY` |
+| `service_interface` | `HAS_TRANSITIONS` |
 | `trace` | `HAS_TRANSITIONS` |
 | `trace_exception` | `EVIDENCE_ONLY` |
 | `trace_locate` | `HAS_TRANSITIONS` |
@@ -51,21 +67,53 @@ Every canonical invocation uses one strict `--from <run/item>` reference.
 | `alarm_detail` | `investigate_trace` | `CORE_LIVE` | `investigate --action investigate_trace --from <run/item>` | none | none | 1 | `candidate_required` |
 | `alarm_detail` | `source_agent_version` | `ADVANCED_READ_ONLY` | `source agent-version --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context` | 1 | `verified_instance_target` |
 | `alarm_detail` | `source_alarm_metric_series` | `ADVANCED_READ_ONLY` | `source alarm-metric-series --from <run/item>` | `alarmEventId`, `metric`, `codeIndex`, `policyId`, `policyCheckMode`, `product`, `targetType`, `eventItems` | `time_context` | 1 | `none` |
+| `alarm_detail` | `source_app_callees` | `ADVANCED_READ_ONLY` | `source app-callees --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `alarm_detail` | `source_app_callers` | `ADVANCED_READ_ONLY` | `source app-callers --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `alarm_detail` | `source_app_components` | `ADVANCED_READ_ONLY` | `source app-components --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `alarm_detail` | `source_app_events` | `ADVANCED_READ_ONLY` | `source app-events --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `alarm_detail` | `source_app_problem_detail` | `ADVANCED_READ_ONLY` | `source app-problem-detail --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `alarm_detail` | `source_app_problems` | `ADVANCED_READ_ONLY` | `source app-problems --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `alarm_detail` | `source_application_instances` | `ADVANCED_READ_ONLY` | `source application-instances --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `alarm_detail` | `source_instance_cpu_chart` | `ADVANCED_READ_ONLY` | `source instance-cpu-chart --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context` | 1 | `verified_instance_target` |
+| `alarm_detail` | `source_interface_list` | `ADVANCED_READ_ONLY` | `source interface-list --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `alarm_detail` | `source_jvm_chart` | `ADVANCED_READ_ONLY` | `source jvm-chart --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context`, `chart` | 1 | `verified_instance_target` |
 | `alarm_event` | `source_alarm_detail` | `ADVANCED_READ_ONLY` | `source alarm-detail --from <run/item>` | `alarmEventId` | `time_context` | 1 | `none` |
+| `app_component` | `source_external_calls` | `ADVANCED_READ_ONLY` | `source external-calls --from <run/item>` | `bizSystemId`, `applicationId`, `componentName`, `componentType`, `componentSubtype` | `time_context` | 1 | `external_component` |
+| `app_component` | `source_external_response_chart` | `ADVANCED_READ_ONLY` | `source external-response-chart --from <run/item>` | `bizSystemId`, `applicationId`, `componentName`, `componentType`, `componentSubtype` | `time_context` | 1 | `external_component` |
+| `app_component` | `source_external_time_percentage` | `ADVANCED_READ_ONLY` | `source external-time-percentage --from <run/item>` | `bizSystemId`, `applicationId`, `componentName`, `componentType`, `componentSubtype` | `time_context` | 1 | `external_component` |
+| `app_component` | `source_external_traces` | `ADVANCED_READ_ONLY` | `source external-traces --from <run/item>` | `bizSystemId`, `applicationId`, `componentName`, `componentType`, `componentSubtype` | `time_context` | 1 | `external_component` |
+| `application_info` | `source_app_callees` | `ADVANCED_READ_ONLY` | `source app-callees --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `application_info` | `source_app_callers` | `ADVANCED_READ_ONLY` | `source app-callers --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `application_info` | `source_app_components` | `ADVANCED_READ_ONLY` | `source app-components --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `application_info` | `source_app_events` | `ADVANCED_READ_ONLY` | `source app-events --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `application_info` | `source_app_problem_detail` | `ADVANCED_READ_ONLY` | `source app-problem-detail --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `application_info` | `source_app_problems` | `ADVANCED_READ_ONLY` | `source app-problems --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `application_info` | `source_interface_list` | `ADVANCED_READ_ONLY` | `source interface-list --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `business_system_candidate` | `collect` | `CORE_LIVE` | `collect --from <run/item>` | `bizSystemId` | `time_context` | 3 | `none` |
 | `business_system_candidate` | `source_apdex_series` | `ADVANCED_READ_ONLY` | `source apdex-series --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
+| `business_system_candidate` | `source_biz_overview` | `ADVANCED_READ_ONLY` | `source biz-overview --from <run/item>` | `bizSystemId` | `time_context` | 1 | `business_path` |
+| `business_system_candidate` | `source_error_impact_detail` | `ADVANCED_READ_ONLY` | `source error-impact-detail --from <run/item>` | `bizSystemId` | `time_context`, `error_name` | 1 | `none` |
+| `business_system_candidate` | `source_error_messages` | `ADVANCED_READ_ONLY` | `source error-messages --from <run/item>` | `bizSystemId` | `time_context`, `error_name` | 1 | `none` |
 | `business_system_candidate` | `source_error_smart_actions` | `ADVANCED_READ_ONLY` | `source error-smart-actions --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `business_system_candidate` | `source_error_smart_exceptions` | `ADVANCED_READ_ONLY` | `source error-smart-exceptions --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
+| `business_system_candidate` | `source_error_trend` | `ADVANCED_READ_ONLY` | `source error-trend --from <run/item>` | `bizSystemId` | `time_context`, `error_name` | 1 | `none` |
 | `business_system_candidate` | `source_health_level_statistics` | `ADVANCED_READ_ONLY` | `source health-level-statistics --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
+| `business_system_candidate` | `source_interface_list` | `ADVANCED_READ_ONLY` | `source interface-list --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `business_system_candidate` | `source_performance_error_series` | `ADVANCED_READ_ONLY` | `source performance-error-series --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `business_system_candidate` | `source_performance_throughput_series` | `ADVANCED_READ_ONLY` | `source performance-throughput-series --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `business_system_candidate` | `source_recent_requests` | `ADVANCED_READ_ONLY` | `source recent-requests --from <run/item>` | `bizSystemId` | `time_context`, `ranking` | 1 | `none` |
+| `business_system_candidate` | `source_trace_search` | `ADVANCED_READ_ONLY` | `source trace-search --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `candidate` | `investigate_trace` | `CORE_LIVE` | `investigate --action investigate_trace --from <run/item>` | `bizSystemId`, `applicationId`, `actionId`, `requestType` | none | 1 | `verified_trace_action` |
 | `candidate` | `source_action_chart` | `ADVANCED_READ_ONLY` | `source action-charts --from <run/item>` | `applicationId`, `actionId` | `time_context`, `chart` | 1 | `none` |
+| `candidate` | `source_action_decompose` | `ADVANCED_READ_ONLY` | `source action-decompose --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `action_type` |
+| `candidate` | `source_action_response_quantile` | `ADVANCED_READ_ONLY` | `source action-response-quantile --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `action_type` |
 | `candidate` | `source_apdex_series` | `ADVANCED_READ_ONLY` | `source apdex-series --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
+| `candidate` | `source_app_callees` | `ADVANCED_READ_ONLY` | `source app-callees --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `candidate` | `source_app_callers` | `ADVANCED_READ_ONLY` | `source app-callers --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `candidate` | `source_app_components` | `ADVANCED_READ_ONLY` | `source app-components --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `candidate` | `source_app_events` | `ADVANCED_READ_ONLY` | `source app-events --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `candidate` | `source_app_problem_detail` | `ADVANCED_READ_ONLY` | `source app-problem-detail --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
+| `candidate` | `source_app_problems` | `ADVANCED_READ_ONLY` | `source app-problems --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `candidate` | `source_application_info` | `ADVANCED_READ_ONLY` | `source application-info --from <run/item>` | `applicationId` | `time_context` | 1 | `none` |
 | `candidate` | `source_application_instances` | `ADVANCED_READ_ONLY` | `source application-instances --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `candidate` | `source_error_smart_actions` | `ADVANCED_READ_ONLY` | `source error-smart-actions --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
@@ -75,15 +123,28 @@ Every canonical invocation uses one strict `--from <run/item>` reference.
 | `candidate` | `source_health_level_statistics` | `ADVANCED_READ_ONLY` | `source health-level-statistics --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `candidate` | `source_health_windows` | `ADVANCED_READ_ONLY` | `source health-windows --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `candidate` | `source_instance_agent_check` | `ADVANCED_READ_ONLY` | `source instance-agent-check --from <run/item>` | `applicationId` | `time_context` | 1 | `none` |
+| `candidate` | `source_interface_list` | `ADVANCED_READ_ONLY` | `source interface-list --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `candidate` | `source_performance_error_series` | `ADVANCED_READ_ONLY` | `source performance-error-series --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `candidate` | `source_performance_throughput_series` | `ADVANCED_READ_ONLY` | `source performance-throughput-series --from <run/item>` | `bizSystemId` | `time_context` | 1 | `none` |
 | `candidate` | `source_recent_requests` | `ADVANCED_READ_ONLY` | `source recent-requests --from <run/item>` | `bizSystemId` | `time_context`, `ranking` | 1 | `none` |
 | `candidate` | `source_request_info` | `ADVANCED_READ_ONLY` | `source request-info --from <run/item>` | `applicationId`, `actionId` | `time_context` | 1 | `none` |
+| `candidate` | `source_trace_search` | `ADVANCED_READ_ONLY` | `source trace-search --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `none` |
+| `error_smart_exceptions` | `source_error_impact_detail` | `ADVANCED_READ_ONLY` | `source error-impact-detail --from <run/item>` | `bizSystemId`, `errorName`, `errorLevel`, `errorMode` | `time_context` | 1 | `none` |
+| `error_smart_exceptions` | `source_error_messages` | `ADVANCED_READ_ONLY` | `source error-messages --from <run/item>` | `bizSystemId`, `errorName`, `errorLevel`, `errorMode` | `time_context` | 1 | `none` |
+| `error_smart_exceptions` | `source_error_trend` | `ADVANCED_READ_ONLY` | `source error-trend --from <run/item>` | `bizSystemId`, `errorName`, `errorLevel`, `errorMode` | `time_context` | 1 | `none` |
 | `error_trace` | `source_trace_locate` | `ADVANCED_READ_ONLY` | `source trace-locate --from <run/item>` | `bizSystemId`, `applicationId`, `traceGuid`, `timestampTrace` | `time_context` | 1 | `none` |
 | `external_dependency` | `source_external_traces` | `ADVANCED_READ_ONLY` | `source external-traces --from <run/item>` | `bizSystemId`, `applicationId`, `componentName` | `time_context` | 1 | `none` |
 | `instance` | `source_agent_version` | `ADVANCED_READ_ONLY` | `source agent-version --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context` | 1 | `none` |
 | `instance` | `source_instance_cpu_chart` | `ADVANCED_READ_ONLY` | `source instance-cpu-chart --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context` | 1 | `none` |
+| `instance` | `source_interface_list` | `ADVANCED_READ_ONLY` | `source interface-list --from <run/item>` | `bizSystemId`, `applicationId` | `time_context` | 1 | `none` |
 | `instance` | `source_jvm_chart` | `ADVANCED_READ_ONLY` | `source jvm-chart --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context`, `chart` | 1 | `none` |
+| `instance` | `source_trace_search` | `ADVANCED_READ_ONLY` | `source trace-search --from <run/item>` | `bizSystemId`, `applicationId`, `instanceId` | `time_context` | 1 | `none` |
+| `interface_item` | `source_action_decompose` | `ADVANCED_READ_ONLY` | `source action-decompose --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `action_type` |
+| `interface_item` | `source_action_response_quantile` | `ADVANCED_READ_ONLY` | `source action-response-quantile --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `action_type` |
+| `interface_item` | `source_trace_search` | `ADVANCED_READ_ONLY` | `source trace-search --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `none` |
+| `service_interface` | `source_action_decompose` | `ADVANCED_READ_ONLY` | `source action-decompose --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `action_type` |
+| `service_interface` | `source_action_response_quantile` | `ADVANCED_READ_ONLY` | `source action-response-quantile --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `action_type` |
+| `service_interface` | `source_trace_search` | `ADVANCED_READ_ONLY` | `source trace-search --from <run/item>` | `bizSystemId`, `applicationId`, `actionId` | `time_context` | 1 | `none` |
 | `trace` | `inspect_call_tree` | `CORE_LIVE` | `investigate --action inspect_call_tree --from <run/item>` | `bizSystemId`, `applicationId`, `actionGuid`, `traceId` | none | 1 | `none` |
 | `trace` | `source_trace_logs` | `ADVANCED_READ_ONLY` | `source trace-logs --from <run/item>` | `traceId` | `time_context` | 1 | `none` |
 | `trace` | `source_trace_snapshot` | `ADVANCED_READ_ONLY` | `source trace-snapshot-info --from <run/item>` | `bizSystemId`, `traceId` | `time_context` | 1 | `none` |

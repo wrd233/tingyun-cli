@@ -106,6 +106,12 @@ def test_can_projects_current_collect_transition_for_historical_discovery_item(t
         "source_error_smart_actions",
         "source_error_smart_exceptions",
         "source_health_level_statistics",
+        "source_biz_overview",
+        "source_interface_list",
+        "source_trace_search",
+        "source_error_impact_detail",
+        "source_error_messages",
+        "source_error_trend",
     }
     assert transitions["collect"] == {
         "transition_id": "collect",
@@ -161,6 +167,16 @@ def test_can_projects_current_candidate_transitions_without_historical_action_fi
         "source_instance_agent_check",
         "source_health_level_statistics",
         "source_error_traces",
+        "source_trace_search",
+        "source_action_decompose",
+        "source_action_response_quantile",
+        "source_interface_list",
+        "source_app_components",
+        "source_app_callers",
+        "source_app_callees",
+        "source_app_problems",
+        "source_app_problem_detail",
+        "source_app_events",
     }
     assert transitions["investigate_trace"]["invocation"] == {
         "command": "investigate",
@@ -239,6 +255,8 @@ def test_legacy_action_contract_adapter_is_registry_derived_and_emits_from_only(
         "source_agent_version",
         "source_instance_cpu_chart",
         "source_jvm_chart",
+        "source_trace_search",
+        "source_interface_list",
     ]
     assert output["action_contracts"][0]["input"] == {
         "from": "run-source/item-0001"
@@ -415,6 +433,12 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_smart_actions",
                 "source_error_smart_exceptions",
                 "source_health_level_statistics",
+                "source_biz_overview",
+                "source_interface_list",
+                "source_trace_search",
+                "source_error_impact_detail",
+                "source_error_messages",
+                "source_error_trend",
             ],
         },
         {
@@ -431,6 +455,12 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_smart_actions",
                 "source_error_smart_exceptions",
                 "source_health_level_statistics",
+                "source_biz_overview",
+                "source_interface_list",
+                "source_trace_search",
+                "source_error_impact_detail",
+                "source_error_messages",
+                "source_error_trend",
             ],
         },
     ]

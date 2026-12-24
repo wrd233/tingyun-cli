@@ -1,4 +1,4 @@
-# Tingyun CLI v1.2
+# Tingyun CLI v1.3
 
 听云 APM 调查 CLI 是面向 Agent 的只读事实获取层。它把每次真实访问保存为不可变 Run，保留 Raw Wire Evidence、Normalized Evidence、Coverage 与来源血缘；它不生成 RCA，也不替 Agent 选择下一步。
 

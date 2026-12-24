@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional, Tuple
 
+from .investigation_sources import ERROR_PATHS, PATHS, action_type
+from .safety import valid_business_id
 from .candidates import candidate_semantic_kind, resolve_verified_trace_action_type
 
 
@@ -10,6 +12,7 @@ TRANSITION_CONTRACT_VERSION = 1
 
 
 _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY = {
+    **{name.replace("_", "-"): name for name in PATHS},
     "performance-error-series": "performance_error_series",
     "performance-throughput-series": "performance_throughput_series",
     "alarm-events": "alarm_events",
@@ -108,6 +111,37 @@ def _source_spec(
         required_parameters=required_parameters,
         predicate=predicate,
     )
+
+
+def _investigation_edges():
+    biz = ("bizSystemId",)
+    app = biz + ("applicationId",)
+    action = app + ("actionId",)
+    component = app + ("componentName", "componentType", "componentSubtype")
+
+    def edge(recipe, kind, fields, predicate=None, parameters=("time_context",)):
+        return _source_spec("source_" + recipe, kind, recipe.replace("_", "-"), fields, parameters, predicate)
+
+    system = "business_system_candidate"
+    yield edge("biz_overview", system, biz, "business_path")
+    yield edge("interface_list", system, biz)
+    yield edge("trace_search", system, biz)
+    yield edge("trace_search", "instance", app + ("instanceId",))
+    for kind in ("candidate", "service_interface", "interface_item"):
+        yield edge("trace_search", kind, action)
+        for recipe in ("action_decompose", "action_response_quantile"):
+            yield edge(recipe, kind, action, "action_type")
+    yield edge("interface_list", "instance", app)
+    for kind in ("candidate", "alarm_detail", "application_info"):
+        yield edge("interface_list", kind, app)
+        for recipe in ("app_components", "app_callers", "app_callees", "app_problems",
+                       "app_problem_detail", "app_events"):
+            yield edge(recipe, kind, app)
+    for recipe in ("external_calls", "external_traces", "external_response_chart", "external_time_percentage"):
+        yield edge(recipe, "app_component", component, "external_component")
+    for recipe in ERROR_PATHS:
+        yield edge(recipe, system, biz, parameters=("time_context", "error_name"))
+        yield edge(recipe, "error_smart_exceptions", biz + ("errorName", "errorLevel", "errorMode"))
 
 
 _TRANSITIONS = (
@@ -415,10 +449,15 @@ _TRANSITIONS = (
         action="investigate_trace",
         predicate="candidate_required",
     ),
+    *_investigation_edges(),
 )
 
 
 _ITEM_KIND_POLICIES = {
+    **dict.fromkeys(PATHS.keys() - {"app_components", "interface_list", "trace_search"}, "EVIDENCE_ONLY"),
+    "service_interface": "HAS_TRANSITIONS",
+    "interface_item": "HAS_TRANSITIONS",
+    "app_component": "HAS_TRANSITIONS",
     "business_system_candidate": "HAS_TRANSITIONS",
     "candidate": "HAS_TRANSITIONS",
     "trace": "HAS_TRANSITIONS",
@@ -431,7 +470,7 @@ _ITEM_KIND_POLICIES = {
     "alarm_detail": "HAS_TRANSITIONS",
     "metric_series_point": "EVIDENCE_ONLY",
     "jvm_chart": "EVIDENCE_ONLY",
-    "application_info": "EVIDENCE_ONLY",
+    "application_info": "HAS_TRANSITIONS",
     "agent_version": "EVIDENCE_ONLY",
     "instance_cpu_chart": "EVIDENCE_ONLY",
     "health_window": "EVIDENCE_ONLY",
@@ -443,7 +482,7 @@ _ITEM_KIND_POLICIES = {
     "alarm_target_group": "EVIDENCE_ONLY",
     "external_traces": "EVIDENCE_ONLY",
     "error_smart_actions": "EVIDENCE_ONLY",
-    "error_smart_exceptions": "EVIDENCE_ONLY",
+    "error_smart_exceptions": "HAS_TRANSITIONS",
     "trace_logs": "EVIDENCE_ONLY",
     "request_info": "EVIDENCE_ONLY",
     "action_chart": "EVIDENCE_ONLY",
@@ -475,6 +514,12 @@ def evaluate_item_transitions(item: Mapping[str, Any], ref: str) -> Dict[str, An
         )
         if missing:
             blocked.append(spec.project(ref, status="BLOCKED", missing=missing))
+        elif spec.predicate == "external_component" and wire_identity["componentType"] != "External":
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="NOT_EXTERNAL_COMPONENT"))
+        elif spec.predicate == "business_path" and not valid_business_id(wire_identity["bizSystemId"]):
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="INVALID_BUSINESS_ID"))
+        elif spec.predicate == "action_type" and action_type(item) not in ("TX", "IF", "BG", "WEB"):
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="UNRESOLVED_TRACE_ACTION_TYPE"))
         elif spec.predicate == "verified_trace_action":
             ranking_blocker = _candidate_ranking_blocker(item)
             if ranking_blocker:
