@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from .runtime_sources import ROUTES
 
 
 def valid_business_id(value):
@@ -19,6 +20,7 @@ STABLE_READ_ENDPOINTS = {
 }
 
 ADVANCED_SOURCE_READ_ENDPOINTS = {
+    *(("POST", path) for routes in ROUTES.values() for path in routes.values()),
     ("POST", "/server-api/application/business/overview/{bizSystemId}"),
     ("POST", "/server-api/application/ext/charts/response-throught"),
     ("POST", "/server-api/component/chart/time-consuming-percentage"),

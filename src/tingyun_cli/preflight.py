@@ -5,6 +5,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from .candidates import is_inspect_call_tree_eligible, is_investigate_trace_eligible
 from .item_catalog import ItemCatalogError, resolve_item
 from .investigation_sources import PATHS, ERROR_PATHS, investigation_request, validate_options
+from .runtime_sources import ROUTES, runtime_request
 from .source_capabilities import (
     action_chart_request,
     agent_version_request,
@@ -130,7 +131,10 @@ def _validate_source_inputs(
     time_context = _validated_time(time_context_value, clock)
     source = None
     request_budget = 1
-    if capability not in {"alarm_events", "alarm_rules", "alarm_config_catalog", "apm_profiles", "alarm_summary"}:
+    if capability == "deploy_hosts" and (source_run_id or source_item_ref):
+        raise Blocked("INVALID_SOURCE_OPTION")
+    global_entry = capability == "global_topo" and not (source_run_id or source_item_ref)
+    if not global_entry and capability not in {"deploy_hosts", "alarm_events", "alarm_rules", "alarm_config_catalog", "apm_profiles", "alarm_summary"}:
         if not source_run_id or not source_item_ref:
             raise Blocked("SOURCE_IDENTITY_INCOMPLETE")
         source = _validated_source(store, source_run_id, source_item_ref)
@@ -200,6 +204,8 @@ def _source_request_for_capability(
     if capability in ERROR_PATHS and error_name is not None:
         opts["error_name"] = error_name
     validate_options(capability, page, opts)
+    if capability in ROUTES:
+        return runtime_request(capability, source, time_context, page, chart, opts)
     if capability in PATHS:
         request = investigation_request(capability, source, time_context, page, opts)
         metadata = {"capability": capability, "business_system_id": identity["bizSystemId"],

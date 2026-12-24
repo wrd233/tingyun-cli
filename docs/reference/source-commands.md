@@ -76,3 +76,31 @@ For parser-level options and the current generated list, run `tingyun source --h
 - `app-components` 的 External 行可查 external-calls、external-traces、`external-response-chart`、`external-time-percentage`。选择 external-calls 的对端后，external-traces 自动绑定 opName。
 - `biz-overview` 返回业务系统计数和直方图。应用级查询包括 `app-callers`、`app-callees`、`app-events`、`app-problems` 和 `app-problem-detail`。后两项仅展示听云平台信号，详情录制只有空列表。
 - `error-impact-detail`、`error-messages`、`error-trend` 继承 error-smart-exceptions 的原始错误名、级别和模式。业务系统入口需 `--error-name` 明文类名，限定 EX / Code Exception。影响分布的 percent、tracePercent 保留原始比例，不显示用户标识。
+
+## v1.4.0
+
+每步创建一个 SOURCE Run。下表列出可用的来源类型。无需来源的入口可以直接加 `--time-context last_60m` 运行。其余命令用 `--from <run/item>` 选择上一轮的具体 Item。每次只查一页或一张图。
+
+<!-- runtime-source-table -->
+| 命令 | 来源 | 选项 |
+| --- | --- | --- |
+| `db-list` | business_system_candidate |  |
+| `db-sql-list` | database_component | `--mode` actions、analysis |
+| `db-sql-traces` | database_sql |  |
+| `db-operations` | database_component |  |
+| `db-errors` | database_component |  |
+| `db-connection-pool` | database_component, database_pool | `--chart` list、database、pool |
+| `deploy-hosts` | 无需来源 | `--page` 1–20、`--page-size` 1–50，默认 1、10 |
+| `host-processes` | deploy_host, host_process |  |
+| `process-chart` | host_process | `--chart` cpu、memory、memory_ratio、disk_io、openfile、openfile_ratio、swap、num、page_fault |
+| `global-topo` | 无需来源, topology_node |  |
+| `global-problems` | topology_node | `--page` 1–20、`--page-size` 1–50，默认 1、10 |
+| `app-settings` | candidate, alarm_detail, application_info |  |
+| `log-overview` | topology_node | `--page` 1–20、`--page-size` 1–50，默认 1、10 |
+<!-- runtime-source-table -->
+
+- 数据库按业务系统调用 `componentName/list`。录制行中的 `bizSystemId=0` 是占位值，沿用请求所属业务系统。保留 `respTime`、`throught`、`errorRate` 原值。默认 `actions` 返回调用动作排行，只有带 `actionId + actionType` 的行可查样本。`analysis` 按耗时降序展示 `opName` SQL 文本，录制没有能关联动作的 SQL ID。样本缺少 `traceId`，停在 `database_sample`。
+- 连接池从组件默认读 `list`，选 `database` 查数据库趋势。从池条目读 `pool`，使用该条目的 metricCategory、应用和实例。部署清单、进程实例和应用设置是当前配置，不回溯历史。
+- 部署主机使用 `id`，不能取占位字段 `hostId=0`。从主机查部署进程，从进程再查一次 `host-processes` 可取得监控页的环境和容器。直接从部署进程查图使用录制的 `default` 环境。图按主机、环境、进程名和容器名查询，不按 PID 归因。必须显式指定一张进程图。
+- 全局拓扑无来源时读取应用层横图（maxCount 100），选择节点后读取纵图。`global-problems` 仅有应用和应用实例目标的录制，固定 `status=[1]`、`timePeriod=0`。两次 HTTP 200 均为业务码 1005，记 FAILED，尚无成功问题行证据。仅投影平台观测。日志仅验证应用筛选的空列表，数据库异常也只验证空列表。
+- 应用设置分别显示采样、异常栈和慢调用树的原始开关，无法由这些开关推定独立的堆栈快照开关。Trace 与调用树的 `run show` 可查看本地提取的疑似问题、方法统计、带参数节点数和数据库节点耗时，无额外 HTTP。

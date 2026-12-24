@@ -26,7 +26,7 @@ FIELDS = {
     "run show": ("run_id", "item_preview", "offset", "sort"), "item show": ("from", "with_transitions"), "can": ("from",),
     "collect": ("from", "time_context"), "investigate": ("from", "action"),
     "source": ("recipe", "from", "time_context", "event_type", "page", "chart", "ranking", "error_name",
-               "page_size", "trace_status", "timeframe", "request_id", "action_type", "action_name", "sort_field", "sort_direction"),
+               "page_size", "mode", "trace_status", "timeframe", "request_id", "action_type", "action_name", "sort_field", "sort_direction"),
 }
 
 

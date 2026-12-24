@@ -26,6 +26,7 @@ const secrets = [account, password, cookie]
 const tree = '/server-api/data/business/getBusinessTree'
 const alarm = '/nalarm-api/event/traceList'
 const fixture = async (name) => JSON.parse(await readFile(join(repo, 'tests/fixtures', name + '.json')))
+const runtime = await fixture('capture_2026_12_24_v14/recipes')
 const ranking = await fixture('v1_1/recent_response_ranking')
 const event = (await fixture('capture_2026_07_15/alarm_detail')).data
 const bind = async (server) => {
@@ -130,6 +131,27 @@ const fake = http.createServer(async (req, res) => {
     }] } } })
   }
   if (path.endsWith('/query/overview')) return json(ranking)
+  if (path === '/server-api/Database/componentName/list') return json(runtime.components)
+  if (path === '/server-api/component/database/actionList') {
+    if (new URLSearchParams(body).get('componentName') !== 'db.example:3306') return json({}, 400)
+    const row = { ...runtime.actions.data.content[0], bizSystemId: 'biz-fake-1' }
+    return json({ code: 200, data: { content: [row] } })
+  }
+  if (path === '/server-api/component/database/actionTraceList')
+    return json(runtime.samples, new URLSearchParams(body).get('actionId') === '3' ? 200 : 400)
+  if (path === '/server-api/config/deploy/hosts')
+    return json(runtime.hosts, JSON.parse(body).pageSize === 3 ? 200 : 400)
+  if (path === '/server-api/config/deploy/processinstances')
+    return json(runtime.instances, JSON.parse(body).hostId === 5 ? 200 : 400)
+  if (path === '/sys-api/host/linux/druid/processCpu')
+    return json(runtime.cpu, new URLSearchParams(body).get('name') === 'java: example.jar' ? 200 : 400)
+  if (path === '/nalarm-api/topo/cross') return json(runtime.cross)
+  if (path === '/nalarm-api/topo/vertical')
+    return json(runtime.vertical, new URLSearchParams(body).get('filterNodeId') === 'app-node' ? 200 : 400)
+  if (path === '/server-api/data/business/queryApplicationSetting') {
+    const data = { ...runtime.settings.data, bizSystemId: 'biz-fake-1', applicationId: 'app-001' }
+    return json({ status: 200, data }, new URLSearchParams(body).get('applicationId') === 'app-001' ? 200 : 400)
+  }
   if (path === alarm) return json({ code: 200, data: { content: [event] } })
   return json({ data: { value: 12 } })
 })
@@ -391,7 +413,27 @@ try {
   const can = await call('can', { from })
   assert.deepEqual(full.transitions, can.transitions)
   assert.deepEqual(compact.available_transition_ids, can.transitions.map(t => t.transition_id))
-  await call('collect', { from, time_context: 'last_30m' })
+  const collected = await call('collect', { from, time_context: 'last_30m' })
+  const catalog = await call('run show', { run_id: collected.run_id })
+  const candidate = catalog.artifacts.find(a => a.name === 'candidates').preview[0].ref
+  const acquire = async (recipe, args = {}) => {
+    const options = { recipe, time_context: 'last_60m', ...args }
+    const receipt = real
+      ? await call('source', options)
+      : await tool.execute({ command: 'source', ...options }, { signal: new AbortController().signal })
+    assert.equal(receipt.status, 'SUCCESS', recipe)
+    const result = await call('run show', { run_id: receipt.run_id })
+    return result.artifacts[0].preview[0].ref
+  }
+  const component = await acquire('db-list', { from })
+  const sql = await acquire('db-sql-list', { from: component, mode: 'actions' })
+  await acquire('db-sql-traces', { from: sql })
+  const deployment = await acquire('deploy-hosts', { page_size: 3 })
+  const processRef = await acquire('host-processes', { from: deployment })
+  await acquire('process-chart', { from: processRef, chart: 'cpu' })
+  const topo = await acquire('global-topo')
+  await acquire('global-topo', { from: topo })
+  await acquire('app-settings', { from: candidate })
   await call('run recent')
   const smoke = await promisify(execFile)(join(repo, 'integrations/gateway/gateway'), ['check'], {
     env: { ...process.env, TY_URL: gateway, TY_QUERY: 'orders', TY_REF: from },

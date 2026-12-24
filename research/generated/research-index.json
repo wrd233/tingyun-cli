@@ -2,19 +2,19 @@
   "canonical_sources": [
     {
       "path": "endpoint-contracts.yaml",
-      "sha256": "aab2f2551431c9202b0b215b9721d4ce5f0e61e49f4063de766eb84102a14e81"
+      "sha256": "1e4d30a2cd2a89901a1feb0f8b39c2c96731306a0705d856b32785bd85f24452"
     },
     {
       "path": "workflows.yaml",
-      "sha256": "9655bf11035eea3d32aae3a4bc427dbe6ee5e3319c92827bd4aadc64f298ae29"
+      "sha256": "e1e6e89182404c00eac5f43ec5cb22bfe7084efbae2c28982c0bc65cc9f5a1c7"
     },
     {
       "path": "gaps-and-conflicts.md",
-      "sha256": "826a0cacfc1ed3370e9fe6c62bfc8237bb743677e5d38dc120b9f6ddd2197a2a"
+      "sha256": "2609d4e40ae1655e9eb565391cd1c6b50d656d919641fbf22846fb3c62da6f7b"
     },
     {
       "path": "tingyun-capability-protocol.md",
-      "sha256": "b93c8daf1d1a177bfd3535c87a64f3bdba2da1dfcff6e69906e79550c34a157f"
+      "sha256": "af24e3aa14330b5295ddedd4e450a5ab6765dee3a230ea6a34e0ea9e02a42495"
     }
   ],
   "capabilities": [
@@ -232,6 +232,30 @@
       "workflow_ids": []
     },
     {
+      "endpoint_ids": [
+        "ep_post_server_api_data_business_queryapplicationsetting"
+      ],
+      "fingerprint": "f0158627a21b58318e94836a24d2f3ae9fbce2191d2a33543883509776f13f02",
+      "gap_ids": [],
+      "id": "app_settings",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "app_settings_settings",
+          "endpoint_id": "ep_post_server_api_data_business_queryapplicationsetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "app_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "应用采样和异常栈配置",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
       "endpoint_ids": [],
       "fingerprint": "797c99f18ecd2542e2b117cc3540eba69ae8086923b3880e9ad68d3107f89560",
       "gap_ids": [],
@@ -280,6 +304,221 @@
       "workflow_ids": [
         "alarm_driven_investigation_reliability"
       ]
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_connection_chart",
+        "ep_post_server_api_connection_database_chart",
+        "ep_post_server_api_connection_list"
+      ],
+      "fingerprint": "3f0031c9e0a2938b06e99e01cb9aeada2d9cc66b9895180e3198f9ecc2bc8f4e",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "db_connection_pool",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "db_connection_pool_database",
+          "endpoint_id": "ep_post_server_api_connection_database_chart",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_connection_pool",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_connection_pool_list",
+          "endpoint_id": "ep_post_server_api_connection_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_connection_pool",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_connection_pool_pool",
+          "endpoint_id": "ep_post_server_api_connection_chart",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_connection_pool",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "连接池清单与趋势",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_component_database_errorlist"
+      ],
+      "fingerprint": "a155d4de1f459fdeaf21dd5738a6256cf4d8427e06d56b67fe6b435eb650e0f5",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "db_errors",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "db_errors_errors",
+          "endpoint_id": "ep_post_server_api_component_database_errorlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_errors",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "数据库异常",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_database_componentname_list"
+      ],
+      "fingerprint": "7814f754f5195cc142a31e0f6686e5dfad8778ee3dda09eab16400ff1f3eab4a",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "db_list",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "db_list_components",
+          "endpoint_id": "ep_post_server_api_database_componentname_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "数据库组件",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_database_operate_analysislist"
+      ],
+      "fingerprint": "19069c2695c038114317fb7afa219263ea062ed300526bcfb2147a86f3f21be4",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "db_operations",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "db_operations_operations",
+          "endpoint_id": "ep_post_server_api_database_operate_analysislist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_operations",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "操作类型统计",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_component_database_actionlist",
+        "ep_post_server_api_database_analysis"
+      ],
+      "fingerprint": "1d1769de487df7dfef214a3cf0ea318e59c19a35bd35b4bda01659b2cb8133f2",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "db_sql_list",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "db_sql_list_actions",
+          "endpoint_id": "ep_post_server_api_component_database_actionlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_sql_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_sql_list_analysis",
+          "endpoint_id": "ep_post_server_api_database_analysis",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_sql_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "数据库调用动作与 SQL 排行",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_component_database_actiontracelist"
+      ],
+      "fingerprint": "29a694bd6fe2e540687b27bdc3cc5da55d21e84d62db5bf5c3d46f13af3cf62c",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "db_sql_traces",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "db_sql_traces_samples",
+          "endpoint_id": "ep_post_server_api_component_database_actiontracelist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_sql_traces",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "数据库动作样本",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_config_deploy_hosts"
+      ],
+      "fingerprint": "08b6ad724b554310a8c1a25aa1871aed68e2f715ad086fab52a8f609dfb5c16a",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "deploy_hosts",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "deploy_hosts_hosts",
+          "endpoint_id": "ep_post_server_api_config_deploy_hosts",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "deploy_hosts",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "部署主机",
+      "verification": "VERIFIED",
+      "workflow_ids": []
     },
     {
       "endpoint_ids": [
@@ -504,6 +743,102 @@
         "trace_investigation",
         "trace_search_to_detail"
       ]
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_nalarm_api_problem_list"
+      ],
+      "fingerprint": "472d92db2cda8997d9cbf4c85303af1bc433f99bd42a235a04e0907b95003a6c",
+      "gap_ids": [],
+      "id": "global_problems",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "global_problems_problems",
+          "endpoint_id": "ep_post_nalarm_api_problem_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "global_problems",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "平台问题请求与失败观测（仅验证业务码 1005）",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_nalarm_api_topo_cross",
+        "ep_post_nalarm_api_topo_vertical"
+      ],
+      "fingerprint": "eec2b67a3253e81e122356f1a5fe8a99299c0fba3a68f8f264c8100ab8956ce9",
+      "gap_ids": [],
+      "id": "global_topo",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "global_topo_cross",
+          "endpoint_id": "ep_post_nalarm_api_topo_cross",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "global_topo",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "global_topo_vertical",
+          "endpoint_id": "ep_post_nalarm_api_topo_vertical",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "global_topo",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "横向与纵向拓扑",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_config_deploy_processinstances",
+        "ep_post_sys_api_host_process_getprocesspage"
+      ],
+      "fingerprint": "fcd45ce41b3529623e924eefe46563e9690c291eea04ff717298c74edcd07dd6",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "host_processes",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "host_processes_instances",
+          "endpoint_id": "ep_post_server_api_config_deploy_processinstances",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_processes",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_processes_metrics",
+          "endpoint_id": "ep_post_sys_api_host_process_getprocesspage",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_processes",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "部署进程与运行指标",
+      "verification": "VERIFIED",
+      "workflow_ids": []
     },
     {
       "endpoint_ids": [
@@ -779,6 +1114,30 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_sys_api_log_getlogcontentoverviewlist"
+      ],
+      "fingerprint": "166002f768733b265d663dcbb74e1d8507e06e029f895300df9f0c132657d961",
+      "gap_ids": [],
+      "id": "log_overview",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "log_overview_logs",
+          "endpoint_id": "ep_post_sys_api_log_getlogcontentoverviewlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "log_overview",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "应用日志概览（仅验证空列表）",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_nalarm_api_config_setting_delete",
         "ep_post_nalarm_api_config_setting_disable",
         "ep_post_nalarm_api_config_setting_enable",
@@ -868,6 +1227,120 @@
       "workflow_ids": [
         "alarm_driven_investigation_reliability"
       ]
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_sys_api_host_linux_druid_processcpu",
+        "ep_post_sys_api_host_linux_druid_processdiskio",
+        "ep_post_sys_api_host_linux_druid_processmajorpagefault",
+        "ep_post_sys_api_host_linux_druid_processmemory",
+        "ep_post_sys_api_host_linux_druid_processmemoryratio",
+        "ep_post_sys_api_host_linux_druid_processnum",
+        "ep_post_sys_api_host_linux_druid_processopenfile",
+        "ep_post_sys_api_host_linux_druid_processopenfileratio",
+        "ep_post_sys_api_host_linux_druid_processswap"
+      ],
+      "fingerprint": "85ba58cec3aa04628dc8778787349a20d189f0b92162323ce5ed9591614974da",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "process_chart",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "process_chart_cpu",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processcpu",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_disk_io",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processdiskio",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_memory",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processmemory",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_memory_ratio",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processmemoryratio",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_num",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processnum",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_openfile",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processopenfile",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_openfile_ratio",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processopenfileratio",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_page_fault",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processmajorpagefault",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_chart_swap",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_processswap",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "Linux 进程图表",
+      "verification": "VERIFIED",
+      "workflow_ids": []
     },
     {
       "endpoint_ids": [
@@ -1657,22 +2130,22 @@
   "distributions": {
     "capability_verification": {
       "PARTIALLY_VERIFIED": 7,
-      "VERIFIED": 58
+      "VERIFIED": 71
     },
     "endpoint_access": {
-      "READ": 318,
+      "READ": 338,
       "WRITE": 83
     },
     "endpoint_role": {
       "BACKGROUND": 4,
-      "CORE": 290,
+      "CORE": 310,
       "SUPPORTING": 56,
       "UNKNOWN": 51
     },
     "endpoint_verification": {
       "DOCUMENTED_ONLY": 187,
-      "PARTIALLY_VERIFIED": 12,
-      "VERIFIED": 202
+      "PARTIALLY_VERIFIED": 13,
+      "VERIFIED": 221
     },
     "gap_status": {
       "CLOSED": 2,
@@ -1680,7 +2153,7 @@
       "SPLIT": 1
     },
     "runtime_status": {
-      "ADVANCED_READ_ONLY": 51,
+      "ADVANCED_READ_ONLY": 77,
       "CORE_LIVE_VALIDATED": 1,
       "REJECTED": 1,
       "RESEARCH_ONLY": 2
@@ -2927,6 +3400,23 @@
     },
     {
       "access": "READ",
+      "capability_ids": [
+        "global_problems"
+      ],
+      "fingerprint": "a2763001f4348c0139a1512acd0d1115a40b48058d753e4ff538f76e287abd60",
+      "gap_ids": [],
+      "id": "ep_post_nalarm_api_problem_list",
+      "method": "POST",
+      "path": "/nalarm-api/problem/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "access": "READ",
       "capability_ids": [],
       "fingerprint": "d4f24b82c65716a18ac3b0f6abba16afed788b5517d2a7c557ca4bba518caa52",
       "gap_ids": [],
@@ -2994,6 +3484,40 @@
       "method": "POST",
       "path": "/nalarm-api/query/initView",
       "role": "SUPPORTING",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "global_topo"
+      ],
+      "fingerprint": "9b63eb279cec83d94b35a103afd9cf62db3c6986a08db247d4c5d18b2b9a1359",
+      "gap_ids": [],
+      "id": "ep_post_nalarm_api_topo_cross",
+      "method": "POST",
+      "path": "/nalarm-api/topo/cross",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "global_topo"
+      ],
+      "fingerprint": "8f568291b31975c7fc059abd2b2715d6be9810b7b82f57bf1f91b5f8ddb03147",
+      "gap_ids": [],
+      "id": "ep_post_nalarm_api_topo_vertical",
+      "method": "POST",
+      "path": "/nalarm-api/topo/vertical",
+      "role": "CORE",
       "variant_count": 1,
       "variant_ids": [
         "variant_default"
@@ -4479,6 +5003,7 @@
     {
       "access": "READ",
       "capability_ids": [
+        "db_sql_list",
         "list_component_operations"
       ],
       "fingerprint": "7720497a40d4c31ce764492c2a3b5df2d0519d5925c1275be426a19efc3f84dc",
@@ -4497,7 +5022,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "db_sql_traces"
+      ],
       "fingerprint": "b4cc54c233ef2cb966ec0f11e6696bab0e06798377bd8e23e7a79cb45bb4c656",
       "gap_ids": [],
       "id": "ep_post_server_api_component_database_actiontracelist",
@@ -4542,7 +5069,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "db_errors"
+      ],
       "fingerprint": "4bdfbe814469285ec3ef1c16d24ca328ec1a7105b093fd2dc28bd3638d44be59",
       "gap_ids": [],
       "id": "ep_post_server_api_component_database_errorlist",
@@ -4745,6 +5274,91 @@
       "id": "ep_post_server_api_config_dataitem_sourcefrom_pagelist",
       "method": "POST",
       "path": "/server-api/config/dataitem/sourcefrom/pagelist",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "deploy_hosts"
+      ],
+      "fingerprint": "59e4db4afb4adb9c75dce5926287c4b2566c5e0e086a900b9ce00ff2d799576b",
+      "gap_ids": [],
+      "id": "ep_post_server_api_config_deploy_hosts",
+      "method": "POST",
+      "path": "/server-api/config/deploy/hosts",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_processes"
+      ],
+      "fingerprint": "0eb49b3a96caa26a9cea2a151d55ab4cd278af02ca1f2b827a8a99fbd3dc6f42",
+      "gap_ids": [],
+      "id": "ep_post_server_api_config_deploy_processinstances",
+      "method": "POST",
+      "path": "/server-api/config/deploy/processinstances",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "db_connection_pool"
+      ],
+      "fingerprint": "89834579285e76576a5a542ab6e486f5d8595a7da9b90b5279a73dca0149c72e",
+      "gap_ids": [],
+      "id": "ep_post_server_api_connection_chart",
+      "method": "POST",
+      "path": "/server-api/connection/chart",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "db_connection_pool"
+      ],
+      "fingerprint": "f241bd0ba2038b388f93320ebad5e1acf9627f2d1a396a8bbaf89217a35cce41",
+      "gap_ids": [],
+      "id": "ep_post_server_api_connection_database_chart",
+      "method": "POST",
+      "path": "/server-api/connection/database/chart",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "db_connection_pool"
+      ],
+      "fingerprint": "eb638d06e7191dd5813d15ee82f5c6787beec6d797647cd7d6daf3294c2ac50e",
+      "gap_ids": [],
+      "id": "ep_post_server_api_connection_list",
+      "method": "POST",
+      "path": "/server-api/connection/list",
       "role": "CORE",
       "variant_count": 1,
       "variant_ids": [
@@ -5039,7 +5653,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "app_settings"
+      ],
       "fingerprint": "17f2451640e75d23a9fa6c1e35a2547773248d1e3ff9e396b64ad6ed1a651c06",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_queryapplicationsetting",
@@ -5296,7 +5912,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "db_sql_list"
+      ],
       "fingerprint": "fd90ce459d441eb922a3d178ef923fda9226261a2c9a61a13989788b391557f8",
       "gap_ids": [],
       "id": "ep_post_server_api_database_analysis",
@@ -5311,7 +5929,26 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "db_list"
+      ],
+      "fingerprint": "0e17895e6aeb01b0e55375272ce74c14f170292facfc2a6cf9ae7b74282e1232",
+      "gap_ids": [],
+      "id": "ep_post_server_api_database_componentname_list",
+      "method": "POST",
+      "path": "/server-api/Database/componentName/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "db_operations"
+      ],
       "fingerprint": "d708324d1f9d880207e9e35afc4b20c11045399114bca1cc37a7427071fae6d3",
       "gap_ids": [],
       "id": "ep_post_server_api_database_operate_analysislist",
@@ -7994,6 +8631,193 @@
         "variant_documented_default"
       ],
       "verification": "DOCUMENTED_ONLY"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "505beb0cd66f1b6c5c210a67166fccce6175ebc93ed8193d05c037d15ceadc14",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processcpu",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processCpu",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "ee545507f2b7e54d90db93d547a39abd4a2ad50fff74b25d035bca9faa3995fc",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processdiskio",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processDiskIO",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "af9922e6fa150f7e2849ed5d637a16730c913427a474a1516e62d2075f955520",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processmajorpagefault",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processMajorPageFault",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "6090b46e54e36f8e9099a146f683b69a69c94b1c16b3ec5085af4ff6337fbff5",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processmemory",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processMemory",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "9baaa9b198011ae76366aaa0e5856dccbe8eb09c2db3692611803ea7cf7b93fd",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processmemoryratio",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processMemoryRatio",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "42db81de393c801a4bddb29b4cd0a4a1e7171667f1feb178938bf269f50c4adf",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processnum",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processNum",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "3f9ac73a682db6a6ea19b48b8eeff1eb99da4b134f37a25dd6664b3a3107fbfb",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processopenfile",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processOpenfile",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "62b89e8b48a4bd4c1d33ce6c2e71857277a9b708a7dacc247f0df8c74f4f137f",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processopenfileratio",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processOpenfileRatio",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_chart"
+      ],
+      "fingerprint": "7b5c358870c77d2cbbe493fb68b98ca701ce41ec4d73649b948e1048fa2f194b",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_processswap",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/processSwap",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_processes"
+      ],
+      "fingerprint": "67d02f52d02001fe07f244373fa70b7c508ad504f57ecac865901913b9b9f7b8",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_process_getprocesspage",
+      "method": "POST",
+      "path": "/sys-api/host/process/getProcessPage",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "log_overview"
+      ],
+      "fingerprint": "506c8c7f7b9e7aa44209c79e5cdac0f760e72fb72f59f192685ca57690b7c35f",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_log_getlogcontentoverviewlist",
+      "method": "POST",
+      "path": "/sys-api/log/getLogContentOverviewList",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
     }
   ],
   "gaps": [
@@ -8056,6 +8880,12 @@
     },
     {
       "capability_ids": [
+        "db_connection_pool",
+        "db_errors",
+        "db_list",
+        "db_operations",
+        "db_sql_list",
+        "db_sql_traces",
         "list_component_operations"
       ],
       "endpoint_ids": [
@@ -8064,7 +8894,7 @@
         "ep_post_server_api_mq_mqapplication_list",
         "ep_post_server_api_nosql_componentname_list"
       ],
-      "fingerprint": "35aa05f49c82614fe0055f5bc37cc207ad89756e86a015383b571cbf386a60df",
+      "fingerprint": "141bdec7f37d3b99919d96688fda147b105fc11a5a355c53b6e0f1391f13256f",
       "id": "gap_database_nosql_mq_metrics",
       "status": "OPEN",
       "title": "数据库/NoSQL/MQ 指标深度不均",
@@ -8133,14 +8963,17 @@
     },
     {
       "capability_ids": [
+        "deploy_hosts",
         "get_trace_agent_context",
+        "host_processes",
+        "process_chart",
         "read_application_overview"
       ],
       "endpoint_ids": [
         "ep_post_server_api_action_trace_detail_queryagentversioninfo",
         "ep_post_server_api_graph_information"
       ],
-      "fingerprint": "0d03dfeff17115e1da020409dedff62972667e9bab69e7ab80bc5db89ee8e7a9",
+      "fingerprint": "f136d1c92408e0c62c03bae63873c216dc477236eff77360e4e8487c447af469",
       "id": "gap_host_process_agent_depth",
       "status": "OPEN",
       "title": "主机/进程/Agent 深度不足",
@@ -8299,16 +9132,29 @@
       "app_events",
       "app_problem_detail",
       "app_problems",
+      "app_settings",
       "biz_overview",
+      "db_connection_pool",
+      "db_errors",
+      "db_list",
+      "db_operations",
+      "db_sql_list",
+      "db_sql_traces",
+      "deploy_hosts",
       "error_impact_detail",
       "error_messages",
       "error_trend",
       "external_response_chart",
       "external_time_percentage",
+      "global_problems",
+      "global_topo",
+      "host_processes",
       "interface_list",
+      "log_overview",
       "manage_alarm_rules",
       "manage_anomaly_detection_policy",
       "manage_business_settings",
+      "process_chart",
       "read_action_chart",
       "read_agent_version",
       "read_alarm_config_catalog",
@@ -8464,10 +9310,8 @@
       "ep_post_server_api_component_chart_performancedecompose",
       "ep_post_server_api_component_chart_resptime",
       "ep_post_server_api_component_chart_throughput",
-      "ep_post_server_api_component_database_actiontracelist",
       "ep_post_server_api_component_database_erroractiontracelist",
       "ep_post_server_api_component_database_errordataitem",
-      "ep_post_server_api_component_database_errorlist",
       "ep_post_server_api_config_dataitem_delete",
       "ep_post_server_api_config_dataitem_init_classmethod",
       "ep_post_server_api_config_dataitem_init_classname",
@@ -8499,7 +9343,6 @@
       "ep_post_server_api_data_business_deluserinfosetting",
       "ep_post_server_api_data_business_graph_graphlist",
       "ep_post_server_api_data_business_graph_updategraphsettinglist",
-      "ep_post_server_api_data_business_queryapplicationsetting",
       "ep_post_server_api_data_business_queryapplicationsnapshotsetting",
       "ep_post_server_api_data_business_querybizsystemlogbacksetting",
       "ep_post_server_api_data_business_querybizsystemselect",
@@ -8508,8 +9351,6 @@
       "ep_post_server_api_data_business_querylogbackremoterepos",
       "ep_post_server_api_data_business_updateuserinfosetting",
       "ep_post_server_api_data_instance_list",
-      "ep_post_server_api_database_analysis",
-      "ep_post_server_api_database_operate_analysislist",
       "ep_post_server_api_dump_destserver_list",
       "ep_post_server_api_error_smart_checkversion",
       "ep_post_server_api_error_smart_error_chart",
@@ -8899,11 +9740,11 @@
   ],
   "schema_version": 1,
   "summary": {
-    "capability_count": 65,
-    "endpoint_count": 401,
+    "capability_count": 78,
+    "endpoint_count": 421,
     "gap_count": 20,
-    "runtime_promotion_count": 55,
-    "variant_count": 443,
+    "runtime_promotion_count": 81,
+    "variant_count": 463,
     "workflow_count": 5
   },
   "workflows": [

@@ -106,6 +106,7 @@ def test_can_projects_current_collect_transition_for_historical_discovery_item(t
         "source_error_smart_actions",
         "source_error_smart_exceptions",
         "source_health_level_statistics",
+        "source_db_list",
         "source_biz_overview",
         "source_interface_list",
         "source_trace_search",
@@ -177,6 +178,7 @@ def test_can_projects_current_candidate_transitions_without_historical_action_fi
         "source_app_problems",
         "source_app_problem_detail",
         "source_app_events",
+        "source_app_settings",
     }
     assert transitions["investigate_trace"]["invocation"] == {
         "command": "investigate",
@@ -433,6 +435,7 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_smart_actions",
                 "source_error_smart_exceptions",
                 "source_health_level_statistics",
+                "source_db_list",
                 "source_biz_overview",
                 "source_interface_list",
                 "source_trace_search",
@@ -455,6 +458,7 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_smart_actions",
                 "source_error_smart_exceptions",
                 "source_health_level_statistics",
+                "source_db_list",
                 "source_biz_overview",
                 "source_interface_list",
                 "source_trace_search",

@@ -1,0 +1,600 @@
+{
+  "detail": {
+    "methodTotalParam": {
+      "methodTotal": 6,
+      "filterMethodTotal": 6
+    },
+    "suspectedProblemList": [
+      {
+        "type": "maxExclusiveTime",
+        "seq": 3,
+        "exclusiveTime": 17.054,
+        "count": 0
+      }
+    ]
+  },
+  "settings": {
+    "status": 200,
+    "data": {
+      "monitoringEnabled": 1,
+      "systemTraceEnabled": 1,
+      "traceEnabled": 1,
+      "samplingRate": 50,
+      "requestSampleMode": 0,
+      "requestSampleRatio": 0,
+      "requestSampleCount": 0,
+      "globalRequestSampleEnabled": 0,
+      "captureParams": 1,
+      "systemExceptionStackEnabled": 1,
+      "exceptionStackEnabled": 0,
+      "slowCalltreeEnabled": 0,
+      "slowCalltreeThreshold": 2000,
+      "obfuscatedSqlEnabled": 1,
+      "transactionTracerEnabled": 1,
+      "hotspotEnabled": 0,
+      "bizSystemId": 1,
+      "applicationId": 2
+    }
+  },
+  "tree": {
+    "nodeTableList": [
+      {
+        "fullName": "Example.run",
+        "exclTime": 62.202,
+        "count": 4,
+        "maxExclTime": 57.376,
+        "minExclTime": 0.028,
+        "avgExclTime": 15.5505,
+        "timeRatio": 0.376922
+      }
+    ],
+    "nodeMap": {
+      "n": {
+        "metricType": "Database",
+        "seq": 10,
+        "totalTime": 0.648,
+        "exclTime": 0.648,
+        "execCount": 1,
+        "param": {
+          "vendor": "PostgreSQL",
+          "operation": "select ? from example"
+        }
+      }
+    }
+  },
+  "components": {
+    "code": 200,
+    "data": {
+      "content": [
+        {
+          "respTime": 0,
+          "throught": 0,
+          "errorRate": 0,
+          "count": 0,
+          "totalResptime": 0,
+          "bizSystemId": 0,
+          "componentName": "db.example:3306",
+          "componentSubtype": "MySQL"
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "actions": {
+    "code": 200,
+    "data": {
+      "content": [
+        {
+          "throught": 0.77,
+          "errorRate": 0,
+          "count": 132479,
+          "execTime": 27,
+          "actionType": "BG",
+          "slowCount": 1482,
+          "totalResptime": 3597227,
+          "actionId": 3,
+          "applicationId": 2,
+          "bizSystemId": 1,
+          "actionName": "Example.run"
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "samples": {
+    "code": 200,
+    "data": {
+      "content": [
+        {
+          "actionType": "BG",
+          "respTimeMicro": 258917.003,
+          "actionId": 3,
+          "actionGuid": "sample-guid",
+          "actionTimestamp": 1000000000000,
+          "apmData": null
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "errors": {
+    "code": 200,
+    "data": {
+      "totalElements": 0,
+      "pageNumber": 1,
+      "pageSize": 2147483647,
+      "content": [],
+      "fastQuery": false
+    }
+  },
+  "analysis": {
+    "code": 200,
+    "data": {
+      "content": [
+        {
+          "respTime": 230331,
+          "throught": 0,
+          "errorRate": 0,
+          "count": 2,
+          "totalResptime": 460662,
+          "actionId": 0,
+          "opName": "SELECT ?"
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "operations": {
+    "code": 200,
+    "data": {
+      "content": [
+        {
+          "respTime": 0,
+          "throught": 0,
+          "errorRate": 0,
+          "count": 340,
+          "slowCount": 12,
+          "totalResptime": 21638,
+          "avgRespTime": 63.64118,
+          "opType": "example/SELECT"
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "list": {
+    "code": 200,
+    "data": {
+      "content": [
+        {
+          "currentUsed": 0,
+          "currentIdle": 20,
+          "maxActive": 20,
+          "framework": "HikariCP",
+          "avgTime": 0.04,
+          "applicationId": 2,
+          "instanceId": 4,
+          "metricCategory": "db.example:3306%2Ftest/Database-example",
+          "databaseName": "test"
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "database": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 0
+            },
+            {
+              "x": 1000000060000,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "ms"
+        }
+      ]
+    }
+  },
+  "pool": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 0
+            },
+            {
+              "x": 1000000060000,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": ""
+        }
+      ]
+    }
+  },
+  "cross": {
+    "code": 200,
+    "success": true,
+    "status": 200,
+    "data": {
+      "topos": {
+        "nodes": [
+          {
+            "nodeId": "app-node",
+            "targetId": "2",
+            "targetType": "$$sapp",
+            "target": "example",
+            "labels": {
+              "application_id": "2"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "fromId": "app-node",
+            "toId": "child",
+            "live": 1
+          }
+        ]
+      }
+    }
+  },
+  "vertical": {
+    "code": 200,
+    "success": true,
+    "status": 200,
+    "data": {
+      "layers": {
+        "300": {
+          "nodes": [
+            {
+              "nodeId": "app-node",
+              "targetId": "2",
+              "targetType": "$$sapp",
+              "target": "example",
+              "labels": {
+                "application_id": "2"
+              }
+            }
+          ]
+        }
+      },
+      "edges": [
+        {
+          "fromId": "app-node",
+          "toId": "child",
+          "live": 1
+        }
+      ]
+    }
+  },
+  "problems": {
+    "code": 1005,
+    "success": false,
+    "data": {
+      "totalElements": 0,
+      "pageNumber": 0,
+      "pageSize": 0,
+      "content": []
+    }
+  },
+  "logs": {
+    "statusCode": 200,
+    "result": {
+      "contentList": {
+        "total": 0,
+        "list": []
+      }
+    }
+  },
+  "metrics": {
+    "statusCode": 200,
+    "result": {
+      "hostProcessMetricBeanList": [
+        {
+          "hostId": 5,
+          "processName": "java: example.jar",
+          "containerName": "",
+          "env": "default",
+          "processCpu": 3.58
+        }
+      ]
+    }
+  },
+  "cpu": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 2.02
+            },
+            {
+              "x": 1000000060000,
+              "y": 2.05
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "%"
+        }
+      ]
+    }
+  },
+  "memory": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 41817604096
+            },
+            {
+              "x": 1000000060000,
+              "y": 41815572480
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "Bytes"
+        }
+      ]
+    }
+  },
+  "memory_ratio": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 62.3
+            },
+            {
+              "x": 1000000060000,
+              "y": 62.3
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "%"
+        }
+      ]
+    }
+  },
+  "disk_io": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 0
+            },
+            {
+              "x": 1000000060000,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "Bytes/s"
+        }
+      ]
+    }
+  },
+  "swap": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 1430257664
+            },
+            {
+              "x": 1000000060000,
+              "y": 1430257664
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "Bytes"
+        }
+      ]
+    }
+  },
+  "num": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 1
+            },
+            {
+              "x": 1000000060000,
+              "y": 1
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": ""
+        }
+      ]
+    }
+  },
+  "openfile": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 1024000
+            },
+            {
+              "x": 1000000060000,
+              "y": 1024000
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": ""
+        }
+      ]
+    }
+  },
+  "openfile_ratio": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 0.07
+            },
+            {
+              "x": 1000000060000,
+              "y": 0.07
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "%"
+        }
+      ]
+    }
+  },
+  "page_fault": {
+    "code": 200,
+    "data": {
+      "series": [
+        {
+          "name": "example",
+          "yAxis": 0,
+          "data": [
+            {
+              "x": 1000000000000,
+              "y": 0
+            },
+            {
+              "x": 1000000060000,
+              "y": 0
+            }
+          ]
+        }
+      ],
+      "yAxis": [
+        {
+          "tickUnit": "次/s"
+        }
+      ]
+    }
+  },
+  "hosts": {
+    "code": 0,
+    "data": {
+      "content": [
+        {
+          "id": 5,
+          "hostId": 0,
+          "name": "example",
+          "os": "linux",
+          "hostSetting": {
+            "hostId": 5
+          }
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "instances": {
+    "code": 0,
+    "data": {
+      "content": [
+        {
+          "id": 6,
+          "hostId": 5,
+          "processName": "java: example.jar",
+          "containerName": "",
+          "instanceId": 0,
+          "pid": 7
+        }
+      ],
+      "totalElements": 1
+    }
+  },
+  "application_info": {
+    "status": 200,
+    "data": {
+      "systemId": 1,
+      "applicationId": 2,
+      "applicationName": "Example"
+    }
+  }
+}

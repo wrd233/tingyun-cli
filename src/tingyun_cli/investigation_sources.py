@@ -6,6 +6,7 @@ import re
 import time
 
 from .candidates import candidate_semantic_kind, resolve_verified_trace_action_type
+from .runtime_sources import PAGED
 from .source_capabilities import _advanced
 
 METRICS = {
@@ -33,11 +34,14 @@ PATHS = {
     "app_events": "/server-api/graph/event",
 }
 OPTIONS = {
+    **dict.fromkeys(PAGED, ("page_size",)),
+    "db_sql_list": ("mode",),
     "trace_search": ("page_size", "trace_status", "timeframe", "request_id", "action_type", "sort_field", "sort_direction"),
     "external_traces": ("page_size",),
     "interface_list": ("action_name", "sort_field", "sort_direction"),
 }
 PATTERNS = {
+    "mode": r"actions|analysis",
     "trace_status": r"2",
     "timeframe": r"[0-9]{1,9}-[0-9]{1,9}",
     "request_id": r"[a-zA-Z0-9_-]{1,128}",

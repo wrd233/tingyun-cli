@@ -2,7 +2,7 @@
 
 > Generated from the four canonical files in `research/protocol/`; do not edit by hand.
 
-Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **65**; workflows: **5**; gaps: **20**.
+Health: **PASS**. Endpoints: **421**; variants: **463**; capabilities: **78**; workflows: **5**; gaps: **20**.
 
 ## Capability maturity and Runtime status
 
@@ -17,9 +17,17 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **65**; w
 | `app_events` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `app_problem_detail` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `app_problems` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `app_settings` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `assess_trace_sample` | VERIFIED | NOT_PROMOTED | 1 | 0 |
 | `biz_overview` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `compile_investigation_evidence` | VERIFIED | NOT_PROMOTED | 1 | 0 |
+| `db_connection_pool` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
+| `db_errors` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
+| `db_list` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
+| `db_operations` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
+| `db_sql_list` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
+| `db_sql_traces` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
+| `deploy_hosts` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
 | `error_impact_detail` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `error_messages` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `error_trend` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
@@ -29,6 +37,9 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **65**; w
 | `get_trace_call_tree` | VERIFIED | NOT_PROMOTED | 4 | 0 |
 | `get_trace_detail` | VERIFIED | ADVANCED_READ_ONLY | 4 | 5 |
 | `get_trace_stack` | VERIFIED | ADVANCED_READ_ONLY | 2 | 1 |
+| `global_problems` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `global_topo` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
+| `host_processes` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
 | `interface_list` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `list_alarm_events` | VERIFIED | ADVANCED_READ_ONLY | 2 | 1 |
 | `list_business_systems` | VERIFIED | NOT_PROMOTED | 1 | 1 |
@@ -39,11 +50,13 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **65**; w
 | `list_service_interfaces` | PARTIALLY_VERIFIED | NOT_PROMOTED | 1 | 0 |
 | `list_trace_exceptions` | VERIFIED | ADVANCED_READ_ONLY | 3 | 1 |
 | `list_transactions` | PARTIALLY_VERIFIED | NOT_PROMOTED | 2 | 3 |
+| `log_overview` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `manage_alarm_rules` | VERIFIED | REJECTED | 0 | 1 |
 | `manage_anomaly_detection_policy` | VERIFIED | NOT_PROMOTED | 0 | 1 |
 | `manage_business_settings` | PARTIALLY_VERIFIED | NOT_PROMOTED | 0 | 1 |
 | `match_investigation_candidate` | VERIFIED | NOT_PROMOTED | 1 | 0 |
 | `normalize_candidate_semantics` | VERIFIED | NOT_PROMOTED | 1 | 1 |
+| `process_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 1 |
 | `read_action_chart` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_agent_version` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
 | `read_alarm_config_catalog` | VERIFIED | ADVANCED_READ_ONLY | 0 | 0 |
@@ -73,6 +86,8 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **65**; w
 | `search_trace_candidates` | VERIFIED | ADVANCED_READ_ONLY | 1 | 1 |
 | `search_trace_logs` | PARTIALLY_VERIFIED | NOT_PROMOTED | 2 | 0 |
 | `validate_compiled_evidence` | VERIFIED | NOT_PROMOTED | 1 | 0 |
+
+Verification scope for `global_problems`: both captured HTTP 200 responses reported business error 1005. Only the targeted request and failure handling are verified. Successful problem rows remain unverified.
 
 ## Health issues
 

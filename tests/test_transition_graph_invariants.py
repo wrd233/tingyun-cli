@@ -103,7 +103,7 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
             },
             {
                 "source_alarm_metric_series", "source_application_instances",
-                "source_interface_list", "source_app_components", "source_app_callers",
+                "source_app_settings", "source_interface_list", "source_app_components", "source_app_callers",
                 "source_app_callees", "source_app_problems", "source_app_problem_detail", "source_app_events",
             },
             {"investigate_trace"},
@@ -197,7 +197,7 @@ def test_every_transition_consumes_known_kind_and_maps_real_runtime_contract():
 
 def test_every_identity_bound_runtime_source_has_a_registry_edge():
     global_commands = {
-        "alarm-events",
+        "deploy-hosts", "alarm-events",
         "alarm-rules",
         "alarm-config-catalog",
         "apm-profiles",
@@ -236,7 +236,7 @@ def test_every_canonical_transition_invocation_roundtrips_through_cli_parser(tmp
             if "chart" in spec.required_parameters:
                 args += [
                     "--chart",
-                    "heap" if spec.capability == "jvm-chart" else "request_trace_type",
+                    {"jvm-chart": "heap", "process-chart": "cpu"}.get(spec.capability, "request_trace_type"),
                 ]
             if "ranking" in spec.required_parameters:
                 args += ["--ranking", "response"]

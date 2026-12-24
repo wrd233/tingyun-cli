@@ -64,13 +64,16 @@ validation task:
 
 ## gap_host_process_agent_depth: 主机/进程/Agent 深度不足
 
-- 已知事实：Trace/detail 和 instance 相关响应出现 instance/agent 版本候选字段。
-- 缺失证据：缺少主机、进程、Agent 的完整列表、稳定 ID 和归属关系。
+- 已知事实：v1.4 已验证部署 host.id → processinstances.hostId、进程页 hostId/processName/env/containerName 和九种 Linux 图表。
+- 缺失证据：部署清单与监控页样本来自不同主机，缺少同一实例到 Agent 和监控环境的连续证明。
 - 对能力影响：资源拓扑矩阵只能 PARTIALLY_VERIFIED。
 - 下一次 Capture 要补什么：Capture 实例详情、环境信息、Agent 版本页面和主机进程列表。
 - 成功判定条件：证明 application instance -> host/process/agent 的字段血缘。
 - 禁止假设：不得把 instanceName 或 IP 字符串直接当稳定主机 ID。
 - related_capabilities:
+  - `deploy_hosts`
+  - `host_processes`
+  - `process_chart`
   - `read_application_overview`
   - `get_trace_agent_context`
 - related_endpoints:
@@ -194,13 +197,19 @@ closure record:
 
 ## gap_database_nosql_mq_metrics: 数据库/NoSQL/MQ 指标深度不均
 
-- 已知事实：Session 有数据库/NoSQL/外部服务部分 endpoint，MQ 多为文档。
-- 缺失证据：缺少三类组件相同深度的 list/chart/trace 字段观察并集。
+- 已知事实：v1.4 Database 已覆盖业务组件、调用动作、SQL 排行、操作类型、连接池和动作样本。错误样本为空，actionGuid 无 traceId，不能直接查调用树。
+- 缺失证据：缺少 SQL 文本到动作的精确关联、非空异常、完整 Trace 身份和 NoSQL/MQ 同等深度证据。
 - 对能力影响：组件性能矩阵为 PARTIALLY_VERIFIED。
 - 下一次 Capture 要补什么：分别选择数据库、Redis/NoSQL、MQ 调用边并进入列表、图表、Trace。
 - 成功判定条件：每类至少一个非空 list、chart、trace 响应。
 - 禁止假设：不得把 NoSQL 字段套用到 MQ。
 - related_capabilities:
+  - `db_list`
+  - `db_sql_list`
+  - `db_sql_traces`
+  - `db_operations`
+  - `db_errors`
+  - `db_connection_pool`
   - `list_component_operations`
 - related_endpoints:
   - `ep_post_server_api_component_database_actionlist`

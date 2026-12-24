@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
+from .runtime_sources import PAGED, ROUTES
 from .config import Config
 from .http import ExecutionResult, HttpExecutor
 from .privacy import scrub
@@ -31,19 +32,21 @@ def run_source_capability(
     ranking: str = "response",
     page: int = 1,
     event_type: str = "1,4,7",
-    chart: str = "heap",
+    chart: Optional[str] = None,
     error_name: Optional[str] = None,
     transport=None,
     clock=None,
     **options,
 ) -> Dict[str, Any]:
+    if chart is None and capability not in ROUTES:
+        chart = "heap"
     requested_intent = {
         "capability": capability,
         "source_run_id": source_run_id,
         "source_item_ref": source_item_ref,
         "time_context": time_context_value,
         "ranking": ranking,
-        **({"page": page} if capability in ("alarm_events", "trace_search", "external_traces") else {}),
+        **({"page": page} if capability in ("alarm_events", "trace_search", "external_traces", *PAGED) else {}),
         **scrub(options, config.auth_value, *config.private_values),
         "event_type": event_type,
         "chart": chart,
@@ -142,7 +145,7 @@ def _source_artifact(
 
 
 def _source_shape(response: Dict[str, Any]) -> Dict[str, Any]:
-    data = response.get("data")
+    data = response.get("data", response.get("result"))
     if isinstance(data, dict):
         return {"data_type": "object", "keys": sorted(str(key) for key in data)}
     if isinstance(data, list):

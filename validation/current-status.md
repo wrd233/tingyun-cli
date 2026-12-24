@@ -1,12 +1,21 @@
 # Current Validation Status
 
-- Runtime version: `1.3.0`.
-- Current implementation: 425 tests PASS on 2026-12-24 (388 at 94573d5), including Registry-authorized and Manifest-authoritative Source execution, Core output-driven E2E, four connected Advanced graph E2Es, preflight budget consistency, ranking-lineage safety, projection redaction, bounded-option errors, path safety, and compatibility.
+- Runtime version: `1.4.0`.
+- Current implementation: 461 tests PASS on 2026-12-24 (388 at 94573d5), including Registry-authorized and Manifest-authoritative Source execution, Core output-driven E2E, four connected Advanced graph E2Es, preflight budget consistency, ranking-lineage safety, projection redaction, bounded-option errors, path safety, and compatibility.
 - Core Golden Path: Live-validated only for the recorded targets, windows and runtime versions in the historical ledgers.
 - Advanced Source: promoted per capability from protocol/capture/live evidence; not collectively Live-Proven.
-- Current pass: Node v24.24.0 and dsh 0.3.0-rc.4 PASS in default, managed and isolated Web profile modes with loopback Fake Tingyun. Run `integrations/start-local` for setup and launch, then `dsh web` from a trusted directory. See [gateway and dsh acceptance](gateway-offline.md).
+- Current pass: Node v26.15.1 and dsh 0.3.0-rc.4 PASS in default, managed and isolated Web profile modes with loopback Fake Tingyun. Run `integrations/start-local` for setup and launch, then `dsh web` from a trusted directory. See [gateway and dsh acceptance](gateway-offline.md).
 - Historical independent specification and standards reviews: PASS with no remaining P0–P2 findings.
 - Protocol research index: maintenance-only generated health is `PASS` with zero recorded issues; it is not a Runtime `status` dependency.
+
+## v1.4 capture replay
+
+The four private archives contain 96 trace, 63 component, 20 application and 50 global HTTP 200 pairs. The 26 request variants were checked against one recorded example each. Host paging replaces the browser's 2147483647 limit with 10 by default and 50 maximum. The offline harness follows returned Run references through database actions and samples, deployment processes and CPU, cross and vertical topology, and application settings.
+
+- The components capture separates SQL text from action identity. Samples have actionGuid but no confirmed traceId.
+- Deployment and process metrics captures use different hosts. The fixture joins synthetic IDs for offline testing. Direct chart requests use the recorded default environment unless the selected process metric supplies its environment.
+- Both problem requests returned business error 1005. Log overview and database errors only have empty responses. No successful problem row, unfiltered global problem query or independent snapshot enablement flag was verified.
+- Trace statistics reuse detail and call-tree payloads. Application deep-dive LIVE-001 verifies the existing application_info identity shape.
 
 ## v1.3 capture replay
 

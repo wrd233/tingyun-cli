@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Tuple
+from .runtime_sources import ROUTES
+from .normalize_infra import normalize_runtime
 from .investigation_sources import PATHS
 from .normalize_investigation import normalize_investigation
 from .normalize_alarm import _alarm_config_catalog, _alarm_detail, _alarm_events, _alarm_summary
@@ -29,6 +31,8 @@ __all__ = ['normalize_source', 'classify_exception_signal']
 
 
 def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str, Any], *, run_id: str, raw_ref: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    if kind in ROUTES:
+        return normalize_runtime(kind, response, source, run_id, raw_ref)
     if kind in PATHS:
         return normalize_investigation(kind, response, source, run_id, raw_ref)
     rows = _extract_rows(response)

@@ -227,6 +227,10 @@ def render_research_markdown(view: Mapping[str, Any]) -> str:
         lines.append(
             f"| `{capability['id']}` | {capability.get('verification') or 'UNKNOWN'} | {capability.get('runtime_status') or 'NOT_PROMOTED'} | {len(capability['workflow_ids'])} | {len(capability['gap_ids'])} |"
         )
+    if any(c["id"] == "global_problems" for c in view["capabilities"]):
+        lines.extend(["", "Verification scope for `global_problems`: both captured HTTP 200 responses "
+                      "reported business error 1005. Only the targeted request and failure handling "
+                      "are verified. Successful problem rows remain unverified."])
     lines.extend(["", "## Health issues", ""])
     if health["issues"]:
         for issue in health["issues"]:

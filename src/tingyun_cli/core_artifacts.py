@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Tuple
+from .trace_tabs import trace_tabs
 from .action_contracts import apply_action_contracts
 from .candidates import (
     candidate_semantic_kind,
@@ -240,6 +241,7 @@ def _trace_artifact(result: ExecutionResult, source: Dict[str, Any], source_run_
         "execution": _execution_metadata(result),
         "data": {
             "summary": summary,
+            **trace_tabs(data),
             "timeline": data.get("timeLine") or {},
             "trace_topology": data.get("topology") or {},
             "service_flow": data.get("serviceFlow") or {},
@@ -413,7 +415,7 @@ def _call_tree_artifact(result: ExecutionResult, source: Dict[str, Any], source_
         "requested_time_context": time_context,
         "derived_from": _derived_from(result),
         "execution": _execution_metadata(result),
-        "data": {"source_item": {"run_id": source_run_id, "item_ref": source.get("item_ref")}, "call_tree": data, "items": node_items},
+        "data": {"source_item": {"run_id": source_run_id, "item_ref": source.get("item_ref")}, "call_tree": data, **trace_tabs(data), "items": node_items},
     }
 
 

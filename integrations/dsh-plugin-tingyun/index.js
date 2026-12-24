@@ -43,6 +43,7 @@ function registerTool(ctx, gateway) {
     offset: { type: 'integer', description: 'run show, zero-based' },
     sort: { type: 'string', enum: ['default', 'total_time_desc', 'excl_time_desc', 'response_desc', 'error_rate_desc'] },
     page: { type: 'integer', minimum: 1, maximum: 20 },
+    mode: { type: 'string', enum: ['actions', 'analysis'] },
     page_size: { type: 'integer', minimum: 1, maximum: 50 },
     trace_status: { type: 'string', enum: ['2'] },
     timeframe: { type: 'string', pattern: '^[0-9]{1,9}-[0-9]{1,9}$' },
@@ -69,7 +70,7 @@ function registerTool(ctx, gateway) {
   const tool = defineTool({
     name: 'tingyun_read',
     description:
-      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from). Collect with from and time_context. Only use available transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
+      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from). Collect with from and time_context. Only use available transitions. Source requires recipe and time_context. db-sql-list mode actions or analysis. process-chart chart cpu/memory/memory_ratio/disk_io/openfile/openfile_ratio/swap/num/page_fault. db-connection-pool chart list/database/pool. global-topo without from reads cross, with node reads vertical. FAILED differs from EMPTY. PARTIAL retains evidence.',
     // dsh accepts a subset of JSON Schema. Keep the extra bounds in execute.
     parameters: Object.fromEntries(Object.entries(parameters).map(([key, rule]) => {
       const { minimum, maximum, maxLength, pattern, ...schema } = rule

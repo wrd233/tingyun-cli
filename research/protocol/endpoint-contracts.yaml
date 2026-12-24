@@ -1,4 +1,542 @@
 {
+  "capture_v1_4": {
+    "sample_key": "2026-12-24T12-mm-ss / LIVE-seq. 30-23 trace, 33-03 components, 34-30 existing app graphs, 34-56 global. Private archive.",
+    "variants": {
+      "components": {
+        "path": "/server-api/Database/componentName/list",
+        "sample": "33-03-7",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "bizSystemId",
+          "componentType",
+          "dataType",
+          "endTime",
+          "lang",
+          "schema",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "actions": {
+        "path": "/server-api/component/database/actionList",
+        "sample": "33-03-20",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "lang",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "analysis": {
+        "path": "/server-api/Database/analysis",
+        "sample": "33-03-31",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "lang",
+          "limit",
+          "pageNumber",
+          "pageSize",
+          "sortDirection",
+          "sortField",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "samples": {
+        "path": "/server-api/component/database/actionTraceList",
+        "sample": "33-03-24",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "actionId",
+          "actionType",
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "lang",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "operations": {
+        "path": "/server-api/Database/operate/analysisList",
+        "sample": "33-03-36",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "lang",
+          "limit",
+          "pageNumber",
+          "pageSize",
+          "sortDirection",
+          "sortField",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "errors": {
+        "path": "/server-api/component/database/errorList",
+        "sample": "33-03-26",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "errorMode",
+          "lang",
+          "sortDirection",
+          "sortField",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "list": {
+        "path": "/server-api/connection/list",
+        "sample": "33-03-37",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "lang",
+          "limit",
+          "pageNumber",
+          "pageSize",
+          "sortDirection",
+          "sortField",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "database": {
+        "path": "/server-api/connection/database/chart",
+        "sample": "33-03-38",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "lang",
+          "limit",
+          "pageNumber",
+          "pageSize",
+          "sortDirection",
+          "sortField",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "pool": {
+        "path": "/server-api/connection/chart",
+        "sample": "33-03-39",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "applicationId",
+          "bizSystemId",
+          "componentName",
+          "componentSubtype",
+          "componentType",
+          "dataType",
+          "endTime",
+          "instanceId",
+          "lang",
+          "limit",
+          "metricCategory",
+          "pageNumber",
+          "pageSize",
+          "sortDirection",
+          "sortField",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "hosts": {
+        "path": "/server-api/config/deploy/hosts",
+        "sample": "34-56-55",
+        "http": 200,
+        "body": "json",
+        "keys": [
+          "lastWeek",
+          "pageNumber",
+          "pageSize"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "instances": {
+        "path": "/server-api/config/deploy/processinstances",
+        "sample": "34-56-57",
+        "http": 200,
+        "body": "json",
+        "keys": [
+          "hostId"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "metrics": {
+        "path": "/sys-api/host/process/getProcessPage",
+        "sample": "34-56-29",
+        "http": 200,
+        "body": "json",
+        "keys": [
+          "druidParam",
+          "filterData",
+          "hostId",
+          "showK8sPause"
+        ],
+        "response_keys": [
+          "message",
+          "result",
+          "statusCode"
+        ]
+      },
+      "cpu": {
+        "path": "/sys-api/host/linux/druid/processCpu",
+        "sample": "34-56-30",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "memory": {
+        "path": "/sys-api/host/linux/druid/processMemory",
+        "sample": "34-56-31",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "memory_ratio": {
+        "path": "/sys-api/host/linux/druid/processMemoryRatio",
+        "sample": "34-56-32",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "disk_io": {
+        "path": "/sys-api/host/linux/druid/processDiskIO",
+        "sample": "34-56-33",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "openfile": {
+        "path": "/sys-api/host/linux/druid/processOpenfile",
+        "sample": "34-56-36",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "openfile_ratio": {
+        "path": "/sys-api/host/linux/druid/processOpenfileRatio",
+        "sample": "34-56-37",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "swap": {
+        "path": "/sys-api/host/linux/druid/processSwap",
+        "sample": "34-56-34",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "num": {
+        "path": "/sys-api/host/linux/druid/processNum",
+        "sample": "34-56-35",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "page_fault": {
+        "path": "/sys-api/host/linux/druid/processMajorPageFault",
+        "sample": "34-56-38",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "containerName",
+          "endTime",
+          "env",
+          "id",
+          "lang",
+          "name",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data"
+        ]
+      },
+      "cross": {
+        "path": "/nalarm-api/topo/cross",
+        "sample": "34-56-8",
+        "http": 200,
+        "body": "json",
+        "keys": [
+          "databaseFlag",
+          "endTime",
+          "externalFlag",
+          "hideLonely",
+          "lang",
+          "layerId",
+          "maxCount",
+          "mqFlag",
+          "nosqlFlag",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data",
+          "msg",
+          "noTran",
+          "status",
+          "success"
+        ]
+      },
+      "vertical": {
+        "path": "/nalarm-api/topo/vertical",
+        "sample": "34-56-9",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "endTime",
+          "filterNodeId",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data",
+          "msg",
+          "noTran",
+          "status",
+          "success"
+        ]
+      },
+      "problems": {
+        "path": "/nalarm-api/problem/list",
+        "sample": "34-56-13",
+        "http": 200,
+        "body": "json",
+        "keys": [
+          "endTime",
+          "pageNumber",
+          "pageSize",
+          "status",
+          "targetIds",
+          "targetType",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "code",
+          "data",
+          "msg",
+          "success"
+        ]
+      },
+      "settings": {
+        "path": "/server-api/data/business/queryApplicationSetting",
+        "sample": "30-23-13",
+        "http": 200,
+        "body": "form",
+        "keys": [
+          "applicationId",
+          "bizSystemId",
+          "lang"
+        ],
+        "response_keys": [
+          "data",
+          "status"
+        ]
+      },
+      "logs": {
+        "path": "/sys-api/log/getLogContentOverviewList",
+        "sample": "34-56-14",
+        "http": 200,
+        "body": "json",
+        "keys": [
+          "content",
+          "endTime",
+          "filterData",
+          "pageNum",
+          "pageSize",
+          "timePeriod"
+        ],
+        "response_keys": [
+          "message",
+          "result",
+          "statusCode"
+        ]
+      }
+    },
+    "problem_list": "HTTP 200, success=false, code=1005 in 13 and 23. No successful problem rows verified.",
+    "trace_tabs": [
+      "30-23-11",
+      "30-23-90"
+    ]
+  },
   "capture_v1_3": {
     "archive": "Private local A external-dubbo 119, B error-ranking-alarm 319, C trace-search-and-tabs 38. All HTTP 200.",
     "recipes": {
@@ -383,8 +921,8 @@
     "official_documents_inventoried": "2/2",
     "export_files_inspected": "12/12",
     "export_sheets_inspected": 12,
-      "catalogued_endpoint_entries": 401,
-      "identified_variants": 443
+      "catalogued_endpoint_entries": 421,
+      "identified_variants": 463
   },
   "classification_axes": {
     "access": [
@@ -406,6 +944,26 @@
     ]
   },
   "endpoints": [
+    {"id": "ep_post_server_api_database_componentname_list", "method": "POST", "path": "/server-api/Database/componentName/list", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "33-03-7", "http": 200, "body": "form", "keys": ["bizSystemId", "componentType", "dataType", "endTime", "lang", "schema", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_server_api_connection_list", "method": "POST", "path": "/server-api/connection/list", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "33-03-37", "http": 200, "body": "form", "keys": ["bizSystemId", "componentName", "componentSubtype", "componentType", "dataType", "endTime", "lang", "limit", "pageNumber", "pageSize", "sortDirection", "sortField", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_server_api_connection_database_chart", "method": "POST", "path": "/server-api/connection/database/chart", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "33-03-38", "http": 200, "body": "form", "keys": ["bizSystemId", "componentName", "componentSubtype", "componentType", "dataType", "endTime", "lang", "limit", "pageNumber", "pageSize", "sortDirection", "sortField", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_server_api_connection_chart", "method": "POST", "path": "/server-api/connection/chart", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "33-03-39", "http": 200, "body": "form", "keys": ["applicationId", "bizSystemId", "componentName", "componentSubtype", "componentType", "dataType", "endTime", "instanceId", "lang", "limit", "metricCategory", "pageNumber", "pageSize", "sortDirection", "sortField", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_server_api_config_deploy_hosts", "method": "POST", "path": "/server-api/config/deploy/hosts", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-55", "http": 200, "body": "json", "keys": ["lastWeek", "pageNumber", "pageSize"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_server_api_config_deploy_processinstances", "method": "POST", "path": "/server-api/config/deploy/processinstances", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-57", "http": 200, "body": "json", "keys": ["hostId"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_process_getprocesspage", "method": "POST", "path": "/sys-api/host/process/getProcessPage", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-29", "http": 200, "body": "json", "keys": ["druidParam", "filterData", "hostId", "showK8sPause"], "response_keys": ["message", "result", "statusCode"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processcpu", "method": "POST", "path": "/sys-api/host/linux/druid/processCpu", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-30", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processmemory", "method": "POST", "path": "/sys-api/host/linux/druid/processMemory", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-31", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processmemoryratio", "method": "POST", "path": "/sys-api/host/linux/druid/processMemoryRatio", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-32", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processdiskio", "method": "POST", "path": "/sys-api/host/linux/druid/processDiskIO", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-33", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processopenfile", "method": "POST", "path": "/sys-api/host/linux/druid/processOpenfile", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-36", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processopenfileratio", "method": "POST", "path": "/sys-api/host/linux/druid/processOpenfileRatio", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-37", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processswap", "method": "POST", "path": "/sys-api/host/linux/druid/processSwap", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-34", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processnum", "method": "POST", "path": "/sys-api/host/linux/druid/processNum", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-35", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_sys_api_host_linux_druid_processmajorpagefault", "method": "POST", "path": "/sys-api/host/linux/druid/processMajorPageFault", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-38", "http": 200, "body": "form", "keys": ["containerName", "endTime", "env", "id", "lang", "name", "timePeriod"], "response_keys": ["code", "data"]}]},
+    {"id": "ep_post_nalarm_api_topo_cross", "method": "POST", "path": "/nalarm-api/topo/cross", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-8", "http": 200, "body": "json", "keys": ["databaseFlag", "endTime", "externalFlag", "hideLonely", "lang", "layerId", "maxCount", "mqFlag", "nosqlFlag", "timePeriod"], "response_keys": ["code", "data", "msg", "noTran", "status", "success"]}]},
+    {"id": "ep_post_nalarm_api_topo_vertical", "method": "POST", "path": "/nalarm-api/topo/vertical", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-9", "http": 200, "body": "form", "keys": ["endTime", "filterNodeId", "timePeriod"], "response_keys": ["code", "data", "msg", "noTran", "status", "success"]}]},
+    {"id": "ep_post_nalarm_api_problem_list", "method": "POST", "path": "/nalarm-api/problem/list", "access": "READ", "role": "CORE", "verification": "PARTIALLY_VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-13", "http": 200, "body": "json", "keys": ["endTime", "pageNumber", "pageSize", "status", "targetIds", "targetType", "timePeriod"], "response_keys": ["code", "data", "msg", "success"]}]},
+    {"id": "ep_post_sys_api_log_getlogcontentoverviewlist", "method": "POST", "path": "/sys-api/log/getLogContentOverviewList", "access": "READ", "role": "CORE", "verification": "VERIFIED", "variants": [{"id": "variant_default", "discriminant": "default", "sample": "34-56-14", "http": 200, "body": "json", "keys": ["content", "endTime", "filterData", "pageNum", "pageSize", "timePeriod"], "response_keys": ["message", "result", "statusCode"]}]},
     {
       "id": "ep_post_nalarm_api_query_initview", "method": "POST", "path": "/nalarm-api/query/initView", "access": "READ", "role": "SUPPORTING", "verification": "VERIFIED",
       "observed_scope": {"count": 1, "sessions": {"private_capture_2026_07_15": 1}, "status_codes": {"200": 1}, "resource_types": {"xhr": 1}},

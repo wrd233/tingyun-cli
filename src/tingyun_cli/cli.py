@@ -18,6 +18,7 @@ from .local_navigation import LocalNavigationError, can_item, local_status, rece
 from .projection import display_for_item, navigation_for_item, sanitize_projection
 from .promotion import promotion_matrix
 from .refs import EvidenceRef, EvidenceRefError
+from .runtime_sources import PAGED, PROCESS, ROUTES
 from .investigation_sources import ERROR_PATHS, OPTIONS
 from .transitions import runtime_source_capability, source_runtime_capabilities
 from .storage import RunStore
@@ -171,16 +172,23 @@ def parse_args(argv=None, parser=None):
     alarm_events.add_argument("--time-context", required=True)
     alarm_events.add_argument("--page", type=int, choices=range(1, 21), default=1)
     alarm_events.add_argument("--event-type", default="1,4,7", help="Comma-separated alarm event types: 1,4,7 trigger; 2,3,5,6 resolve/recovery")
-    independent = ("alarm-rules", "alarm-config-catalog", "apm-profiles", "alarm-summary")
+    independent = ("deploy-hosts", "alarm-rules", "alarm-config-catalog", "apm-profiles", "alarm-summary")
     for name in source_runtime_capabilities():
         if name in independent or name in {"alarm-events", "recent-requests"}:
             continue
         source_parser = source_sub.add_parser(name)
         _add_source_identity_args(source_parser)
         runtime = runtime_source_capability(name)
-        if runtime in ("trace_search", "external_traces"):
+        if runtime == "process_chart":
+            source_parser.add_argument("--chart", choices=tuple(PROCESS), required=True)
+        if runtime == "db_connection_pool":
+            source_parser.add_argument("--chart", choices=tuple(ROUTES[runtime]))
+        if runtime in ("trace_search", "external_traces", *PAGED):
             source_parser.add_argument("--page", type=int, choices=range(1, 21), default=1)
         for option in OPTIONS.get(runtime, ()):
+            if option == "mode":
+                source_parser.add_argument("--mode", choices=tuple(ROUTES[runtime]))
+                continue
             source_parser.add_argument("--" + option.replace("_", "-"), type=int if option == "page_size" else str)
         if runtime in ERROR_PATHS:
             source_parser.add_argument("--error-name")
@@ -194,6 +202,9 @@ def parse_args(argv=None, parser=None):
     for name in independent:
         source_parser = source_sub.add_parser(name)
         source_parser.add_argument("--time-context", required=True)
+        if name == "deploy-hosts":
+            source_parser.add_argument("--page", type=int, choices=range(1, 21), default=1)
+            source_parser.add_argument("--page-size", type=int, choices=range(1, 51))
         if name == "alarm-summary":
             source_parser.add_argument("--chart", choices=["trigger", "count"], required=True)
     recent_requests = source_sub.add_parser("recent-requests")
@@ -324,7 +335,7 @@ def dispatch(args, config):
             ranking=getattr(args, "ranking", "response"),
             page=getattr(args, "page", 1),
             event_type=getattr(args, "event_type", "1,4,7"),
-            chart=getattr(args, "chart", "heap"),
+            chart=getattr(args, "chart", None),
             error_name=getattr(args, "error_name", None),
             **{k: getattr(args, k) for k in OPTIONS.get(runtime_source_capability(args.source_command), ())
                if getattr(args, k, None) is not None},
@@ -363,6 +374,8 @@ def _normalize_source_identity(parser: argparse.ArgumentParser, args) -> None:
             parser.error(str(exc))
         args.source_run_id = ref.run_id
         args.source_item_ref = ref.item_ref
+        return
+    if getattr(args, "source_command", None) == "global-topo" and not (source_run_id or source_item_ref):
         return
     if not source_run_id or not source_item_ref:
         parser.error("provide --from or both --source-run-id and --source-item-ref")

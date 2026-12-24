@@ -92,6 +92,10 @@ def catalog_run(data_root: Path, run_id: str, *, preview_limit: int = 3, offset:
                 for key in ("distinct_trace_guid_count", "duplicate_count"):
                     if key in data:
                         summary[key] = data[key]
+                if "trace_tabs" in data:
+                    summary["trace_tabs"] = bounded_projection(data["trace_tabs"])
+                if artifact.get("kind") == "global_topo" and isinstance(data.get("edges"), list):
+                    summary["edges"] = bounded_projection(data["edges"])
                 if sort != "default":
                     items.sort(key=lambda item: _sort_value(item, sort), reverse=True)
                 preview = []

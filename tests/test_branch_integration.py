@@ -124,6 +124,34 @@ def test_advanced_source_safety_surface_is_exactly_the_formal_recipe_paths():
         assert_source_read_endpoint(request["method"], request["path"])
     actual = {(req["method"], req["path"].replace("/overview/42", "/overview/{bizSystemId}")) for req in requests}
 
+    actual.update({
+        ("POST", "/server-api/Database/componentName/list"),
+        ("POST", "/server-api/component/database/actionList"),
+        ("POST", "/server-api/Database/analysis"),
+        ("POST", "/server-api/component/database/actionTraceList"),
+        ("POST", "/server-api/Database/operate/analysisList"),
+        ("POST", "/server-api/component/database/errorList"),
+        ("POST", "/server-api/connection/list"),
+        ("POST", "/server-api/connection/database/chart"),
+        ("POST", "/server-api/connection/chart"),
+        ("POST", "/server-api/config/deploy/hosts"),
+        ("POST", "/server-api/config/deploy/processinstances"),
+        ("POST", "/sys-api/host/process/getProcessPage"),
+        ("POST", "/sys-api/host/linux/druid/processCpu"),
+        ("POST", "/sys-api/host/linux/druid/processMemory"),
+        ("POST", "/sys-api/host/linux/druid/processMemoryRatio"),
+        ("POST", "/sys-api/host/linux/druid/processDiskIO"),
+        ("POST", "/sys-api/host/linux/druid/processOpenfile"),
+        ("POST", "/sys-api/host/linux/druid/processOpenfileRatio"),
+        ("POST", "/sys-api/host/linux/druid/processSwap"),
+        ("POST", "/sys-api/host/linux/druid/processNum"),
+        ("POST", "/sys-api/host/linux/druid/processMajorPageFault"),
+        ("POST", "/nalarm-api/topo/cross"),
+        ("POST", "/nalarm-api/topo/vertical"),
+        ("POST", "/nalarm-api/problem/list"),
+        ("POST", "/server-api/data/business/queryApplicationSetting"),
+        ("POST", "/sys-api/log/getLogContentOverviewList"),
+    })
     assert actual == ADVANCED_SOURCE_READ_ENDPOINTS
     with pytest.raises(ValueError):
         assert_read_endpoint("POST", "/server-api/webaction/list/responseList")

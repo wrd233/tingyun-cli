@@ -1,4 +1,6 @@
-# Tingyun CLI v1.3
+# Tingyun CLI v1.4.0
+
+新增 13 个只读 Source 命令，覆盖数据库与连接池、部署主机与九类 Linux 进程图表、全局拓扑、平台问题、应用设置与日志概览。详见 [命令与证据边界](docs/reference/source-commands.md#v140)。本版使用脱敏录制离线回放，问题接口的两个样本均为业务失败。
 
 听云 APM 调查 CLI 是面向 Agent 的只读事实获取层。它把每次真实访问保存为不可变 Run，保留 Raw Wire Evidence、Normalized Evidence、Coverage 与来源血缘；它不生成 RCA，也不替 Agent 选择下一步。
 

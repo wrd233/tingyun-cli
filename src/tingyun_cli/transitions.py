@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional, Tuple
 
 from .investigation_sources import ERROR_PATHS, PATHS, action_type
+from .runtime_sources import ROUTES, DB_KEYS, POOL_KEYS
 from .safety import valid_business_id
 from .candidates import candidate_semantic_kind, resolve_verified_trace_action_type
 
@@ -12,6 +13,7 @@ TRANSITION_CONTRACT_VERSION = 1
 
 
 _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY = {
+    **{name.replace("_", "-"): name for name in ROUTES},
     **{name.replace("_", "-"): name for name in PATHS},
     "performance-error-series": "performance_error_series",
     "performance-throughput-series": "performance_throughput_series",
@@ -123,6 +125,18 @@ def _investigation_edges():
         return _source_spec("source_" + recipe, kind, recipe.replace("_", "-"), fields, parameters, predicate)
 
     system = "business_system_candidate"
+    yield edge("db_list", system, biz)
+    for recipe in ("db_sql_list", "db_operations", "db_errors", "db_connection_pool"):
+        yield edge(recipe, "database_component", DB_KEYS, "database")
+    yield edge("db_connection_pool", "database_pool", DB_KEYS + POOL_KEYS, "database")
+    yield edge("db_sql_traces", "database_sql", DB_KEYS + ("actionId", "actionType"), "database")
+    yield edge("host_processes", "deploy_host", ("hostId",))
+    yield edge("host_processes", "host_process", ("hostId", "processName"))
+    yield edge("process_chart", "host_process", ("hostId", "processName", "containerName"),
+               parameters=("time_context", "chart"))
+    yield edge("global_topo", "topology_node", ("nodeId",))
+    yield edge("global_problems", "topology_node", ("targetId", "targetType"), "problem_target")
+    yield edge("log_overview", "topology_node", ("applicationId",))
     yield edge("biz_overview", system, biz, "business_path")
     yield edge("interface_list", system, biz)
     yield edge("trace_search", system, biz)
@@ -133,6 +147,7 @@ def _investigation_edges():
             yield edge(recipe, kind, action, "action_type")
     yield edge("interface_list", "instance", app)
     for kind in ("candidate", "alarm_detail", "application_info"):
+        yield edge("app_settings", kind, app)
         yield edge("interface_list", kind, app)
         for recipe in ("app_components", "app_callers", "app_callees", "app_problems",
                        "app_problem_detail", "app_events"):
@@ -454,6 +469,10 @@ _TRANSITIONS = (
 
 
 _ITEM_KIND_POLICIES = {
+    **dict.fromkeys(("database_component", "database_pool", "database_sql", "deploy_host",
+                     "host_process", "topology_node"), "HAS_TRANSITIONS"),
+    **dict.fromkeys(("database_sample", "database_operation", "database_error", "database_chart",
+                     "process_chart", "platform_problem", "app_settings", "log_overview"), "EVIDENCE_ONLY"),
     **dict.fromkeys(PATHS.keys() - {"app_components", "interface_list", "trace_search"}, "EVIDENCE_ONLY"),
     "service_interface": "HAS_TRANSITIONS",
     "interface_item": "HAS_TRANSITIONS",
@@ -510,10 +529,18 @@ def evaluate_item_transitions(item: Mapping[str, Any], ref: str) -> Dict[str, An
         ):
             continue
         missing = tuple(
-            field for field in spec.required_identity if wire_identity.get(field) in (None, "", [])
+            field for field in spec.required_identity
+            if wire_identity.get(field) in (None, "", [])
+            and not (field == "containerName" and wire_identity.get(field) == "")
         )
         if missing:
             blocked.append(spec.project(ref, status="BLOCKED", missing=missing))
+        elif spec.predicate == "database" and (
+            wire_identity["componentType"] != "Database" or wire_identity["dataType"] != "COMP"
+        ):
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="INVALID_DATABASE_SOURCE"))
+        elif spec.predicate == "problem_target" and wire_identity["targetType"] not in ("$$sapp", "$$application_instance"):
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="UNSUPPORTED_PROBLEM_TARGET"))
         elif spec.predicate == "external_component" and wire_identity["componentType"] != "External":
             blocked.append(spec.project(ref, status="BLOCKED", reason_code="NOT_EXTERNAL_COMPONENT"))
         elif spec.predicate == "business_path" and not valid_business_id(wire_identity["bizSystemId"]):
