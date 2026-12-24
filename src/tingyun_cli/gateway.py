@@ -8,8 +8,9 @@ import re
 import secrets
 import socket
 import stat
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import BoundedSemaphore, Lock
 
 from .cli import dispatch, parse_args
 from .config import Config
@@ -161,7 +162,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/healthz":
-            return self.reply(200, {"ok": True})
+            health = {"ok": True}
+            nonce = self.headers.get("X-Ty-Nonce", "")
+            if re.fullmatch("[a-f0-9]{32}", nonce):
+                health["proof"] = hmac.new(self.server.bearer[7:], nonce.encode(), "sha256").hexdigest()
+            return self.reply(200, health)
         self.send_error(404)
 
     def do_POST(self):
@@ -178,28 +183,50 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             data = json.loads(self.rfile.read(length))
             args = command_args(data)
-            try:
-                config = self.server.config_factory(data["command"])
-            except TypeError:
-                config = self.server.config_factory()
-            private = (*config.private_values, config.auth_value)
-            if scrub(data, *private) != data:
-                raise ValueError
-            result = dispatch(args, config)
-            if "data_root" in result:
-                result["data_root"].pop("path", None)
-            return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+            # Keep command dispatch serial while health probes can still complete.
+            with self.server.command_lock:
+                self.execute_command(args, data)
         except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
             return self.reply(400, {"error": "invalid request"})
         except Exception:
             return self.reply(503, {"error": "service unavailable"})
 
+    def execute_command(self, args, data):
+        try:
+            config = self.server.config_factory(data["command"])
+        except TypeError:
+            config = self.server.config_factory()
+        private = (*config.private_values, config.auth_value)
+        if scrub(data, *private) != data:
+            raise ValueError
+        result = dispatch(args, config)
+        if "data_root" in result:
+            result["data_root"].pop("path", None)
+        return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
 
-class Gateway(HTTPServer):
+
+class Gateway(ThreadingHTTPServer):
     def __init__(self, address, key, factory):
+        self.capacity = BoundedSemaphore(16)
+        self.command_lock = Lock()
         self.bearer = ("Bearer " + key).encode()
         self.config_factory = factory
         super().__init__(address, Handler)
+
+    def process_request(self, request, client_address):
+        if not self.capacity.acquire(blocking=False):
+            return self.shutdown_request(request)
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self.capacity.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.capacity.release()
 
     def get_request(self):
         conn, addr = super().get_request()

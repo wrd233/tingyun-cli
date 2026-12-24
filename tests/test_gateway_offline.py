@@ -181,3 +181,29 @@ def test_gateway_unconfigured_status_and_503_on_acquire():
             finally:
                 server.shutdown()
                 worker.join()
+
+
+def test_gateway_health_proof_during_serial_dispatch():
+    import hmac
+    import http.client
+
+    key = secrets.token_hex(32)
+    nonce = secrets.token_hex(16)
+    with Gateway(("127.0.0.1", 0), key, None) as server:
+        worker = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        worker.start()
+        try:
+            with server.command_lock:
+                for challenge in ("", "bad", nonce):
+                    conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+                    conn.request("GET", "/healthz", headers={"X-Ty-Nonce": challenge})
+                    response = conn.getresponse()
+                    expected = {"ok": True}
+                    if challenge == nonce:
+                        expected["proof"] = hmac.new(key.encode(), nonce.encode(), "sha256").hexdigest()
+                    assert response.status == 200
+                    assert json.loads(response.read()) == expected
+                    conn.close()
+        finally:
+            server.shutdown()
+            worker.join()

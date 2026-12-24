@@ -1,20 +1,4 @@
 #!/bin/bash
-# Run both in the foreground so the user's interrupt always stops this gateway.
 set -eu
-cd "$(dirname "$0")/.."
-export TY_REPO="$PWD"
-export TY_DSH_BIN="$(command -v dsh)"
-export TY_HOME="${TY_HOME:-$HOME/.ty-gateway}"
-unset TINGYUN_AUTHORIZATION TINGYUN_BASE_URL
-integrations/gateway/gateway init
-integrations/gateway/gateway start &
-gateway_pid=$!
-stop_gateway() {
-  kill -TERM "$gateway_pid" 2>/dev/null || true
-  wait "$gateway_pid" 2>/dev/null || true
-}
-trap stop_gateway EXIT
-sleep 1
-kill -0 "$gateway_pid"
-exec_profile="${TY_PROFILE:-web}"
-dsh --profile "$exec_profile" --host 127.0.0.1 --port "${TY_WEB_PORT:-18762}"
+cd "$(dirname "$0")"
+exec node local.mjs start "$@"

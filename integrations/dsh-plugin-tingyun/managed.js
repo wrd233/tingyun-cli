@@ -73,8 +73,8 @@ export async function attachManaged(host, page, close) {
       await page
         .locator('input[type=text],input[type=email],input[autocomplete=username]')
         .first()
-        .fill(record.account)
-      await page.locator('input[type=password]').first().fill(record.password)
+        .fill(record.account, { timeout: 2500 })
+      await page.locator('input[type=password]').first().fill(record.password, { timeout: 2500 })
     },
     close,
   }

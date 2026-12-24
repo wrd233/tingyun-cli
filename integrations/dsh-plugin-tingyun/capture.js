@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -62,7 +62,8 @@ function params(values) {
 }
 
 export class Capture {
-  constructor(repo) {
+  constructor(repo, python = 'python3') {
+    this.python = python
     this.repo = repo
   }
   async start(slug, secrets) {
@@ -165,12 +166,23 @@ export class Capture {
       await Promise.all(a.pending)
       if (a.failed) throw Error()
       await writeFile(join(a.folder, 'routes.json'), JSON.stringify(a.routes, null, 2), { mode: 0o600 })
-      await promisify(execFile)('python3', ['-m', 'tingyun_cli.capture_diff', a.folder], {
-        cwd: this.repo,
-        env: { PATH: process.env.PATH, PYTHONPATH: join(this.repo, 'src') },
-        timeout: 30000,
-      })
-      return a.seq
+      const { stdout } = await promisify(execFile)(
+        this.python,
+        ['-m', 'tingyun_cli.capture_diff', a.folder],
+        {
+          cwd: this.repo,
+          env: { PATH: process.env.PATH, PYTHONPATH: join(this.repo, 'src') },
+          timeout: 30000,
+        },
+      )
+      const { unknown, drift, writes } = JSON.parse(stdout)
+      return {
+        count: a.seq,
+        unknown,
+        drift,
+        writes,
+        path: relative(this.repo, join(a.folder, 'capture-diff.md')),
+      }
     } finally {
       this.active = null
     }

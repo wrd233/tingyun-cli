@@ -45,7 +45,8 @@ function observe() {
     const user = form.querySelector(
       'input[autocomplete=username],input[type=email],input[type=text],input:not([type])',
     )
-    if (!pass || !user || (pass.form && new URL(pass.form.action).origin !== location.origin)) return
+    if (!pass || !user || (pass.form && new URL(pass.form.action).origin !== location.origin))
+      return parent.postMessage('ty-no-form', e.origin)
     const response = await fetch('/__ty_fill', { method: 'POST' })
     if (!response.ok) return
     const data = await response.json()

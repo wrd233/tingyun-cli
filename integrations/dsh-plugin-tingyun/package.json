@@ -10,6 +10,7 @@
   },
   "files": [
     "index.js",
+    "runtime.js",
     "client.js",
     "proxy.js",
     "capture.js",
@@ -32,6 +33,6 @@
     }
   },
   "scripts": {
-    "build": "for file in index client proxy capture managed; do node --check $file.js || exit 1; done"
+    "build": "for file in index runtime client proxy capture managed; do node --check $file.js || exit 1; done"
   }
 }

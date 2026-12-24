@@ -1,10 +1,10 @@
 # Current Validation Status
 
 - Runtime version: `1.2.0`.
-- Current implementation: 379 tests PASS on 2026-12-24 (355 at f233b6c), including Registry-authorized and Manifest-authoritative Source execution, Core output-driven E2E, four connected Advanced graph E2Es, preflight budget consistency, ranking-lineage safety, projection redaction, bounded-option errors, path safety, and compatibility.
+- Current implementation: 380 tests PASS on 2026-12-24 (355 at f233b6c), including Registry-authorized and Manifest-authoritative Source execution, Core output-driven E2E, four connected Advanced graph E2Es, preflight budget consistency, ranking-lineage safety, projection redaction, bounded-option errors, path safety, and compatibility.
 - Core Golden Path: Live-validated only for the recorded targets, windows and runtime versions in the historical ledgers.
 - Advanced Source: promoted per capability from protocol/capture/live evidence; not collectively Live-Proven.
-- Current pass: offline implementation and regression validation PASS; loopback Fake Tingyun only. See [gateway and dsh acceptance](gateway-offline.md).
+- Current pass: Node v24.24.0 and dsh 0.3.0-rc.4 PASS in default, managed and isolated Web profile modes with loopback Fake Tingyun. Run `integrations/start-local` for setup and launch, then `dsh web` from a trusted directory. See [gateway and dsh acceptance](gateway-offline.md).
 - Historical independent specification and standards reviews: PASS with no remaining P0–P2 findings.
 - Protocol research index: maintenance-only generated health is `PASS` with zero recorded issues; it is not a Runtime `status` dependency.
 

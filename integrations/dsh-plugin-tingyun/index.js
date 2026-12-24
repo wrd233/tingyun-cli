@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { realpathSync } from 'node:fs'
-import { readFile, mkdir, lstat, chmod, unlink } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { lstat, chmod, unlink } from 'node:fs/promises'
+import { home, runtimePaths, startGateway } from './runtime.js'
 import { join } from 'node:path'
 import net from 'node:net'
 import { once } from 'node:events'
@@ -16,9 +16,9 @@ const { credentialKey } = await import(runtime.resolve('@deepseek-ai/dsh-credent
 export const name = 'dsh-plugin-tingyun'
 export const inject = ['tools', 'credentials', 'authorization', 'webServer', 'connection']
 const key = credentialKey(name, 'web')
-const home = process.env.TY_HOME || join(homedir(), '.ty-gateway')
+class ControlError extends Error {}
 
-function registerTool(ctx) {
+function registerTool(ctx, gateway) {
   const parameters = {
     command: {
       type: 'string',
@@ -54,45 +54,36 @@ function registerTool(ctx) {
     'status',
   ])
     parameters[k] = { type: 'string' }
-  ctx.tools.register(
-    defineTool({
-      name: 'tingyun_read',
-      description:
-        'Read one Tingyun command. Use discover then run show (run_id), item show / can (from). Collect with from and time_context. Only use available transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
-      parameters,
-      output: { schema: { type: 'json' }, render: (_, v) => [{ type: 'text', text: JSON.stringify(v) }] },
-      async execute(args, exec) {
-        exec.signal.throwIfAborted()
-        if (Object.keys(args).some((k) => !Object.hasOwn(parameters, k))) throw Error('Unknown command field')
-        const token = (await readFile(join(home, 'gateway.key'), 'utf8')).trim()
-        const host = process.env.TY_BIND || '127.0.0.1'
-        const port = Number(process.env.TY_PORT || 18761)
-        if (!net.isIPv4(host) || !/^[a-f0-9]{64}$/.test(token)) throw Error('Invalid local gateway')
-        const res = await fetch(`http://${host}:${port}/v1/command`, {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-          signal: exec.signal,
-          redirect: 'error',
-          body: JSON.stringify(args),
-        })
-        return res.json()
-      },
-    }),
-  )
+  const tool = defineTool({
+    name: 'tingyun_read',
+    description:
+      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from). Collect with from and time_context. Only use available transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
+    parameters,
+    output: { schema: { type: 'json' }, render: (_, v) => [{ type: 'text', text: JSON.stringify(v) }] },
+    async execute(args, exec) {
+      exec.signal.throwIfAborted()
+      if (Object.keys(args).some((k) => !Object.hasOwn(parameters, k))) throw Error('Unknown command field')
+      if (!(await gateway.online())) throw Error('网关未就绪')
+      const res = await fetch(gateway.url + '/v1/command', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + gateway.key, 'Content-Type': 'application/json' },
+        signal: exec.signal,
+        redirect: 'error',
+        body: JSON.stringify(args),
+      })
+      return res.json()
+    },
+  })
+  ctx.tools.register(tool)
+  return tool
 }
 
 function validate({ base, account, password }) {
+  if (typeof base !== 'string' || !URL.canParse(base)) throw new ControlError('origin')
   const u = new URL(base)
-  if (
-    u.username ||
-    u.password ||
-    u.origin !== base.replace(/\/$/, '') ||
-    !/^https?:$/.test(u.protocol) ||
-    typeof account !== 'string' ||
-    typeof password !== 'string' ||
-    !account ||
-    !password
-  )
+  if (u.username || u.password || u.origin !== base.replace(/\/$/, '') || !/^https?:$/.test(u.protocol))
+    throw new ControlError('origin')
+  if (typeof account !== 'string' || typeof password !== 'string' || !account || !password)
     throw Error('Invalid settings')
   return { base: u.origin, account, password, token: '' }
 }
@@ -127,17 +118,11 @@ async function prepareProviderSocket(sockPath) {
   })
 }
 
-export async function startHost(
-  ctx,
-  { silentLogin, surfaceFactory, repo = process.env.TY_REPO || process.cwd() } = {},
-) {
-  await mkdir(home, { recursive: true, mode: 0o700 })
-  const info = await lstat(home)
-  if (!info.isDirectory() || info.uid !== process.getuid() || info.mode & 0o077)
-    throw Error('Private TY_HOME required')
+export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {}) {
+  const paths = await runtimePaths(repo)
   const read = async () => (await ctx.credentials.readRecord(key))?.payload || {}
-  const capture = new Capture(repo)
-  let surface
+  const capture = new Capture(paths.repo, paths.python)
+  let surface, summary
   async function configure(input) {
     const payload = validate(input)
     if (capture.active) throw Error()
@@ -165,7 +150,6 @@ export async function startHost(
       await configure({ base, account, password })
     },
   })
-  registerTool(ctx)
   // Private provider socket. The gateway never exposes these operations over HTTP.
   const server = net.createServer((socket) => {
     socket.on('error', () => {}).setTimeout(25000, () => socket.destroy())
@@ -194,64 +178,94 @@ export async function startHost(
   await prepareProviderSocket(sockPath)
   server.listen(sockPath)
   await once(server, 'listening')
-  await chmod(sockPath, 0o600)
-  const host = { read, saveToken, capture }
-  async function control(input, parent) {
-    if (input.op === 'configure') await configure(input)
-    const record = await read()
-    if (input.op === 'open' && record.base && !surface) {
-      const open = surfaceFactory || (process.env.TY_MODE === 'managed' ? openManaged : openProxy)
-      surface = await open(host, parent)
-    }
-    if (input.op === 'start') await capture.start(input.slug, sensitive(record))
-    if (input.op === 'stop') await capture.stop()
-    if (input.op === 'fill') await surface.fill()
-    return {
-      configured: !!record.base,
-      ready: !!record.token,
-      recording: !!capture.active,
-      origin: surface?.origin,
-      managed: !!surface && !surface.origin,
-    }
+  let gateway, tool, dispose
+  async function close() {
+    dispose?.()
+    server.close()
+    await Promise.all([gateway?.close(), surface?.close()])
   }
-  const dispose = ctx.webServer.register({
-    kind: 'exact',
-    path: '/__tingyun',
-    async handler(req, res, peer) {
-      res.setHeader('Cache-Control', 'no-store')
-      res.setHeader('Content-Type', 'application/json')
-      const parent = ctx.webServer.protocol + '//' + req.headers.host
-      const authRejected =
-        typeof ctx.connection?.requestRejection === 'function'
-          ? Boolean(ctx.connection.requestRejection(req))
-          : !peer
-      if (
-        authRejected ||
-        !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
-        !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host) ||
-        req.method !== 'POST' ||
-        req.headers.origin !== parent ||
-        req.headers['x-ty-control'] !== '1'
-      ) {
-        res.writeHead(403)
-        return res.end('{}')
+  try {
+    await chmod(sockPath, 0o600)
+    gateway = await startGateway(paths)
+    tool = registerTool(ctx, gateway)
+    const host = { read, saveToken, capture }
+    async function control(input, parent) {
+      if (input.op === 'configure') await configure(input)
+      const record = await read()
+      if (input.op === 'open' && record.base && !surface) {
+        const open = surfaceFactory || (process.env.TY_MODE === 'managed' ? openManaged : openProxy)
+        surface = await open(host, parent)
       }
-      try {
-        res.end(JSON.stringify(await control(JSON.parse((await readBody(req, 16384)).toString()), parent)))
-      } catch {
-        res.writeHead(400)
-        res.end('{}')
+      if (input.op === 'start') {
+        await capture.start(input.slug, sensitive(record))
+        summary = undefined
       }
-    },
-  })
-  return {
-    control,
-    async close() {
-      dispose()
-      server.close()
-      await unlink(sockPath).catch(() => {})
-      await surface?.close()
-    },
+      if (input.op === 'stop') summary = await capture.stop()
+      if (input.op === 'fill') await surface.fill()
+      let verified
+      if (input.op === 'verify') {
+        const result = await tool.execute({ command: 'status' }, { signal: AbortSignal.timeout(5000) })
+        verified = result.status === 'SUCCESS' && result.auth === 'CONFIGURED'
+      }
+      return {
+        verified,
+        gateway: await gateway.online(),
+        count: capture.active?.seq || 0,
+        summary,
+        configured: !!record.base,
+        ready: !!record.token,
+        recording: !!capture.active,
+        origin: surface?.origin,
+        managed: !!surface && !surface.origin,
+      }
+    }
+    dispose = ctx.webServer.register({
+      kind: 'exact',
+      path: '/__tingyun',
+      async handler(req, res, peer) {
+        res.setHeader('Cache-Control', 'no-store')
+        res.setHeader('Content-Type', 'application/json')
+        const parent = ctx.webServer.protocol + '//' + req.headers.host
+        const authRejected =
+          typeof ctx.connection?.requestRejection === 'function'
+            ? Boolean(ctx.connection.requestRejection(req))
+            : !peer
+        if (
+          authRejected ||
+          !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
+          !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host) ||
+          req.method !== 'POST' ||
+          req.headers.origin !== parent ||
+          req.headers['x-ty-control'] !== '1'
+        ) {
+          res.writeHead(403)
+          return res.end('{}')
+        }
+        let input
+        try {
+          input = JSON.parse((await readBody(req, 16384)).toString())
+          res.end(JSON.stringify(await control(input, parent)))
+        } catch (err) {
+          const errors = new Map([
+            ['fill', 'form'],
+            ['start', 'slug'],
+            ['stop', 'diff'],
+            ['verify', 'gateway'],
+            ['open', 'open'],
+          ])
+          res.writeHead(400)
+          res.end(
+            JSON.stringify({
+              error: err instanceof ControlError ? err.message : errors.get(input?.op) || 'failed',
+            }),
+          )
+        }
+      },
+    })
+    return { control, close }
+  } catch (err) {
+    await close()
+    throw err
   }
 }
 

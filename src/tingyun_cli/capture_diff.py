@@ -94,6 +94,7 @@ def report(folder, contracts):
         if not group:
             lines.append("无")
     (folder / "capture-diff.md").write_text("\n".join(lines) + "\n", encoding="utf8")
+    return {"unknown": len(unknown), "drift": len(drift), "writes": len(writes)}
 
 
 if __name__ == "__main__":
@@ -101,4 +102,4 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("--contracts", type=Path, default=Path("research/protocol/endpoint-contracts.yaml"))
     args = parser.parse_args()
-    report(args.folder, args.contracts)
+    print(json.dumps(report(args.folder, args.contracts)))

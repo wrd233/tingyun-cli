@@ -3,6 +3,15 @@ window.__ModuleLoader__.load({
   factory(require) {
     const { createElement: h, useState, useEffect, useRef } = require('react')
     const id = 'dsh-plugin-tingyun'
+    const errors = {
+      origin: '地址必须仅填 Origin，例如 https://apm.example.com',
+      gateway: '网关未就绪，请检查端口和密钥',
+      form: '未检测到表单，请手动登录',
+      slug: '请使用 1–48 位小写英文、数字和短横线，并检查录制目录权限',
+      diff: '录制或对比失败，请检查仓库及 Python 路径',
+      open: '页面打开失败，请检查地址、Chrome 和 Playwright',
+      failed: '操作失败，请检查本机配置和服务',
+    }
     function Panel() {
       const [state, set] = useState({})
       const [editing, edit] = useState(false)
@@ -15,24 +24,37 @@ window.__ModuleLoader__.load({
             headers: { 'X-Ty-Control': '1', 'Content-Type': 'application/json' },
             body: JSON.stringify({ op, ...params }),
           })
-          if (!res.ok) throw Error()
           const next = await res.json()
+          if (!res.ok) return warn(Object.hasOwn(errors, next.error) ? errors[next.error] : errors.failed)
           set(next)
           if (op !== 'status') warn('')
+          if (op === 'verify') warn(next.verified ? 'tingyun_read 已确认凭据配置' : '请先登录并触发业务请求')
           if (op === 'fill' && next.origin) frame.current?.contentWindow.postMessage('ty-fill', next.origin)
           if (op === 'configure') {
             edit(false)
             await send('open')
           }
         } catch {
-          warn('操作失败，请检查本机配置和服务')
+          warn(errors.failed)
         }
       }
       useEffect(() => {
         send('open')
-        const timer = setInterval(() => send('status'), 3000)
+        const timer = setInterval(() => send('status'), 1500)
         return () => clearInterval(timer)
       }, [])
+      useEffect(() => {
+        const receive = (e) => {
+          if (
+            e.source === frame.current?.contentWindow &&
+            e.origin === state.origin &&
+            e.data === 'ty-no-form'
+          )
+            warn(errors.form)
+        }
+        window.addEventListener('message', receive)
+        return () => window.removeEventListener('message', receive)
+      }, [state.origin])
       const btn = (label, onClick) =>
         h(
           'button',
@@ -49,7 +71,10 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { style: { padding: 8, display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' } },
+          h('strong', null, state.gateway ? '● 网关在线' : '○ 网关未就绪'),
+          h('span', null, state.recording ? '录制中 · ' + state.count + ' 条' : '未录制'),
           h('strong', null, state.ready ? '● 已捕获 Token' : '○ 待登录'),
+          btn('验证工具', () => send('verify')),
           btn('设置', () => edit(!editing)),
           btn('自动填账密', () => send('fill')),
           btn('刷新', () => {
@@ -62,6 +87,20 @@ window.__ModuleLoader__.load({
             if (slug) send('start', { slug })
           }),
         ),
+        state.summary &&
+          h(
+            'div',
+            { style: { padding: 8, overflowWrap: 'anywhere' } },
+            '捕获 ' +
+              state.summary.count +
+              ' 条 · 新接口 ' +
+              state.summary.unknown +
+              ' · 结构变化 ' +
+              state.summary.drift +
+              ' · 疑似 WRITE ' +
+              state.summary.writes,
+            h('div', null, state.summary.path),
+          ),
         error && h('p', { role: 'alert' }, error),
         (editing || state.configured === false) &&
           h(

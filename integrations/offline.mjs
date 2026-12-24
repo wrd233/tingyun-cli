@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { mkdtemp, readFile, writeFile, mkdir, symlink, readdir, rm } from 'node:fs/promises'
+import { playwrightPath } from './playwright.mjs'
+import { existsSync, realpathSync } from 'node:fs'
+import { cp, stat, mkdtemp, readFile, writeFile, mkdir, symlink, readdir, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { once } from 'node:events'
@@ -107,8 +109,8 @@ const procs = []
 let host,
   browser,
   logs = ''
-function launch(cmd, args) {
-  const child = spawn(cmd, args, { cwd: work, stdio: ['ignore', 'pipe', 'pipe'] })
+function launch(cmd, args, cwd = work) {
+  const child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
   procs.push(child)
   for (const stream of [child.stdout, child.stderr])
     stream.on('data', (chunk) => {
@@ -136,11 +138,12 @@ function check(text) {
 }
 
 try {
-  const { chromium } = createRequire(import.meta.url)(process.env.TY_PLAYWRIGHT || 'playwright')
+  const { chromium } = createRequire(import.meta.url)(playwrightPath())
   await mkdir(join(work, 'research'))
   await symlink(join(repo, 'research/protocol'), join(work, 'research/protocol'))
   await symlink(join(repo, 'src'), join(work, 'src'))
   Object.assign(process.env, {
+    DSH_TELEMETRY_DISABLED: '1',
     DSH_HOME: join(work, 'profile'),
     TY_HOME: home,
     TY_REPO: work,
@@ -151,17 +154,51 @@ try {
     TY_DSH_BIN: execFileSync('which', ['dsh'], { encoding: 'utf8' }).trim(),
     PYTHONPATH: join(repo, 'src'),
   })
-  for (const k of ['TINGYUN_AUTHORIZATION', 'TINGYUN_BASE_URL', 'DSH_WEB_URL', 'DEBUG']) delete process.env[k]
+  for (const k of ['TINGYUN_AUTHORIZATION', 'TINGYUN_BASE_URL', 'DSH_WEB_URL', 'DEBUG', 'TY_AUTO_GATEWAY'])
+    delete process.env[k]
   const gateway = 'http://127.0.0.1:' + process.env.TY_PORT
-  execFileSync('python3', ['-m', 'tingyun_cli.gateway', '--init'], { cwd: work })
-  const key = (await readFile(join(home, 'gateway.key'), 'utf8')).trim()
-  secrets.push(key)
-  launch('python3', ['-m', 'tingyun_cli.gateway'])
-  await until(() =>
+  const online = () =>
     fetch(gateway + '/healthz')
       .then((r) => r.ok)
-      .catch(() => false),
-  )
+      .catch(() => false)
+  const url = 'http://127.0.0.1:' + (await port())
+  let web, external
+  if (real) {
+    delete process.env.TY_REPO
+    delete process.env.TY_DSH_BIN
+    delete process.env.PYTHONPATH
+    const project = join(work, 'project')
+    await mkdir(project)
+    await cp(join(repo, 'integrations'), join(work, 'integrations'), {
+      recursive: true,
+      filter: (path) => !path.endsWith('.tgz') && !path.endsWith('node_modules'),
+    })
+    await mkdir(home, { mode: 0o700 })
+    await writeFile(join(home, 'runtime.json'), JSON.stringify({ extra: 123 }), { mode: 0o600 })
+    const install = join(work, 'integrations/dsh-plugin-tingyun/install')
+    for (let i = 0; i < 2; i++) {
+      check(execFileSync(install, ['web'], { cwd: project, stdio: 'pipe', encoding: 'utf8' }))
+    }
+    assert.equal(
+      (await readdir(join(work, 'integrations/dsh-plugin-tingyun'))).filter((f) => f.endsWith('.tgz')).length,
+      1,
+    )
+    const config = JSON.parse(await readFile(join(home, 'runtime.json'), 'utf8'))
+    assert.equal(config.repo, realpathSync(work))
+    assert.equal(config.extra, 123)
+    assert.ok(config.python.startsWith('/'))
+    assert.ok(!existsSync(join(home, 'gateway.key')))
+    web = launch('dsh', ['web', '--host', '127.0.0.1', '--port', new URL(url).port, '--no-open'], project)
+    await until(() => logs.match(/dsh web: http[^\s]+/))
+  } else {
+    if (managed) process.env.TY_AUTO_GATEWAY = '0'
+    external = launch('python3', ['-m', 'tingyun_cli.gateway'])
+  }
+  await until(online)
+  const key = (await readFile(join(home, 'gateway.key'), 'utf8')).trim()
+  secrets.push(key)
+  for (const file of ['', 'gateway.key', ...(real ? ['runtime.json'] : [])])
+    assert.equal((await stat(join(home, file))).mode & 0o777, file ? 0o600 : 0o700)
   const send = (data, auth = key, path = '/v1/command') =>
     fetch(gateway + path, {
       method: 'POST',
@@ -187,10 +224,6 @@ try {
   )
   let tool, record, flow, frame, stop
   if (real) {
-    execFileSync(join(repo, 'integrations/dsh-plugin-tingyun/install'), ['web'], { cwd: work, stdio: 'pipe' })
-    const url = 'http://127.0.0.1:' + (await port())
-    launch('dsh', ['web', '--host', '127.0.0.1', '--port', new URL(url).port, '--no-open'])
-    await until(() => logs.match(/dsh web: http[^\s]+/))
     assert.ok(
       [401, 403].includes(
         (
@@ -219,6 +252,11 @@ try {
       .first()
       .click()
     await page.getByText('听云 APM').first().click()
+    await page.getByText('● 网关在线').waitFor()
+    for (const [name, value] of Object.entries({ base: base + '/path', account, password }))
+      await page.locator('input[name=' + name + ']').fill(value)
+    await page.getByText('保存到 dsh 凭据并打开').click()
+    await page.getByText(/地址必须仅填 Origin/).waitFor()
     for (const [name, value] of Object.entries({ base, account, password }))
       await page.locator('input[name=' + name + ']').fill(value)
     await page.getByText('保存到 dsh 凭据并打开').click()
@@ -229,7 +267,13 @@ try {
     await page.getByText('⏹ 停止录制').waitFor()
     await page.getByText('自动填账密').click()
     stop = async () => {
+      await page.getByText('● 已捕获 Token').waitFor()
+      await page.getByText('录制中 · 5 条').waitFor()
+      await page.getByText('验证工具').click()
+      await page.getByText('tingyun_read 已确认凭据配置').waitFor()
       await page.getByText('⏹ 停止录制').click()
+      await page.getByText(/捕获 5 条 · 新接口 2 · 结构变化 [1-9] · 疑似 WRITE 1/).waitFor()
+      await page.getByText(/^research\/sources\/captures\/.*capture-diff.md$/).waitFor()
       await page.getByText('🔴 开始录制').waitFor()
     }
   } else {
@@ -353,13 +397,71 @@ try {
   assert.ok(diff.split('疑似 WRITE')[1].includes('POST /server-api/rule/delete'))
   await scan(join(work, 'runs'))
   await scan(captures)
+  if (real) {
+    await browser.close()
+    const exited = once(web, 'exit')
+    web.kill('SIGTERM')
+    await Promise.race([
+      exited,
+      wait(10000, undefined, { ref: false }).then(() => {
+        throw Error('dsh shutdown timeout')
+      }),
+    ])
+    await until(async () => !(await online()) && !existsSync(join(home, 'provider.sock')))
+    // Exercise launcher refresh and shutdown without creating a public tunnel.
+    const local = join(work, 'integrations/start-local')
+    const client = 'integrations/dsh-plugin-tingyun/client.js'
+    const updated = (await readFile(join(work, client), 'utf8')) + '\n// refresh fixture\n'
+    await writeFile(join(work, client), updated)
+    const bin = join(work, 'bin')
+    await mkdir(bin)
+    await writeFile(
+      join(bin, 'cloudflared'),
+      `#!/bin/sh
+[ "$1" = "--version" ] && exit 0
+[ "$*" = "tunnel --url ${gateway}" ] || exit 1
+trap 'touch "${work}/tunnel-stopped"; exit 0' TERM
+echo 'https://offline-test.trycloudflare.com' >&2
+while true; do sleep 0.1; done
+`,
+      { mode: 0o700 },
+    )
+    Object.assign(process.env, {
+      PATH: bin + ':' + process.env.PATH,
+      TY_WEB_PORT: await port(),
+      SSH_CONNECTION: 'offline',
+      TY_PROFILE: 'web',
+    })
+    assert.throws(() => execFileSync(local, ['--bind', '0.0.0.0'], { stdio: 'pipe' }))
+    const launcher = launch(local, ['--tunnel', 'cloudflared', '--managed'])
+    await until(() => logs.includes('https://offline-test.trycloudflare.com'))
+    assert.ok(await online())
+    assert.ok(
+      (await readFile(
+        join(process.env.DSH_HOME, 'profiles/web/node_modules/dsh-plugin-tingyun/client.js'),
+        'utf8',
+      )) === updated,
+    )
+    launcher.kill('SIGINT')
+    await until(() => launcher.exitCode !== null)
+    assert.equal(launcher.exitCode, 0)
+    assert.ok(existsSync(join(work, 'tunnel-stopped')))
+    assert.ok(!existsSync(join(home, 'provider.sock')))
+    assert.ok(!(await online()))
+  } else {
+    await host.close()
+    host = null
+    assert.ok(!existsSync(join(home, 'provider.sock')))
+    assert.equal(external.exitCode, null)
+    assert.ok(await online())
+  }
   assert.ok(!secrets.some((k) => logs.includes(k)))
   assert.ok(!logs.includes('entry did not activate'))
   console.log(
     managed
       ? 'PASS managed Playwright + gateway + capture + recovery'
       : real
-        ? 'PASS isolated dsh Web profile + iframe + gateway + capture'
+        ? 'PASS dsh Web outside repo + install/update + auto gateway + tingyun_read + capture + mock tunnel shutdown'
         : 'PASS fake host + real defineTool + browser + gateway + 401 recovery + capture',
   )
 } catch (err) {
