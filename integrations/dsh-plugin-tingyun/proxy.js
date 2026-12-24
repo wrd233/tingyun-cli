@@ -1,7 +1,7 @@
 import http from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { business } from './capture.js'
+import { credentialSource } from './capture.js'
 
 export async function readBody(req, max = 4194304) {
   const parts = []
@@ -19,6 +19,8 @@ export function sensitive(record, headers = {}) {
     record.account,
     record.password,
     record.token,
+    headers['x-csrf-token'],
+    headers['x-xsrf-token'],
     auth,
     auth.split(' ').at(-1),
     ...(headers.cookie || '').split(';').map((c) => c.trim().split('=').slice(1).join('=')),
@@ -130,14 +132,17 @@ export async function openProxy(host, parent) {
       if (req.headers[k]) headers[k] = req.headers[k]
     }
     if (req.headers.origin) headers.origin = base
-    const finish = host.capture.begin(
+    const xhr = req.headers['sec-fetch-dest'] === 'empty' ||
+      (!req.headers['sec-fetch-dest'] && req.headers['x-requested-with'] === 'XMLHttpRequest')
+    const finish = xhr ? host.capture.begin(
       req.method,
       url,
       headers['content-type'] || '',
       bytes.toString(),
       secrets,
-    )
+    ) : () => {}
     let status = 0,
+      type = '',
       text = ''
     try {
       const upstream = await fetch(url, {
@@ -148,7 +153,7 @@ export async function openProxy(host, parent) {
         signal: AbortSignal.timeout(30000),
       })
       status = upstream.status
-      const type = upstream.headers.get('content-type') || ''
+      type = upstream.headers.get('content-type') || ''
       let data = Buffer.from(await upstream.arrayBuffer())
       text = data.toString()
       const cookies = upstream.headers.getSetCookie()
@@ -166,7 +171,7 @@ export async function openProxy(host, parent) {
         res.setHeader('Location', origin + next.pathname + next.search + next.hash)
       }
       if (
-        business(url.pathname) &&
+        credentialSource(url.pathname) &&
         headers.authorization &&
         headers.authorization !== record.token &&
         status >= 200 &&
@@ -188,7 +193,7 @@ export async function openProxy(host, parent) {
       res.writeHead(status)
       res.end(data)
     } finally {
-      await finish(status, text)
+      await finish(status, text, type)
     }
   }
   return {

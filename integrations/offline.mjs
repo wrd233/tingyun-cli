@@ -71,6 +71,10 @@ const fake = http.createServer(async (req, res) => {
       await api('/server-api/new-metric?target='+tree.data[0].id)
       await api('/server-api/new-metric?target='+tree.data[0].id)
       await api('/server-api/rule/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:tree.data[0].id,token})})
+      await api('/trace-api/new-metric?access_token=forbidden-echo')
+      await api('/infra-api/download')
+      await api('/api/auth/login')
+      await api('/agent-api/keepalive')
       await api('/server-api/ping')
       await api('/server-api/ui.js')
       document.querySelector('output').textContent='done'
@@ -90,6 +94,15 @@ const fake = http.createServer(async (req, res) => {
     return json({ code: 'AUTH_EXPIRED' }, 401)
   }
   if (req.headers.cookie?.includes(cookie)) receivedCookie = true
+  if (path === '/infra-api/download') {
+    res.setHeader('Content-Type', 'text/html')
+    return res.end('<html>ignored</html>')
+  }
+  if (path === '/trace-api/new-metric')
+    return json({
+      nested: [{ password: 'discard-me', echo: 'forbidden-echo', note: 'token%3Dhidden-key' }],
+      headers: [{ name: 'Authorization', value: 'hidden-header' }, ['Cookie', 'hidden-pair']],
+    })
   if (path === tree) {
     trees++
     return json({
@@ -268,11 +281,11 @@ try {
     await page.getByText('自动填账密').click()
     stop = async () => {
       await page.getByText('● 已捕获 Token').waitFor()
-      await page.getByText('录制中 · 5 条').waitFor()
+      await page.getByText('录制中 · 6 条').waitFor()
       await page.getByText('验证工具').click()
       await page.getByText('tingyun_read 已确认凭据配置').waitFor()
       await page.getByText('⏹ 停止录制').click()
-      await page.getByText(/捕获 5 条 · 新接口 2 · 结构变化 [1-9] · 疑似 WRITE 1/).waitFor()
+      await page.getByText(/捕获 6 条 · 新接口 3 · 结构变化 [1-9] · 疑似 WRITE 1/).waitFor()
       await page.getByText(/^research\/sources\/captures\/.*capture-diff.md$/).waitFor()
       await page.getByText('🔴 开始录制').waitFor()
     }
@@ -346,10 +359,14 @@ try {
   }
   assert.equal((await call('status')).auth, 'CONFIGURED')
   const run = await call('discover', { query: 'orders' })
-  const shown = await call('run show', { run_id: run.run_id })
+  assert.equal(run.artifact_summary[0].item_count, 1)
+  const shown = await call('run show', { run_id: run.run_id, item_preview: 20, offset: 0, sort: 'default' })
   const from = shown.artifacts[0].preview[0].ref
-  await call('item show', { from })
-  await call('can', { from })
+  const compact = await call('item show', { from })
+  const full = await call('item show', { from, with_transitions: true })
+  const can = await call('can', { from })
+  assert.deepEqual(full.transitions, can.transitions)
+  assert.deepEqual(compact.available_transition_ids, can.transitions.map(t => t.transition_id))
   await call('collect', { from, time_context: 'last_30m' })
   await call('run recent')
   const smoke = await promisify(execFile)(join(repo, 'integrations/gateway/gateway'), ['check'], {
@@ -357,7 +374,7 @@ try {
   })
   check(smoke.stdout + smoke.stderr)
   assert.ok(smoke.stdout.includes('collect 200 SUCCESS'))
-  await call('source', { recipe: 'alarm-events', time_context: 'last_30m' })
+  await call('source', { recipe: 'alarm-events', time_context: 'last_30m', page: 2 })
   if (!real) {
     assert.ok(record.payload.token === token)
     await assert.rejects(
@@ -388,7 +405,7 @@ try {
   }
   const captures = join(work, 'research/sources/captures')
   const folder = join(captures, (await readdir(captures))[0])
-  assert.equal((await readdir(folder)).filter((f) => f.endsWith('-request.json')).length, 5)
+  assert.equal((await readdir(folder)).filter((f) => f.endsWith('-request.json')).length, 6)
   assert.ok((await readFile(join(folder, 'routes.json'), 'utf8')).includes('instances'))
   const diff = await readFile(join(folder, 'capture-diff.md'), 'utf8')
   assert.ok(diff.includes('query.extra') && diff.includes('response_body.echo'))
@@ -396,6 +413,9 @@ try {
   assert.equal(diff.match(/GET \/server-api\/new-metric/g)?.length, 1)
   assert.ok(diff.split('疑似 WRITE')[1].includes('POST /server-api/rule/delete'))
   await scan(join(work, 'runs'))
+  assert.ok(diff.includes('GET /trace-api/new-metric'))
+  for (const file of await readdir(folder))
+    assert.doesNotMatch(await readFile(join(folder, file), 'utf8'), /forbidden-echo|discard-me|hidden-key|hidden-header|hidden-pair/)
   await scan(captures)
   if (real) {
     await browser.close()

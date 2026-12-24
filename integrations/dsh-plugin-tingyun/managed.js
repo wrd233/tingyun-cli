@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { business } from './capture.js'
+import { business, credentialSource } from './capture.js'
 import { sensitive } from './proxy.js'
 
 // Optional local Chromium surface. No persistent profile, HAR or browser tracing.
@@ -26,7 +26,7 @@ export async function attachManaged(host, page, close) {
   })
   page.on('request', (request) => {
     const url = new URL(request.url())
-    if (url.origin !== base || !business(url.pathname)) return
+    if (!['xhr', 'fetch'].includes(request.resourceType()) || url.origin !== base || !business(url.pathname)) return
     pending.set(
       request,
       (async () => {
@@ -49,19 +49,21 @@ export async function attachManaged(host, page, close) {
     pending.delete(request)
     const { finish, token, secrets } = await task
     let status = 0,
+      type = '',
       text = ''
     try {
       const res = await request.response()
       if (res) {
         for (const line of await res.headerValues('set-cookie'))
           secrets.push(line.split(';')[0].split('=').slice(1).join('='))
+        type = res.headers()['content-type'] || ''
         text = await res.text()
         status = res.status()
       }
-      if (token && status >= 200 && status < 300 && !text.includes('AUTH_EXPIRED'))
+      if (token && credentialSource(new URL(request.url()).pathname) && status >= 200 && status < 300 && !text.includes('AUTH_EXPIRED'))
         await host.saveToken(base, token)
     } finally {
-      await finish(status, text)
+      await finish(status, text, type)
     }
   }
   for (const event of ['requestfinished', 'requestfailed']) page.on(event, (r) => complete(r).catch(() => {}))

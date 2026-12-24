@@ -2,7 +2,7 @@
 
 > Generated from the four canonical files in `research/protocol/`; do not edit by hand.
 
-Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **50**; workflows: **5**; gaps: **18**.
+Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **50**; workflows: **5**; gaps: **20**.
 
 ## Capability maturity and Runtime status
 
@@ -19,7 +19,7 @@ Health: **PASS**. Endpoints: **401**; variants: **443**; capabilities: **50**; w
 | `list_business_systems` | VERIFIED | NOT_PROMOTED | 1 | 1 |
 | `list_component_operations` | PARTIALLY_VERIFIED | RESEARCH_ONLY | 1 | 1 |
 | `list_external_calls` | VERIFIED | ADVANCED_READ_ONLY | 1 | 0 |
-| `list_recent_requests` | VERIFIED | ADVANCED_READ_ONLY | 1 | 0 |
+| `list_recent_requests` | VERIFIED | ADVANCED_READ_ONLY | 1 | 2 |
 | `list_request_overview_candidates` | VERIFIED | NOT_PROMOTED | 2 | 0 |
 | `list_service_interfaces` | PARTIALLY_VERIFIED | NOT_PROMOTED | 1 | 0 |
 | `list_trace_exceptions` | VERIFIED | ADVANCED_READ_ONLY | 3 | 1 |

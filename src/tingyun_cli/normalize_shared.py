@@ -7,6 +7,8 @@ from .normalize_trace import _trace_sample_from_source
 def _rows_items(kind, rows, source, run_id, raw_ref):
     items = []
     for index, row in enumerate(rows, 1):
+        if kind == "error_smart_exceptions":
+            row = {key: None if value == "NULL" else value for key, value in row.items()}
         item = {
             "item_ref": f"{kind}-{index:04d}",
             "item_type": kind,

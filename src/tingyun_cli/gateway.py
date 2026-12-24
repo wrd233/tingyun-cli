@@ -22,9 +22,9 @@ from .transitions import source_runtime_capabilities
 
 FIELDS = {
     "status": (), "discover": ("query",), "run recent": ("limit", "run_type", "status", "since"),
-    "run show": ("run_id", "item_preview"), "item show": ("from",), "can": ("from",),
+    "run show": ("run_id", "item_preview", "offset", "sort"), "item show": ("from", "with_transitions"), "can": ("from",),
     "collect": ("from", "time_context"), "investigate": ("from", "action"),
-    "source": ("recipe", "from", "time_context", "event_type", "chart", "ranking", "error_name"),
+    "source": ("recipe", "from", "time_context", "event_type", "page", "chart", "ranking", "error_name"),
 }
 
 
@@ -53,8 +53,17 @@ def command_args(data):
     for key, value in data.items():
         if key in {"command", "run_id", "recipe"}:
             continue
-        if key in {"limit", "item_preview"}:
-            if type(value) is not int or not 1 <= value <= (10 if key == "item_preview" else 20):
+        if key == "with_transitions":
+            if type(value) is not bool:
+                raise ValueError
+            if value:
+                argv.append("--with-transitions")
+            continue
+        if key == "offset":
+            if type(value) is not int or value < 0:
+                raise ValueError
+        elif key in {"limit", "item_preview", "page"}:
+            if type(value) is not int or not 1 <= value <= 20:
                 raise ValueError
         elif not isinstance(value, str) or not 0 < len(value) <= 512 or not value.isprintable():
             raise ValueError

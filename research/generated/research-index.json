@@ -10,7 +10,7 @@
     },
     {
       "path": "gaps-and-conflicts.md",
-      "sha256": "447b9f07f9530561f4ea1fdfc12d7cb99516006ced68886d30f23f75d0c7d3a4"
+      "sha256": "57b3becb2b0981d14af4cd0377e67e0d444a780dfbaea8cc27228b3e8490b6fd"
     },
     {
       "path": "tingyun-capability-protocol.md",
@@ -289,7 +289,10 @@
         "ep_post_server_api_webaction_list_throughtlist"
       ],
       "fingerprint": "ac97e1a7e91140f3a3f759a9cef4f4c01f51a29f6b185a91c018ff0265aa3c31",
-      "gap_ids": [],
+      "gap_ids": [
+        "gap_recent_requests_error_empty",
+        "gap_recent_requests_request_type"
+      ],
       "id": "list_recent_requests",
       "runtime_promotions": [
         {
@@ -1301,8 +1304,8 @@
       "VERIFIED": 202
     },
     "gap_status": {
-      "CLOSED": 1,
-      "OPEN": 16,
+      "CLOSED": 2,
+      "OPEN": 17,
       "SPLIT": 1
     },
     "runtime_status": {
@@ -3933,7 +3936,9 @@
       "access": "READ",
       "capability_ids": [],
       "fingerprint": "75448721b1e7461127afa64ba4182fa9cac4e40c4da9838877329741ba2a85a2",
-      "gap_ids": [],
+      "gap_ids": [
+        "gap_application_instances_http_500"
+      ],
       "id": "ep_post_server_api_application_instance_select",
       "method": "POST",
       "path": "/server-api/application/instance/select",
@@ -6313,7 +6318,9 @@
         "list_recent_requests"
       ],
       "fingerprint": "3c7b65ad2b2efd7650333d90805e0ef93eea9b3a70f154a95d181eb2bf611915",
-      "gap_ids": [],
+      "gap_ids": [
+        "gap_recent_requests_error_empty"
+      ],
       "id": "ep_post_server_api_webaction_list_errorlist",
       "method": "POST",
       "path": "/server-api/webaction/list/errorList",
@@ -6364,7 +6371,9 @@
         "list_recent_requests"
       ],
       "fingerprint": "4aeb50666de1368c8ec14e1a14d746ebfc7d0816798af5b3225e382ab5a54af4",
-      "gap_ids": [],
+      "gap_ids": [
+        "gap_recent_requests_request_type"
+      ],
       "id": "ep_post_server_api_webaction_list_responselist",
       "method": "POST",
       "path": "/server-api/webaction/list/responseList",
@@ -6381,7 +6390,9 @@
         "list_recent_requests"
       ],
       "fingerprint": "1599d725248b34c983deb6bf8a01b444d81ad50dcd785d2e4a4d1e3cf8af7060",
-      "gap_ids": [],
+      "gap_ids": [
+        "gap_recent_requests_request_type"
+      ],
       "id": "ep_post_server_api_webaction_list_throughtlist",
       "method": "POST",
       "path": "/server-api/webaction/list/throughtList",
@@ -7613,12 +7624,13 @@
         "read_application_overview"
       ],
       "endpoint_ids": [
+        "ep_post_server_api_application_instance_select",
         "ep_post_server_api_graph_information"
       ],
-      "fingerprint": "d57119b98564c142bcd21b5f7bdc6579640a3e89af42b84a9401db665c396a0a",
+      "fingerprint": "1e0a84830cb9fe7874e340dfed7a5c55969560b30db5127add35ae753c8ed710",
       "id": "gap_application_instances_http_500",
-      "status": "OPEN",
-      "title": "application-instances 同形请求 HTTP 500",
+      "status": "CLOSED",
+      "title": "CLOSED — RESOLVED / SUPERSEDED，实例列表已改用 instance/select",
       "workflow_ids": [
         "alarm_driven_investigation_reliability"
       ]
@@ -7769,6 +7781,33 @@
         "alarm_to_trace",
         "trace_search_to_detail"
       ]
+    },
+    {
+      "capability_ids": [
+        "list_recent_requests"
+      ],
+      "endpoint_ids": [
+        "ep_post_server_api_webaction_list_errorlist"
+      ],
+      "fingerprint": "2d51f2047c0230db4bf317c5fb66681acf34a0f47e01913932801a1c34ee71e3",
+      "id": "gap_recent_requests_error_empty",
+      "status": "OPEN",
+      "title": "OPEN — 错误排名为空但同期存在错误",
+      "workflow_ids": []
+    },
+    {
+      "capability_ids": [
+        "list_recent_requests"
+      ],
+      "endpoint_ids": [
+        "ep_post_server_api_webaction_list_responselist",
+        "ep_post_server_api_webaction_list_throughtlist"
+      ],
+      "fingerprint": "5fd6da2dfae52db4876f4458721e2b225d52ed39d97406aa86e61b02a5e08ef9",
+      "id": "gap_recent_requests_request_type",
+      "status": "OPEN",
+      "title": "OPEN — 排名候选缺 requestType",
+      "workflow_ids": []
     },
     {
       "capability_ids": [
@@ -8461,7 +8500,7 @@
   "summary": {
     "capability_count": 50,
     "endpoint_count": 401,
-    "gap_count": 18,
+    "gap_count": 20,
     "runtime_promotion_count": 39,
     "variant_count": 443,
     "workflow_count": 5

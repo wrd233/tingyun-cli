@@ -63,7 +63,11 @@ def report(folder, contracts):
     for file in sorted(folder.glob("LIVE-*-request.json"), key=lambda f: int(f.name.split("-")[1])):
         req = json.loads(file.read_text())
         res = json.loads(file.with_name(file.name.replace("-request", "-response")).read_text())
-        key = (req["method"], req["path"])
+        # Group by the complete origin-relative path, including unfamiliar API namespaces.
+        path = req["path"]
+        if not path.startswith("/") or path.startswith("//") or "?" in path or "#" in path:
+            raise ValueError("expected origin-relative capture path without query or fragment")
+        key = (req["method"].upper(), path)
         name = " ".join(key)
         ep = endpoints.get(key)
         if not ep:

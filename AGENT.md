@@ -4,7 +4,7 @@
 
 1. 用 `tingyun status` 确认本地配置状态；它不会访问服务端或显示凭据。
 2. 用 Acquire 命令获取 Evidence：`discover`、`collect`、`investigate`、按需 `source`。
-3. 用 `run recent` / `run show` 查看 Run，用 `item show --from ...` 查看对象，用 `can --from ...` 查看当前 Runtime Transition。
+3. 用 `run recent` / `run show` 查看 Run，用 `item show --from ...` 查看对象和可执行 ID，按需加 `--with-transitions` 展开，用 `can --from ...` 查看当前 Runtime Transition。
 4. 只在需要深度审计时直接打开 `evidence/*.json` 或 `raw/*.json`。
 
 默认心智模型只有三类：Acquire、Read / Navigate、Optional Deterministic Local Tools。不要先学习内部 Core/Advanced/Depth/Workflow/Composition/Model 分层。
@@ -47,7 +47,7 @@ Core Evidence 不足，且当前 Item 的 Transition Contract 明确允许时，
 - trace exceptions/stack/SQL 只接受 Call Tree 当前 Run 声明的 exact `trace_tree_node`。
 - Call Tree 的 `totalTime` / `exclTime` 以毫秒事实投影，`exclRatio` 以 percent 投影；它们不等同于瓶颈或根因判断。
 - `alarm_detail` 仅在 target key 为 `$$application_instance` 时提供 instance identity；不得从 display name 或其他 target 类型猜测。
-- response ranking 的已验证 lineage 可继续 Trace；error/throughput ranking 不继承该证明。
+- response ranking 仅在身份完整且 can 允许时可继续 Trace。2026-12-24 样本缺 requestType。error/throughput ranking 不继承该证明，error 排名为空也不能排除同期错误。
 - `alarm-events` 等少数全局入口仍是显式有界 recipe，不创建通用搜索器。
 
 完整 Transition 参考见 `docs/reference/transitions.md`，source 参数参考见 `docs/reference/source-commands.md`；四条调查骨架见 `docs/golden-chains/`。

@@ -87,6 +87,11 @@ def _topology_artifact(result: ExecutionResult, scope: Dict[str, Any], time_cont
     response = result.response or {}
     data = response.get("data") if isinstance(response.get("data"), dict) else {}
     nodes = data.get("nodes") or data.get("nodeList") or data.get("nodeDataArray") or []
+    nodes = [
+        {**node, "info": {**node["info"], "health": None}}
+        if isinstance(node, dict) and isinstance(node.get("info"), dict) and node["info"].get("health") == -1
+        else node for node in nodes
+    ]
     edges = data.get("edges") or data.get("lines") or data.get("linkeDataArray") or []
     no_data = data.get("noData")
     has_content = bool(nodes or edges)

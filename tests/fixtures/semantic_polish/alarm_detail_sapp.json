@@ -1,0 +1,14 @@
+{
+  "code": 200,
+  "data": {
+    "id": "alarm-app",
+    "target": {"key": "$$sapp", "value": "app-2", "valueText": "example-app"},
+    "parentGroup": [{"key": "$biz_system_id", "value": "biz-1"}],
+    "policyId": "policy-1", "policyCheckMode": 1, "product": "$$apm",
+    "alarmEventItems": [
+      {"eventTraceId": "last", "alarmEventDetails": [
+        {"metric": "action_error_ratio", "codeIndex": "B", "currentValue": 0.9966, "threshold": 0.8}
+      ]}
+    ]
+  }
+}

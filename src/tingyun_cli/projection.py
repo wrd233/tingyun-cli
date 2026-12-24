@@ -56,6 +56,11 @@ def display_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
     semantic_kind = item.get("semantic_kind")
     if semantic_kind not in (None, ""):
         display["semantic_kind"] = str(semantic_kind)
+    if item.get("kind") == "alarm_detail":
+        metric = (item.get("wire_identity") or {}).get("metric")
+        display["has_metric"] = bool(metric)
+        if metric:
+            display["metric"] = metric
     return sanitize_projection(display)
 
 
@@ -97,6 +102,9 @@ def facts_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
         "trace_detail_url",
     }
     values = {key: value for key, value in item.items() if key not in excluded}
+    if kind == "trace_exception":
+        values["exception_class"] = item.get("identity", {}).get("exception_class")
+        values.pop("wire_signal", None)
     return bounded_projection(values)
 
 
@@ -154,7 +162,7 @@ def _bounded(value: Any, *, depth: int) -> Any:
     if depth >= 5:
         return {"truncated": True}
     if isinstance(value, Mapping):
-        keys = sorted(value, key=str)
+        keys = sorted((k for k in value if str(k).lower() != "tooltip"), key=str)
         selected = keys[:24]
         result = {str(key): _bounded(value[key], depth=depth + 1) for key in selected}
         if len(keys) > len(selected):

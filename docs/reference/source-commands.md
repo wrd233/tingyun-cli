@@ -18,7 +18,7 @@ They cannot be mixed. Each command also requires `--time-context`.
 
 ## Global bounded recipes
 
-- `alarm-events` (`--event-type`)
+- `alarm-events` (`--event-type`, `--page` 1–20, default 1, 10 rows per request)
 - `alarm-rules`
 - `alarm-config-catalog`
 - `alarm-summary` (`--chart trigger|count`)

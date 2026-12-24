@@ -201,11 +201,20 @@ def _capability_for_kind(kind: str) -> str:
     }.get(kind, kind)
 
 
-def _receipt(command: str, status: str, run_id: str, manifest_path: Path) -> Dict[str, Any]:
+def _receipt(command: str, status: str, run_id: str, manifest_path: Path, artifacts=None) -> Dict[str, Any]:
     return {
         "schema_version": 1,
         "command": command,
         "status": status,
         "run_id": run_id,
         "manifest_path": str(manifest_path),
+        "artifact_summary": [
+            {
+                "name": filename.removesuffix(".json"),
+                "status": artifact["status"],
+                "item_count": len(artifact["data"].get("items", [])),
+                "reason_code": (artifact.get("error") or {}).get("reason_code") or artifact["data"].get("reason_code"),
+            }
+            for filename, artifact in (artifacts or {}).items()
+        ],
     }

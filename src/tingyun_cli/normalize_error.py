@@ -64,7 +64,9 @@ def _error_traces(rows, source, run_id, raw_ref):
         }
         apply_action_contracts(item)
         items.append(item)
-    return items, {"item_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
+    guids = [item["identity"]["trace_guid"] for item in items if item["identity"]["trace_guid"]]
+    distinct = len(set(guids))
+    return items, {"distinct_trace_guid_count": distinct, "duplicate_count": len(guids) - distinct, "item_count": len(items), "completeness": "BOUNDED" if items else "EMPTY"}
 
 
 def _error_url_from_message(message: str) -> Optional[str]:
@@ -77,12 +79,23 @@ def _error_url_from_message(message: str) -> Optional[str]:
     return match.group(0) if match else None
 
 
+def _caused_by(stack):
+    lines = stack.splitlines() if isinstance(stack, str) else stack
+    if isinstance(lines, list):
+        for line in reversed(lines):
+            if isinstance(line, str):
+                match = re.match(r"\s*caused by:?\s+(.+)", line, re.I)
+                if match:
+                    return match.group(1)[:256]
+    return None
+
+
 def _exceptions(rows, source, run_id, raw_ref):
     items = []
     for index, row in enumerate(rows, 1):
-        exception_class = row.get("exceptionClass") or row.get("exception_class") or row.get("class") or row.get("type")
+        exception_class = row.get("exceptionClass") or row.get("exception_class") or row.get("class") or row.get("type") or row.get("name")
         observed_time = {"timestamp_epoch_ms": source["query_timestamp"]}
-        items.append({"item_ref": f"trace-exception-{index:04d}", "item_type": "trace_exception", "kind": "trace_exception", "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "trace_node", "trace_id": source["trace_id"], "tree_id": source["tree_id"]}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "trace_id": source["trace_id"], "tree_id": source["tree_id"], "query_timestamp": source["query_timestamp"], "exception_class": exception_class}, "observed_time": observed_time, "trace_sample": _trace_sample_from_source(source, source["trace_id"], observed_time), "message": row.get("message") or row.get("errorMessage") or row.get("msg"), "stack": row.get("stack") or [], "signal_type": classify_exception_signal(row), "wire_signal": dict(row), "available_actions": []})
+        items.append({"item_ref": f"trace-exception-{index:04d}", "item_type": "trace_exception", "kind": "trace_exception", "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "trace_node", "trace_id": source["trace_id"], "tree_id": source["tree_id"]}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "trace_id": source["trace_id"], "tree_id": source["tree_id"], "query_timestamp": source["query_timestamp"], "exception_class": exception_class}, "observed_time": observed_time, "trace_sample": _trace_sample_from_source(source, source["trace_id"], observed_time), "message": row.get("message") or row.get("errorMessage") or row.get("msg"), "stack": row.get("stack") or [], "signal_type": classify_exception_signal(row), "caused_by": _caused_by(row.get("stack")), "wire_signal": dict(row), "available_actions": []})
     return items
 
 

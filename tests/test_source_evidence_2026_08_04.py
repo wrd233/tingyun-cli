@@ -151,6 +151,7 @@ def test_alarm_detail_summary_consumes_capture_verified_nested_event_shape():
         "metric": "jvm_mem_utilization",
         "code_index": "A",
         "threshold": 0.6,
+        "value_scale": "RAW_UNSPECIFIED",
         "observed_value": 0.6378,
         "policy_id": 135,
         "policy_check_mode": 1,

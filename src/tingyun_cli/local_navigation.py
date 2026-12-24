@@ -48,7 +48,7 @@ def recent_runs(
     since_value = _parse_utc_timestamp(since, reason_code="INVALID_SINCE") if since else None
     if not index_path.exists():
         warnings.extend(_unindexed_run_warnings(Path(data_root), set()))
-        return _local_result("run recent", runs=[], warnings=warnings)
+        return _local_result("run recent", runs=[], warnings=_recent_warnings(warnings))
 
     for line_number, line in enumerate(index_path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         if not line.strip():
@@ -84,12 +84,21 @@ def recent_runs(
             warnings.append({"reason_code": "UNSAFE_INDEX_RUN_REF", "line": line_number})
 
     warnings.extend(_unindexed_run_warnings(Path(data_root), indexed_run_ids))
-    return _local_result("run recent", runs=list(reversed(entries[-limit:])), warnings=warnings)
+    return _local_result("run recent", runs=list(reversed(entries[-limit:])), warnings=_recent_warnings(warnings))
 
 
-def show_run(data_root: Path, run_id: str, *, item_preview: int = 3) -> Dict[str, Any]:
+def _recent_warnings(warnings):
+    for code in ("INDEX_PATH_MISMATCH", "UNINDEXED_RUN_DIRECTORY"):
+        matches = [w for w in warnings if w["reason_code"] == code]
+        if len(matches) > 1:
+            warnings = [w for w in warnings if w["reason_code"] != code]
+            warnings.append({"reason_code": code, "count": len(matches), "examples": matches[:5]})
+    return warnings
+
+
+def show_run(data_root: Path, run_id: str, *, item_preview: int = 3, offset: int = 0, sort: str = "default") -> Dict[str, Any]:
     try:
-        catalog = catalog_run(data_root, run_id, preview_limit=item_preview)
+        catalog = catalog_run(data_root, run_id, preview_limit=item_preview, offset=offset, sort=sort)
     except ItemCatalogError as exc:
         raise LocalNavigationError(exc.reason_code, str(exc)) from exc
     run_path = catalog["run_path"]
@@ -132,15 +141,25 @@ def show_run(data_root: Path, run_id: str, *, item_preview: int = 3) -> Dict[str
         },
         "runtime_version": __version__,
         "transition_contract_version": TRANSITION_CONTRACT_VERSION,
+        "offset": offset, "sort": sort,
         "artifacts": catalog["artifacts"],
         "warnings": warnings,
         "actual_request_count": 0,
     })
 
 
-def show_item(data_root: Path, typed_ref: str) -> Dict[str, Any]:
+def show_item(data_root: Path, typed_ref: str, *, with_transitions: bool = False) -> Dict[str, Any]:
     ref, item, artifact, evidence_ref, manifest = resolve_item(data_root, typed_ref)
     projection = evaluate_item_transitions(item, str(ref))
+    if not with_transitions:
+        projection = {
+            "transition_policy": projection["transition_policy"],
+            "available_transition_ids": [row["transition_id"] for row in projection["transitions"]],
+            "blocked_transition_count": len(projection["blocked_transitions"]),
+        }
+    identity = dict(item.get("wire_identity") or {})
+    if isinstance(identity.get("eventItems"), list):
+        identity["eventItems"] = {"count": len(identity["eventItems"])}
     requested_time_context = (
         item.get("requested_time_context")
         or artifact.get("requested_time_context")
@@ -153,7 +172,7 @@ def show_item(data_root: Path, typed_ref: str) -> Dict[str, Any]:
         "status": "SUCCESS",
         "ref": str(ref),
         "kind": item.get("kind") or item.get("item_type"),
-        "identity": bounded_projection(item.get("wire_identity", {})),
+        "identity": bounded_projection(identity),
         "display": display_for_item(item),
         "facts": facts_for_item(item),
         "lineage": bounded_projection(_source_lineage(item, artifact, manifest, ref)),

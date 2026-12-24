@@ -468,7 +468,7 @@ def test_item_show_is_a_secret_safe_node_view_using_the_same_transition_projecti
     )
     ref = f"{run_id}/item-0001"
 
-    shown = _run_cli(["--data-root", str(tmp_path), "item", "show", "--from", ref])
+    shown = _run_cli(["--data-root", str(tmp_path), "item", "show", "--with-transitions", "--from", ref])
     projected = _run_cli(["--data-root", str(tmp_path), "can", "--from", ref])
 
     assert shown["schema_version"] == 2

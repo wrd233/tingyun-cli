@@ -330,17 +330,28 @@ validation task:
 - related_capabilities: `list_alarm_events`, `read_alarm_event_detail`
 - related_endpoints: `ep_post_nalarm_api_event_read`
 
-## gap_application_instances_http_500: application-instances 同形请求 HTTP 500
+## gap_application_instances_http_500: CLOSED — RESOLVED / SUPERSEDED，实例列表已改用 instance/select
 
-- 已知事实：Observed 请求是 POST `/server-api/graph/information` form body，字段为 `bizSystemId/applicationId/timePeriod/endTime/lang`；当前 CLI request shape 与其完全一致。该请求返回 HTTP 500。
-- 缺失证据：不存在一个有证据支持的修正字段、scope、endpoint 或 body kind，也没有当前可用只读凭据。
-- 对能力影响：实例 Source 的 Live 合同保持 unresolved；HTTP 500 不能解释为无实例、无指标或权限不足。离线 normalization 和 composition 仍可验证。
-- 下一次 Capture 要补什么：先从浏览器成功实例页获取同环境 exact request contract；只有合同出现明确差异后才执行一次 focused READ。
-- 成功判定条件：修正合同得到非错误业务响应并保存 instance item shape。
-- 禁止假设：不得重复相同失败请求，不得更换未证明 endpoint，不得从 HTTP 500 推断空数据或权限原因。
+2026-12-24 ETMS 真机审计 E38、E39、E60 中，当前 `application-instances` 通过 `POST /server-api/application/instance/select` 取得 3/3 HTTP 200，三个应用分别返回 2、2、1 条实例。历史 `POST /server-api/graph/information` 的 500 记录保留，旧接口本次未复测。实例全量性仍未知。
+
 - related_capabilities:
   - `read_application_overview`
 - related_endpoints:
+  - `ep_post_server_api_application_instance_select`
   - `ep_post_server_api_graph_information`
 - related_recipes:
   - `alarm_driven_investigation_reliability`
+
+## gap_recent_requests_request_type: OPEN — 排名候选缺 requestType
+
+2026-12-24 E08、E10 的 response 与 throughput 各三条候选缺 `requestType`，继续 Trace 受 `ACTION_IDENTITY_INCOMPLETE` 阻断。待录制排名页选中行到 Trace 的完整请求和响应，核对身份来源。不得借用 collect 或错误入口的 actionType。
+
+- related_capabilities: `list_recent_requests`
+- related_endpoints: `ep_post_server_api_webaction_list_responselist`, `ep_post_server_api_webaction_list_throughtlist`
+
+## gap_recent_requests_error_empty: OPEN — 错误排名为空但同期存在错误
+
+2026-12-24 E09 的 error 排名为空，同期 E03 有两个错误率尖峰，E16 有两次错误，E18 有两个不同 traceGuid。EMPTY 只描述该次排名。下一轮固定同一精确窗口，录制 UI 排名与错误列表的筛选、请求及响应，确认口径差异后再调整。
+
+- related_capabilities: `list_recent_requests`
+- related_endpoints: `ep_post_server_api_webaction_list_errorlist`

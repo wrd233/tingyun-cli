@@ -70,7 +70,9 @@ TY_REF='替换为上一步明确选中的run-id/item-ref' python3 integrations/g
 
 ### 录制登录后的实例页
 
-在登录页先点「🔴 开始录制」，场景名填 `login-instances`，登录后只打开一个已确认应用的实例列表，再点「⏹ 停止录制」。已登录时可在下一次正常登录前开始。录制跳过登录交换本身、静态资源和常见心跳，保留脱敏业务请求响应对与相对页面路由。对比 `/server-api/application/instance/select` 的参数、HTTP 与业务状态，重点看 applicationId、bizSystemId、时间窗及 data.content。历史 500 仍待证实，勿自动重放失败请求。
+录制器按配置同源筛选 XHR/Fetch，支持 trace-api、topo-api、infra-api、agent-api、api 等新前缀。排除静态、登录认证、验证码、心跳及轮询，只保存可解析的 JSON 或表单响应对。请求头不落盘，敏感字段与已知凭据在写入前过滤。未知接口按方法和完整路径归类，疑似写操作只在 diff 标注，不扩展运行时白名单。采集回执可直接查看 artifact_summary。
+
+在登录页先点「🔴 开始录制」，场景名填 `login-instances`，登录后只打开一个已确认应用的实例列表，再点「⏹ 停止录制」。已登录时可在下一次正常登录前开始。录制跳过登录交换本身、静态资源和常见心跳，保留脱敏业务请求响应对与相对页面路由。对比 `/server-api/application/instance/select` 的参数、HTTP 与业务状态，重点看 applicationId、bizSystemId、时间窗及 data.content。2026-12-24 此接口实测 3/3 HTTP 200，旧 graph/information 的 500 已单独归档，勿自动重放失败请求。
 
 录制时侧栏实时显示请求数，停止后显示总条数、按方法和路径去重的新接口、结构变化、疑似 WRITE 数和报告路径。结果在 `research/sources/captures/<timestamp>-login-instances/`。查看 routes.json、LIVE 系列文件和 capture-diff.md。单独复算用 `PYTHONPATH=src python3 -m tingyun_cli.capture_diff <录制目录>`。Diff 汇总未收录接口、结构差异、疑似写入与先前响应字段同值线索。可选字段、重复值和未知 POST 需人工复核。不会自动修改协议或白名单。非 JSON 响应仅记占位符。目录仍可能含内部业务数据，不要直接分享。
 
@@ -83,10 +85,11 @@ TY_REF='替换为上一步明确选中的run-id/item-ref' python3 integrations/g
 | status | 无 |
 | discover | 可选 query |
 | run recent | 可选 limit 1–20、run_type、status、since |
-| run show | run_id，可选 item_preview 1–10 |
-| item show、can | from |
+| run show | run_id，可选 item_preview 1–20、offset ≥ 0、sort（default、total_time_desc、excl_time_desc、response_desc、error_rate_desc） |
+| item show | from，可选 with_transitions 布尔值，默认仅列可执行 ID 和阻断数 |
+| can | from，完整可执行与阻断契约 |
 | collect | from、time_context |
 | investigate | from、action，取当前可执行的 investigate_trace 或 inspect_call_tree |
-| source | recipe、time_context，按 [Source 合同](../docs/reference/source-commands.md) 传 from、event_type、chart、ranking 或 error_name |
+| source | recipe、time_context，按 [Source 合同](../docs/reference/source-commands.md) 传 from、event_type、chart、ranking 或 error_name。仅 alarm-events 接受 page 1–20，每次一页 |
 
 工具的取消信号中止客户端等待，已经开始的网关请求可能仍会完成并保留不可变 Run。网关单进程串行处理，适合小范围受控测试。dsh 通过当前用户私有 Unix socket 供应最新凭据，网关不接收远程改密。真实静默续期尚无协议依据。插件仅预留 `startHost(ctx, {silentLogin})` 回调，输入当前记录和 AbortSignal，返回完整认证值。默认在 401 后重新读取宿主，只有令牌已变化才重试。禁止将录制内容直接执行为登录模板。

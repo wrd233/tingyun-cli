@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Tuple
@@ -25,9 +26,34 @@ class ResolvedItem:
     manifest: Dict[str, Any]
 
 
-def catalog_run(data_root: Path, run_id: str, *, preview_limit: int = 3) -> Dict[str, Any]:
-    if preview_limit < 0 or preview_limit > 10:
-        raise ItemCatalogError("INVALID_ITEM_PREVIEW", "item preview must be between 0 and 10")
+SORT_FIELDS = {
+    "default": (),
+    "total_time_desc": ("timing", "duration"),
+    "excl_time_desc": ("timing", "exclusive_duration"),
+    "response_desc": ("metrics", "response_avg", "ranking_response"),
+    "error_rate_desc": ("metrics", "error_rate"),
+}
+
+
+def _sort_value(item, sort):
+    group, *keys = SORT_FIELDS[sort]
+    fields = item.get(group)
+    if isinstance(fields, Mapping):
+        for key in keys:
+            metric = fields.get(key)
+            value = metric.get("value") if isinstance(metric, Mapping) else None
+            if type(value) is int or (type(value) is float and math.isfinite(value)):
+                return value
+    return -math.inf
+
+
+def catalog_run(data_root: Path, run_id: str, *, preview_limit: int = 3, offset: int = 0, sort: str = "default") -> Dict[str, Any]:
+    if offset < 0:
+        raise ItemCatalogError("INVALID_OFFSET", "offset must be nonnegative")
+    if sort not in SORT_FIELDS:
+        raise ItemCatalogError("INVALID_SORT", "unknown preview sort")
+    if not 1 <= preview_limit <= 20:
+        raise ItemCatalogError("INVALID_ITEM_PREVIEW", "item preview must be between 1 and 20")
     run_path = safe_run_path(data_root, run_id)
     manifest_path = run_path / "manifest.json"
     if not manifest_path.is_file():
@@ -59,8 +85,17 @@ def catalog_run(data_root: Path, run_id: str, *, preview_limit: int = 3) -> Dict
             else:
                 items = artifact_items(artifact)
                 summary["item_count"] = len(items)
+                data = artifact.get("data")
+                if not isinstance(data, Mapping):
+                    data = {}
+                summary["reason_code"] = (artifact.get("error") or {}).get("reason_code") or data.get("reason_code")
+                for key in ("distinct_trace_guid_count", "duplicate_count"):
+                    if key in data:
+                        summary[key] = data[key]
+                if sort != "default":
+                    items.sort(key=lambda item: _sort_value(item, sort), reverse=True)
                 preview = []
-                for item in items:
+                for item in items[offset:]:
                     if len(preview) >= preview_limit:
                         break
                     if not isinstance(item.get("item_ref"), str):
@@ -75,7 +110,11 @@ def catalog_run(data_root: Path, run_id: str, *, preview_limit: int = 3) -> Dict
                             }
                         )
                         continue
-                    preview.append(item_header(item, ref))
+                    header = item_header(item, ref)
+                    if sort != "default":
+                        value = _sort_value(item, sort)
+                        header["sort_value"] = None if value == -math.inf else value
+                    preview.append(header)
                 summary["preview"] = preview
                 if artifact.get("status") and artifact.get("status") != summary["status"]:
                     warnings.append(
@@ -221,7 +260,14 @@ def declared_run_file_path(run_path: Path, value: Any, *, reason_code: str) -> P
 def artifact_items(artifact: Mapping[str, Any]) -> List[Dict[str, Any]]:
     data = artifact.get("data", {})
     if isinstance(data, dict) and isinstance(data.get("items"), list):
-        return [dict(item) for item in data["items"] if isinstance(item, dict)]
+        items = [dict(item) for item in data["items"] if isinstance(item, dict)]
+        # Resolve only within this declared artifact. Older Runs already carry inline eventItems.
+        if artifact.get("kind") == "alarm_detail":
+            for item in items:
+                events = data.get("event_groups", {}).get(item.get("event_group"))
+                if events:
+                    item["wire_identity"] = {**item["wire_identity"], "eventItems": events}
+        return items
     return []
 
 

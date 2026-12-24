@@ -13,7 +13,7 @@ from .legacy_depth import DEPRECATED_DEPTH_COMMANDS, run_legacy_depth
 from .evidence_adapter import adapt_evidence
 from .evidence_composition import CompositionError, compile_evidence
 from .evidence_validation import validate_compiled_dir
-from .item_catalog import safe_run_path
+from .item_catalog import SORT_FIELDS, safe_run_path
 from .local_navigation import LocalNavigationError, can_item, local_status, recent_runs, show_item, show_run
 from .projection import display_for_item, navigation_for_item, sanitize_projection
 from .promotion import promotion_matrix
@@ -76,10 +76,15 @@ def parse_args(argv=None, parser=None):
     run_show.add_argument("run_id")
     run_show.add_argument("--item-preview", type=int, default=3)
 
+    run_show.add_argument("--offset", type=int, default=0)
+    run_show.add_argument("--sort", choices=SORT_FIELDS, default="default")
+
     item_parser = sub.add_parser("item", help="Local-only Evidence Item navigation")
     item_sub = item_parser.add_subparsers(dest="item_command", required=True)
     item_show = item_sub.add_parser("show")
     item_show.add_argument("--from", dest="typed_ref", required=True)
+
+    item_show.add_argument("--with-transitions", action="store_true")
 
     can_parser = sub.add_parser("can", help="Local-only executable action projection")
     can_parser.add_argument("--from", dest="typed_ref", required=True)
@@ -163,6 +168,7 @@ def parse_args(argv=None, parser=None):
     source_sub = source.add_subparsers(dest="source_command", required=True)
     alarm_events = source_sub.add_parser("alarm-events")
     alarm_events.add_argument("--time-context", required=True)
+    alarm_events.add_argument("--page", type=int, choices=range(1, 21), default=1)
     alarm_events.add_argument("--event-type", default="1,4,7", help="Comma-separated alarm event types: 1,4,7 trigger; 2,3,5,6 resolve/recovery")
     independent = ("alarm-rules", "alarm-config-catalog", "apm-profiles", "alarm-summary")
     for name in source_runtime_capabilities():
@@ -231,9 +237,9 @@ def dispatch(args, config):
                     since=args.since,
                 )
             elif args.command == "run":
-                result = show_run(config.data_root, args.run_id, item_preview=args.item_preview)
+                result = show_run(config.data_root, args.run_id, item_preview=args.item_preview, offset=args.offset, sort=args.sort)
             elif args.command == "item":
-                result = show_item(config.data_root, args.typed_ref)
+                result = show_item(config.data_root, args.typed_ref, with_transitions=args.with_transitions)
             else:
                 result = can_item(config.data_root, args.typed_ref)
         except LocalNavigationError as exc:
@@ -308,6 +314,7 @@ def dispatch(args, config):
             source_item_ref=getattr(args, "source_item_ref", None),
             time_context_value=args.time_context,
             ranking=getattr(args, "ranking", "response"),
+            page=getattr(args, "page", 1),
             event_type=getattr(args, "event_type", "1,4,7"),
             chart=getattr(args, "chart", "heap"),
             error_name=getattr(args, "error_name", None),

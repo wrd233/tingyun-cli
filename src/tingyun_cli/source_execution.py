@@ -28,6 +28,7 @@ def run_source_capability(
     source_run_id: Optional[str] = None,
     source_item_ref: Optional[str] = None,
     ranking: str = "response",
+    page: int = 1,
     event_type: str = "1,4,7",
     chart: str = "heap",
     error_name: Optional[str] = None,
@@ -40,6 +41,7 @@ def run_source_capability(
         "source_item_ref": source_item_ref,
         "time_context": time_context_value,
         "ranking": ranking,
+        **({"page": page} if capability == "alarm_events" else {}),
         "event_type": event_type,
         "chart": chart,
         "error_name": error_name,
@@ -52,6 +54,7 @@ def run_source_capability(
             source_item_ref,
             time_context_value,
             ranking=ranking,
+            page=page,
             event_type=event_type,
             chart=chart,
             error_name=error_name,
@@ -96,7 +99,7 @@ def run_source_capability(
         )
         manifest["promotion_status"] = "PORTED_ADVANCED_READ_ONLY"
         path = store.finalize_run(run, manifest=manifest, coverage=coverage)
-        return _receipt("source", manifest["overall"], run.run_id, path / "manifest.json")
+        return _receipt("source", manifest["overall"], run.run_id, path / "manifest.json", artifacts)
     finally:
         store.release_live_lock()
 

@@ -24,7 +24,13 @@ This file is the canonical high-level Runtime inventory. Endpoint details live i
 - Safe legacy non-`run-*` Run IDs remain readable, while absolute paths, separators, traversal and symlink escapes remain rejected.
 - `can` is the Transition subset of the same current Registry projection used by `item show`; it never recommends and never trusts stale persisted action fields.
 
-Call Tree normalized Items retain current-Run node ownership, exact wire identity, parent/child IDs, verified display facts, and timing from `nodeMap`: `totalTime` and `exclTime` are milliseconds, while `exclRatio` is percent. Existing Capture evidence confirmed the millisecond interpretation against trace node start/end deltas. Trace children carry the parent `trace_sample_ref`; the CLI does not rank nodes or interpret them as bottlenecks.
+Call Tree normalized Items retain current-Run node ownership, exact wire identity, parent/child IDs, verified display facts, and timing from `nodeMap`: `totalTime` and `exclTime` are milliseconds, while `exclRatio` is percent. Existing Capture evidence confirmed the millisecond interpretation against trace node start/end deltas. Trace children carry the parent `trace_sample_ref`; explicit local sorting orders measured values without inferring bottlenecks.
+
+Local previews accept nonnegative offset and 1–20 items per Artifact. The default Item view lists executable IDs and a blocked count. Use `can` or `item show --with-transitions` for details. Live receipts include per-Artifact status, count and reason.
+
+Alarm event pages are explicit, bounded to 1–20 with 10 rows per request. Application targets `$$sapp` and `$$application` supply missing application identity. New alarm detail Evidence stores event groups once within the declaring Artifact. Metric requests resolve that group through the selected Item. Inline legacy identities remain readable. Only `action_error_ratio` detail values use `RATIO_0_TO_1`. Other scales are `RAW_UNSPECIFIED`.
+
+Successful missing/null/empty stack data yields EMPTY with EMPTY_STACK_DATA. Invalid frame shapes remain FAILED. Empty JVM charts yield EMPTY. Error traces preserve all refs and count distinct GUIDs and duplicates. Smart exception NULL placeholders and topology node health -1 become null. External dependencies still require verified componentName. Recent rankings missing requestType remain blocked for Trace. An empty error ranking cannot establish absence of errors.
 
 Bounded Alarm and JVM Node Views expose deterministic summaries rather than full event/point collections. An Alarm instance identity is emitted only for the verified `$$application_instance` target type. JVM summaries preserve metric, unit, requested point window, min/max/average/latest and point count; mixed GC count/time tooltip series remain separate metrics.
 

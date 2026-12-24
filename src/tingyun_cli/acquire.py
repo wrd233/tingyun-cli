@@ -117,7 +117,7 @@ def run_collect(
             live_request_count=executor.sequence,
         )
         path = store.finalize_run(run, manifest=manifest, coverage=coverage)
-        return _receipt("collect", manifest["overall"], run.run_id, path / "manifest.json")
+        return _receipt("collect", manifest["overall"], run.run_id, path / "manifest.json", artifacts)
     finally:
         store.release_live_lock()
 
@@ -162,7 +162,7 @@ def run_discover(
             live_request_count=executor.sequence,
         )
         path = store.finalize_run(run, manifest=manifest, coverage=coverage)
-        return _receipt("discover", manifest["overall"], run.run_id, path / "manifest.json")
+        return _receipt("discover", manifest["overall"], run.run_id, path / "manifest.json", artifacts)
     finally:
         store.release_live_lock()
 
@@ -230,6 +230,6 @@ def run_investigate(
             action=action,
         )
         path = store.finalize_run(run, manifest=manifest, coverage=coverage)
-        return _receipt("investigate", manifest["overall"], run.run_id, path / "manifest.json")
+        return _receipt("investigate", manifest["overall"], run.run_id, path / "manifest.json", artifacts)
     finally:
         store.release_live_lock()

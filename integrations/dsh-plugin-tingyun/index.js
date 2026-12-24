@@ -39,7 +39,11 @@ function registerTool(ctx, gateway) {
     time_context: { type: 'string', description: 'last_30m, last_60m or exact range' },
     action: { type: 'string', enum: ['investigate_trace', 'inspect_call_tree'] },
     limit: { type: 'integer' },
-    item_preview: { type: 'integer' },
+    item_preview: { type: 'integer', description: '1–20 items per artifact' },
+    offset: { type: 'integer', description: 'run show, zero-based' },
+    sort: { type: 'string', enum: ['default', 'total_time_desc', 'excl_time_desc', 'response_desc', 'error_rate_desc'] },
+    page: { type: 'integer', description: 'alarm-events only, 1–20' },
+    with_transitions: { type: 'boolean' },
   }
   for (const k of [
     'query',
@@ -210,7 +214,7 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
       return {
         verified,
         gateway: await gateway.online(),
-        count: capture.active?.seq || 0,
+        count: capture.active?.count || 0,
         summary,
         configured: !!record.base,
         ready: !!record.token,

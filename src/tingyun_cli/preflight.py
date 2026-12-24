@@ -115,6 +115,7 @@ def _validate_source_inputs(
     time_context_value: str,
     *,
     ranking: str,
+    page: int = 1,
     event_type: str = "1,4,7",
     chart: str = "heap",
     error_name: Optional[str] = None,
@@ -163,6 +164,7 @@ def _validate_source_inputs(
             source,
             time_context,
             ranking=ranking,
+            page=page,
             event_type=event_type,
             chart=chart,
             error_name=error_name,
@@ -181,6 +183,7 @@ def _source_request_for_capability(
     time_context: Dict[str, Any],
     *,
     ranking: str,
+    page: int = 1,
     event_type: str = "1,4,7",
     chart: str = "heap",
     error_name: Optional[str] = None,
@@ -190,7 +193,9 @@ def _source_request_for_capability(
     if isinstance((source or {}).get("trace_sample"), Mapping):
         parent["trace_sample"] = dict(source["trace_sample"])
     if capability == "alarm_events":
-        return alarm_events_request(time_context, event_type=event_type), "alarm_events.json", "alarm_events", {"capability": "list_alarm_events", "page_size": 10, "event_type": event_type}
+        if type(page) is not int or not 1 <= page <= 20:
+            raise ValueError("INVALID_PAGE")
+        return alarm_events_request(time_context, page_number=page, event_type=event_type), "alarm_events.json", "alarm_events", {"capability": "list_alarm_events", "page_number": page, "page_size": 10, "event_type": event_type}
     if capability in {"performance_error_series", "performance_throughput_series"}:
         biz_id = identity.get("bizSystemId")
         if not biz_id:

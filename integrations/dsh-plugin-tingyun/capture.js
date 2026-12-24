@@ -5,29 +5,68 @@ import { promisify } from 'node:util'
 
 const privateKey =
   /authorization|cookie|password|passwd|pwd|token|secret|credential|session|account|user(name|id)?$|login|apikey|authcode|ticket|signature|accesskey|refreshkey/i
-const privateText = /\b(bearer|basic)\s+|authorization|cookie|password|passwd|token\s*[:=]|secret\s*[:=]/i
-export const business = (path) =>
-  /^\/(server-api|nalarm-api|server-config|alarm-api)\//.test(path) &&
-  !/login|logout|oauth|authenticate|password|captcha|heartbeat|keepalive|\/poll(?:ing)?\b|\/ping\b|\.(js|map|css|png|jpg|svg|woff2?|ico|gif|webp|ttf)$/i.test(
-    path,
+const privateText = /\b(bearer|basic)\s+|authorization|cookie|password|passwd|token|secret\s*[:=]/i
+
+function decoded(value) {
+  for (let i = 0; i < 3 && /%[a-f\d]{2}/i.test(value); i++) {
+    try {
+      value = decodeURIComponent(value)
+    } catch {
+      return '<redacted>'
+    }
+  }
+  return /%[a-f\d]{2}/i.test(value) ? '<redacted>' : value
+}
+
+export function business(path) {
+  const name = decoded(path)
+  return name.startsWith('/') && !name.startsWith('//') &&
+    !/log[-_]?in|log[-_]?out|sign[-_]?in|sign[-_]?out|oauth|\/auth|\/sso\b|password|captcha|verify[-_]?code|token|heart[-_]?beat|keep[-_]?alive|\/(?:poll|ping)|\/__ty_|\.(?:m?js|map|css|png|jpe?g|svg|woff2?|ico|gif|webp|ttf|otf|html?|wasm|webmanifest)(?:$|[;/])/i.test(name)
+}
+
+// A wider observation scope must not expand the credential renewal scope.
+export function credentialSource(path) {
+  return /^\/(server-api|nalarm-api|server-config|alarm-api)\//.test(path) && business(path)
+}
+
+// Some APIs return headers as { name, value } records or [name, value] tuples.
+function credentialEntry(value) {
+  const label = Array.isArray(value)
+    ? (value.length === 2 ? value[0] : null)
+    : (Object.hasOwn(value, 'value') ? value.name ?? value.key : null)
+  return typeof label === 'string' && /authorization|cookie|password|passwd|token/i.test(
+    decoded(label).replace(/[^a-z]/gi, ''),
   )
+}
+
+function privateValues(value, secrets, sensitive = false) {
+  if (!value || typeof value !== 'object') return
+  sensitive = sensitive || credentialEntry(value)
+  for (const [key, child] of Object.entries(value)) {
+    const hidden = sensitive || privateKey.test(decoded(key).replace(/[^a-z]/gi, ''))
+    if (hidden && typeof child === 'string' && child) secrets.add(child)
+    privateValues(child, secrets, hidden)
+  }
+}
 
 export function clean(value, secrets) {
+  if (value && typeof value === 'object' && credentialEntry(value)) return '<redacted>'
   if (Array.isArray(value)) return value.map((v) => clean(v, secrets))
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([k]) => !privateKey.test(k.replace(/[^a-z]/gi, '')) && clean(k, secrets) === k)
+        .filter(([k]) => !privateKey.test(decoded(k).replace(/[^a-z]/gi, '')) && clean(k, secrets) === k)
         .map(([k, v]) => [k, clean(v, secrets)]),
     )
   }
   if (typeof value === 'number' && secrets.includes(String(value))) return '<redacted>'
   if (typeof value === 'string') {
-    if (privateText.test(value)) return '<redacted>'
+    const plain = decoded(value)
+    if (plain === '<redacted>' || privateText.test(plain)) return '<redacted>'
     for (const part of secrets.filter(Boolean)) {
       if (
-        value === part ||
-        (part.length >= 3 && (value.includes(part) || value.includes(encodeURIComponent(part))))
+        plain === part || value === part ||
+        (part.length >= 3 && (plain.includes(part) || value.includes(part) || value.includes(encodeURIComponent(part))))
       )
         return '<redacted>'
     }
@@ -78,12 +117,12 @@ export class Capture {
     const folder = join(root, new Date().toISOString().replace(/[:.]/g, '-') + '-' + slug)
     await mkdir(root, { recursive: true, mode: 0o700 })
     await mkdir(folder, { mode: 0o700 })
-    this.active = { folder, seq: 0, pending: new Set(), routes: [], page: '/', failed: false }
+    this.active = { folder, seq: 0, count: 0, pending: new Set(), routes: [], page: '/', failed: false }
     this.route(this.page || '/', secrets)
   }
   route(path, secrets) {
     const a = this.active
-    const page = clean(path.split('?')[0].slice(0, 512), secrets)
+    const page = clean(path.split('?')[0], secrets).slice(0, 512)
     this.page = page
     if (!a || a.closing) return
     if (a.routes.length && a.page === page) return
@@ -93,6 +132,7 @@ export class Capture {
   begin(method, url, content, body, secrets) {
     const a = this.active
     if (!a || a.closing || !business(url.pathname)) return () => {}
+    if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return () => {}
     const seq = ++a.seq
     const started = Date.now()
     const prefix = 'LIVE-' + String(seq).padStart(3, '0')
@@ -119,12 +159,20 @@ export class Capture {
       release = resolve
     })
     a.pending.add(pending)
-    return async (status, text) => {
+    return async (status, text, type = '') => {
       try {
-        const response = parse(text, 'json')
+        const mime = type.split(';')[0].trim().toLowerCase()
+        const form = mime === 'application/x-www-form-urlencoded'
+        if (mime && !form && !/[/+]json$/.test(mime) && mime !== 'text/plain') return
+        const response = parse(text, form ? 'form' : 'json')
+        if (!text || response === '<non-json>') return
+        const hidden = new Set(secrets.filter(Boolean))
+        for (const value of [req.query, req.request_body, response]) privateValues(value, hidden)
+        const redact = [...hidden]
+        if (clean(req.path, redact) !== req.path) return
         const code = response?.code ?? response?.status ?? null
         const result =
-          !status || status >= 400 || response?.success === false || response === '<non-json>'
+          !status || status >= 400 || response?.success === false
             ? 'FAILED'
             : code === null
               ? 'UNKNOWN'
@@ -146,10 +194,11 @@ export class Capture {
         ]) {
           await writeFile(
             join(a.folder, prefix + '-' + suffix + '.json'),
-            JSON.stringify(clean(obj, secrets), null, 2),
+            JSON.stringify(clean(obj, redact), null, 2),
             { mode: 0o600, flag: 'wx' },
           )
         }
+        a.count++
       } catch {
         a.failed = true
       } finally {
@@ -177,7 +226,7 @@ export class Capture {
       )
       const { unknown, drift, writes } = JSON.parse(stdout)
       return {
-        count: a.seq,
+        count: a.count,
         unknown,
         drift,
         writes,

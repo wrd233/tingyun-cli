@@ -84,7 +84,15 @@ tingyun item show --from run-.../item-0001
 tingyun can --from run-.../item-0001
 ```
 
-All are machine-readable, 0 HTTP, 0 new Run, 0 `.inflight`, 0 index writes and 0 Run mutation. They do not load or print auth values. `run recent` is index-first with bounded filters and is tolerant of a malformed entry; `run show` returns bounded Artifact and Item summaries; `item show` only searches Manifest-declared Evidence Artifacts, reports ambiguity, and separates identity/display/facts/lineage/time/navigation; `can` returns the exact same current Transition projection without recommendation. These three views expose `schema_version: 2`, Runtime version, and Transition contract version where applicable.
+All are machine-readable, 0 HTTP, 0 new Run, 0 `.inflight`, 0 index writes and 0 Run mutation. They do not load or print auth values. `run recent` is index-first with bounded filters and is tolerant of a malformed entry; `run show` returns bounded Artifact and Item summaries; `item show` only searches Manifest-declared Evidence Artifacts, reports ambiguity, and separates identity/display/facts/lineage/time/navigation; `can` returns the full current Transition projection without recommendation. These three views expose `schema_version: 2`, Runtime version, and Transition contract version where applicable.
+
+### 有界导航与采集回执
+
+`run show RUN --sort excl_time_desc --offset 0 --item-preview 10` 在每个 Artifact 内先排序再取页。默认保持原序，偏移从 0 开始，预览默认 3 条，可选 1–20。排序白名单为 `default`、`total_time_desc`、`excl_time_desc`、`response_desc`、`error_rate_desc`。调用树前两种耗时单位为毫秒。响应排序采用 response_avg，缺失时取 ranking_response 原值，其单位可未知。缺值排末尾，同值保持原序。排序不改变 ref。预览的 `display.has_metric` 帮助定位告警子项，是否可执行仍以 `can` 为准。
+
+`item show` 默认给出 `available_transition_ids` 和 `blocked_transition_count`。需要完整契约时加 `--with-transitions` 或调用 `can`。视图省略 tooltip，eventItems 仅显示条数，完整内容保留在 Evidence。重复路径告警按原因统计，每类最多列出五例。
+
+`discover`、`collect`、`investigate`、`source` 回执增加 `artifact_summary` 数组，每项仅含 name、status、item_count、reason_code。计数为可导航 Item 数。成功 Run 可包含 EMPTY，FAILED 仍使 Run 为 PARTIAL。没有 Artifact 时数组为空。
 
 ## Inspect
 
@@ -101,6 +109,8 @@ tingyun inspect candidates filter --run-id run-... --metric error_rate --operato
 `error_rate` 的稳定单位是 percent。筛选 5% 使用 `--value 5`，不是旧的 ratio-style 小数值。
 
 ## Advanced Source
+
+`source alarm-events --time-context last_60m --page 2` 每次只读指定页，默认第 1 页，范围 1–20，固定每页 10 条。跨页比较时可指定相同精确时间窗。摘要保留事件类型、级别、状态、策略、描述、目标、开始时间和原始 duration。
 
 `source` 子命令见 README。`alarm-events`、`alarm-rules`、`alarm-config-catalog`、`alarm-summary` 和 `apm-profiles` 是不要求 Item ref 的 Global bounded recipes；其余命令要求 canonical `--from` 或兼容的 `source_run_id + source_item_ref`。身份、时间、capability、auth 全部在 Live Lock 前校验。每次 recipe 的 `expected_logical_request_count = 1`，Manifest `live_request_count` 记录 retry/auth replay 后的实际 attempts。
 

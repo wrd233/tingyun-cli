@@ -46,7 +46,7 @@ def _can(root, run_id, item_ref):
     shown = _run_cli(["--data-root", str(root), "item", "show", "--from", typed])
     projected = _run_cli(["--data-root", str(root), "can", "--from", typed])
     assert shown["actual_request_count"] == projected["actual_request_count"] == 0
-    assert shown["transitions"] == projected["transitions"]
+    assert shown["available_transition_ids"] == [row["transition_id"] for row in projected["transitions"]]
     return {row["transition_id"] for row in projected["transitions"]}
 
 

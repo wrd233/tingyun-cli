@@ -264,6 +264,7 @@ def test_alarm_detail_instance_target_projects_exact_instance_identity(tmp_path)
         "metric": "heap_used",
         "code_index": "avg",
         "threshold": 80,
+        "value_scale": "RAW_UNSPECIFIED",
         "observed_value": 92,
         "policy_id": "policy-1",
         "policy_check_mode": 1,
@@ -276,9 +277,7 @@ def test_alarm_detail_instance_target_projects_exact_instance_identity(tmp_path)
         tmp_path, f"{receipt['run_id']}/alarm-detail-0001"
     )
     assert shown["identity"]["instanceId"] == "instance-2670"
-    assert {
-        row["transition_id"] for row in shown["transitions"]
-    } >= {
+    assert set(shown["available_transition_ids"]) >= {
         "source_agent_version",
         "source_instance_cpu_chart",
         "source_jvm_chart",
@@ -761,3 +760,112 @@ def test_source_validation_and_auth_happen_before_live_lock(tmp_path, monkeypatc
 
     assert invalid["reason_code"] == "SOURCE_IDENTITY_INCOMPLETE"
     assert auth_missing["reason_code"] == "AUTH_NOT_CONFIGURED"
+
+
+def test_sapp_shared_events_and_exact_continuations(tmp_path):
+    from tingyun_cli.local_navigation import can_item, show_run
+
+    store = RunStore(tmp_path)
+    parent = _write_item_run(store, {
+        "item_ref": "alarm-event-0001", "kind": "alarm_event",
+        "wire_identity": {"alarmEventId": "alarm-app"},
+    })
+    response = json.loads((SEMANTIC_FIXTURES / "alarm_detail_sapp.json").read_text())
+    events = response["data"]["alarmEventItems"]
+    events[:0] = [{"eventTraceId": str(i), "alarmEventDetails": [{}]} for i in range(23)]
+    transport = FakeTransport([response, {"code": 200, "data": {"series": []}},
+                               {"code": 200, "data": {"content": []}}])
+    args = dict(store=store, config=_config(tmp_path), transport=transport,
+                time_context_value="last_30m", clock=FakeClock())
+    receipt = run_source_capability(**args, capability="alarm_detail", source_run_id=parent,
+                                    source_item_ref="alarm-event-0001")
+    run = receipt["run_id"]
+    data = json.loads((tmp_path / "runs" / run / "evidence/alarm_detail.json").read_text())["data"]
+    assert data["event_groups"] == {"0": events}
+    assert all("eventItems" not in item["wire_identity"] for item in data["items"])
+    last = data["items"][-1]
+    assert last["identity"]["application_id"] == "app-2"
+    assert last["identity"]["event_trace_ids"] == ["last"]
+    assert last["target"] == {"type": "APPLICATION", "display": "example-app"}
+    assert last["alarm"]["value_scale"] == "RATIO_0_TO_1"
+    assert last["alarm"]["observed_value"] == 0.9966
+    preview = show_run(tmp_path, run, offset=22)["artifacts"][0]["preview"]
+    assert [p["display"]["has_metric"] for p in preview] == [False, True]
+    assert "source_alarm_metric_series" not in preview[0]["transition_ids"]
+    available = can_item(tmp_path, preview[1]["ref"])["transitions"]
+    assert {t["transition_id"] for t in available if t["status"] == "AVAILABLE"} >= {
+        "source_application_instances", "source_alarm_metric_series"}
+    for capability in ("alarm_metric_series", "application_instances"):
+        run_source_capability(**args, capability=capability, source_run_id=run,
+                              source_item_ref="alarm-detail-0024")
+    assert transport.requests[1]["body"]["eventItems"] == events
+    assert transport.requests[2]["body"]["applicationId"] == "app-2"
+
+
+def test_stack_empty_and_failed_receipts(tmp_path):
+    store = RunStore(tmp_path)
+    parent = _write_item_run(store, {
+        "item_ref": "trace-node-0002", "kind": "trace_tree_node",
+        "wire_identity": {"bizSystemId": "1", "treeId": "node", "traceId": "trace", "queryTimestamp": 1000},
+    })
+    for fields in ({}, {"data": None}, {"data": []}, {"data": [1]}):
+        receipt = run_source_capability(
+            store=store, config=_config(tmp_path), capability="trace_stack",
+            source_run_id=parent, source_item_ref="trace-node-0002", time_context_value="last_30m",
+            transport=FakeTransport([{"code": 200, "transport_status": 200, **fields}]), clock=FakeClock())
+        bad = fields.get("data") == [1]
+        assert receipt["status"] == ("PARTIAL" if bad else "SUCCESS")
+        assert receipt["artifact_summary"] == [{
+            "name": "trace_stack", "status": "FAILED" if bad else "EMPTY", "item_count": 0,
+            "reason_code": "PROTOCOL_SHAPE_MISMATCH" if bad else "EMPTY_STACK_DATA"}]
+
+
+def test_single_alarm_page_and_event_summary(tmp_path):
+    row = {"id": "a", "eventType": 1, "eventLevel": 2, "eventStatus": 0, "duration": 9,
+           "policyName": "test", "description": ["missing"], "beginTime": 100,
+           "target": {"key": "$$application_instance", "valueText": "example"}}
+    transport = FakeTransport([{"code": 200, "data": {"content": [row], "totalElements": 11}}])
+    receipt = run_source_capability(store=RunStore(tmp_path), config=_config(tmp_path),
+                                    capability="alarm_events", time_context_value="last_30m",
+                                    page=2, transport=transport, clock=FakeClock())
+    assert [req["body"]["pageNumber"] for req in transport.requests] == ["2"]
+    facts = show_item(tmp_path, receipt["run_id"] + "/alarm-event-0001")["facts"]
+    assert facts.items() >= {"event_type": 1, "event_level": 2, "event_status": 0, "duration": 9,
+                             "policy_name": "test", "description": ["missing"], "begin_time": 100,
+                             "target": {"type": "INSTANCE", "display": "example"}}.items()
+
+
+def test_audit_normalization_preserves_wire_and_counts():
+    from tingyun_cli.source_normalization import normalize_source
+    from tingyun_cli.transitions import evaluate_item_transitions
+
+    def normalize(kind, data):
+        source = {"business_system_id": "biz", "application_id": "app", "trace_id": "t",
+                  "tree_id": "node", "query_timestamp": 1, "capability": kind}
+        return normalize_source(kind, {"data": data}, source, run_id="run-a", raw_ref="raw/ref")
+
+    items, _ = normalize("external_calls", [{"text": "external", "value": "/external"}])
+    blocked = evaluate_item_transitions(items[0], "run-a/external-dependency-0001")["blocked_transitions"]
+    assert next(t for t in blocked if t["transition_id"] == "source_external_traces")["missing_identity_fields"] == ["componentName"]
+    row = {"name": "Top", "stack": ["Caused by: First", " caused by Last: detail", "  at line"]}
+    items, _ = normalize("trace_exceptions", [row])
+    assert items[0]["identity"]["exception_class"] == "Top"
+    assert items[0]["caused_by"] == "Last: detail" and items[0]["wire_signal"] == row
+    items, _ = normalize("error_smart_exceptions", [{"instanceName": "NULL"}])
+    assert items[0]["attributes"]["instanceName"] is None
+    items, summary = normalize("error_traces", [{"traceGuid": guid} for guid in "abab"])
+    assert len(items) == 4 and summary["duplicate_count"] == summary["distinct_trace_guid_count"] == 2
+    items, summary = normalize("jvm_chart", {})
+    assert items == [] and summary["reason_code"] == "EMPTY_JVM_CHARTS"
+
+
+def test_topology_health_sentinel_keeps_raw_and_zero_values():
+    from tingyun_cli.core_artifacts import _topology_artifact
+    from tingyun_cli.http import ExecutionResult
+
+    nodes = [{"info": {"health": -1, "response": 0}}, {"info": {"health": 0}}]
+    result = ExecutionResult("SUCCESS", {"data": {"nodes": nodes}}, "raw/response.json",
+                             None, ("raw/response.json",), 1, False, False)
+    normalized = _topology_artifact(result, {}, {})["data"]["structural_nodes"]
+    assert normalized == [{"info": {"health": None, "response": 0}}, {"info": {"health": 0}}]
+    assert nodes[0]["info"]["health"] == -1

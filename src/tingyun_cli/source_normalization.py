@@ -31,7 +31,7 @@ def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str
     if kind == "alarm_events":
         return _alarm_events(rows, source, run_id, raw_ref), {"completeness": _bounded_completeness(response, len(rows))}
     if kind == "alarm_detail":
-        return _alarm_detail(rows, source, run_id, raw_ref), {}
+        return _alarm_detail(rows, source, run_id, raw_ref)
     if kind == "recent_requests":
         return _recent_requests(rows, source, run_id, raw_ref), {"completeness": _bounded_completeness(response, len(rows))}
     if kind == "instance_context":
@@ -44,6 +44,8 @@ def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str
         return _exceptions(rows, source, run_id, raw_ref), {"completeness": _bounded_completeness(response, len(rows))}
     if kind == "trace_stack":
         frames = response.get("data")
+        if frames is None or frames == []:
+            return [], {"completeness": "EMPTY", "reason_code": "EMPTY_STACK_DATA"}
         if not isinstance(frames, list) or not all(isinstance(frame, str) for frame in frames):
             return [], {
                 "completeness": "UNKNOWN",
@@ -62,7 +64,10 @@ def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str
         items = [{"item_ref": f"series-point-{index:04d}", "item_type": "metric_series_point", "source_run_id": run_id, "source_refs": [raw_ref], **dict(point)} for index, point in enumerate(series, 1)]
         return items, {"metric": {"semantic": metric, "unit": unit, "aggregation": source.get("aggregation", "series"), "semantic_status": source.get("semantic_status", "UNKNOWN")}, "completeness": "BOUNDED" if items else "UNKNOWN"}
     if kind == "jvm_chart":
-        return _jvm_chart(response, source, run_id, raw_ref), {"chart": source.get("chart"), "completeness": "BOUNDED"}
+        items = _jvm_chart(response, source, run_id, raw_ref)
+        if not items or not items[0]["charts"]:
+            return [], {"chart": source.get("chart"), "completeness": "EMPTY", "reason_code": "EMPTY_JVM_CHARTS"}
+        return items, {"chart": source.get("chart"), "completeness": "BOUNDED"}
     if kind == "application_info":
         return _application_info(response, source, run_id, raw_ref), {"completeness": "BOUNDED"}
     if kind == "agent_version":

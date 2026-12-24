@@ -237,7 +237,7 @@ def test_run_recent_filters_only_the_control_plane_index(tmp_path):
     [
         (["run", "recent", "--since", "2026-08-10T00:00:00"], "INVALID_SINCE"),
         (["run", "recent", "--limit", "0"], "INVALID_LIMIT"),
-        (["run", "show", "run-missing", "--item-preview", "11"], "INVALID_ITEM_PREVIEW"),
+        (["run", "show", "run-missing", "--item-preview", "21"], "INVALID_ITEM_PREVIEW"),
     ],
 )
 def test_bounded_navigation_options_fail_locally_without_side_effects(
@@ -281,8 +281,9 @@ def test_item_show_supports_declared_evidence_item_kinds(tmp_path, kind):
 
     _, can = _run_cli(["--data-root", str(tmp_path), "can", "--from", f"{run.run_id}/item-0001"])
     assert can["schema_version"] == 2
-    assert can["transitions"] == output["transitions"]
-    assert can["blocked_transitions"] == output["blocked_transitions"]
+    assert "transitions" not in output and "blocked_transitions" not in output
+    assert [t["transition_id"] for t in can["transitions"]] == output["available_transition_ids"]
+    assert len(can["blocked_transitions"]) == output["blocked_transition_count"]
     assert "must-not-print" not in json.dumps(can)
 
 
@@ -481,3 +482,31 @@ def test_finalized_runs_drop_inflight_only_meta_but_old_layout_remains_readable(
     (run_path / "run-meta.json").write_text(json.dumps({"pid": 1}), encoding="utf-8")
     _, output = _run_cli(["--data-root", str(tmp_path), "run", "show", run.run_id])
     assert output["status"] == "SUCCESS"
+
+
+def test_sorted_preview_preserves_refs_and_evidence(tmp_path):
+    items = [{"item_ref": f"node-{i}", "kind": "trace_tree_node",
+              "timing": {"duration": {"value": i}, "exclusive_duration": {"value": 419-i}},
+              "metrics": {"response_avg": {"value": i}, "error_rate": {"value": 419-i}},
+              "points": [{"x": i, "y": 0, "tooltip": "duplicate"}]} for i in range(420)]
+    run = _finalize(RunStore(tmp_path), items=[{"item_ref": "missing"}, *items])
+    path = tmp_path / "runs" / run.run_id / "evidence/items.json"
+    before = path.read_bytes()
+    for sort, expected in [("total_time_desc", 418), ("excl_time_desc", 1),
+                           ("response_desc", 418), ("error_rate_desc", 1)]:
+        _, result = _run_cli(["--data-root", str(tmp_path), "run", "show", run.run_id,
+                              "--sort", sort, "--offset", "1", "--item-preview", "20"])
+        preview = result["artifacts"][0]["preview"]
+        assert len(preview) == 20 and preview[0]["sort_value"] == 418
+        assert preview[0]["ref"] == f"{run.run_id}/node-{expected}"
+    _, shown = _run_cli(["--data-root", str(tmp_path), "item", "show", "--from", preview[0]["ref"]])
+    assert shown["facts"]["points"] == [{"x": 1, "y": 0}]
+    assert before == path.read_bytes()
+
+
+def test_recent_groups_unindexed_warnings(tmp_path):
+    for i in range(15):
+        (tmp_path / "runs" / f"run-{i}").mkdir(parents=True)
+    _, result = _run_cli(["--data-root", str(tmp_path), "run", "recent"])
+    warning, = result["warnings"]
+    assert warning["count"] == 15 and len(warning["examples"]) == 5

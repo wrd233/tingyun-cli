@@ -17,7 +17,7 @@ from tingyun_cli.storage import RunStore
     {}, {"command": "depth"}, {"command": "inspect"}, {"command": "sanitized-export"},
     {"command": "discover", "config": "unsafe"}, {"command": "run show", "run_id": ".."},
     {"command": "run recent", "limit": True}, {"command": "run recent", "limit": 21},
-    {"command": "run show", "run_id": "a", "item_preview": 11},
+    {"command": "run show", "run_id": "a", "item_preview": 21},
     {"command": "source", "recipe": "alarm-events", "from": "a/b", "time_context": "last_30m"},
     {"command": "source", "recipe": "trace-logs", "time_context": "last_30m"},
     {"command": "source", "recipe": "/server-api/unknown"},
@@ -207,3 +207,16 @@ def test_gateway_health_proof_during_serial_dispatch():
         finally:
             server.shutdown()
             worker.join()
+
+
+def test_bounded_navigation_and_alarm_gateway():
+    run = {"command": "run show", "run_id": "run-a"}
+    alarm = {"command": "source", "recipe": "alarm-events", "time_context": "last_30m"}
+    assert command_args(dict(run, offset=0, sort="total_time_desc", item_preview=20)).item_preview == 20
+    assert command_args(dict(alarm, page=20)).page == 20
+    assert command_args({"command": "item show", "from": "a/b", "with_transitions": True}).with_transitions
+    for bad in [dict(run, offset=-1), dict(run, offset=True), dict(run, sort="random"),
+                dict(alarm, page=0), dict(alarm, page=21), dict(alarm, page=True),
+                dict(alarm, recipe="alarm-rules", page=1)]:
+        with pytest.raises(ValueError):
+            command_args(bad)
