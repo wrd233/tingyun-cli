@@ -19,6 +19,7 @@ from .run_results import (
 )
 from .source_normalization import normalize_source
 from .storage import RunStore
+from .upstream_governor import classify_request
 
 
 def run_source_capability(
@@ -71,7 +72,15 @@ def run_source_capability(
         return _blocked_run(store, "source", "SOURCE", str(exc), requested_intent=requested_intent)
     if _auth_required_but_missing(config, transport):
         return _blocked_run(store, "source", "SOURCE", "AUTH_NOT_CONFIGURED", requested_intent=requested_intent)
+    governor = config.upstream_governor
+    reservation = (
+        governor.reserve(config.base_url, (classify_request(request),))
+        if governor is not None
+        else None
+    )
     if not store.acquire_live_lock():
+        if governor is not None:
+            governor.release(reservation)
         return _blocked_run(store, "source", "SOURCE", "LIVE_EXECUTION_BUSY", requested_intent=requested_intent)
     try:
         run = store.begin_run(command="source", run_type="SOURCE")
@@ -87,7 +96,14 @@ def run_source_capability(
             "expected_logical_request_count": request_budget,
             "requested_intent": requested_intent,
         })
-        executor = HttpExecutor(store=store, run=run, config=config, transport=transport, clock=clock or __import__("time"))
+        executor = HttpExecutor(
+            store=store,
+            run=run,
+            config=config,
+            transport=transport,
+            clock=clock or __import__("time"),
+            reservation=reservation,
+        )
         result = executor.execute(request)
         artifact = _source_artifact(result, artifact_kind, metadata, time_context, run_id=run.run_id)
         artifacts = {artifact_name: artifact}
@@ -108,6 +124,8 @@ def run_source_capability(
         path = store.finalize_run(run, manifest=manifest, coverage=coverage)
         return _receipt("source", manifest["overall"], run.run_id, path / "manifest.json", artifacts)
     finally:
+        if governor is not None:
+            governor.release(reservation)
         store.release_live_lock()
 
 

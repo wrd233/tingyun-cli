@@ -7,7 +7,7 @@ import { networkInterfaces, homedir } from 'node:os'
 import { createConnection, isIPv4 } from 'node:net'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { buildChildEnv, findPython, isWindows, securePath, stopChild } from './platform.js'
+import { buildChildEnv, findPython, isWindows, securePath, securePathsBatch, stopChild } from './platform.js'
 
 export { stopChild } from './platform.js'
 
@@ -36,28 +36,37 @@ function endpointListening(address) {
 export async function providerReady(webPort) {
   const configured = process.env.TY_PROVIDER_PORT
   const labels = /^[1-9][0-9]{0,4}$/.test(configured || '') ? [configured] : ['', webPort]
-  try { await securePath(home, { directory: true, verifyOnly: true }) } catch { return false }
-  for (const file of new Set(labels.map(label => providerFilePath(label)))) {
-    try {
-      await securePath(file, { verifyOnly: true })
-      if ((await lstat(file)).size > 4096) continue
-      const value = JSON.parse(await readFile(file, 'utf8'))
-      if (value?.version !== 1 || value.transport !== 'loopback-tcp' || value.host !== '127.0.0.1' ||
-          !Number.isInteger(value.port) || value.port < 1 || value.port > 65535 ||
-          !Number.isSafeInteger(value.pid) || value.pid <= 0 || typeof value.secret !== 'string' ||
-          !/^[a-f0-9]{64}$/.test(value.secret)) continue
-      if (await endpointListening({ host: '127.0.0.1', port: value.port })) return true
-    } catch (err) {
-      // Old, socket-only POSIX providers predate the descriptor. Never fall
-      // back around a malformed/untrusted descriptor or access .sock on Windows.
-      if (err.code !== 'ENOENT' || isWindows || process.env.TY_PROVIDER_TRANSPORT === 'tcp') continue
-      const sock = file.slice(0, -5) + '.sock'
+  const files = [...new Set(labels.map(label => providerFilePath(label)))]
+  const verified = await securePathsBatch([
+    { path: home, directory: true },
+    ...files.map(file => ({ path: file, directory: false })),
+  ])
+  if (!verified[0]) return false
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]
+    if (verified[i + 1]) {
       try {
-        const info = await lstat(sock)
-        if (info.isSocket() && info.uid === process.getuid() && (info.mode & 0o077) === 0 &&
-            await endpointListening(sock)) return true
-      } catch { /* No live legacy listener; try the other eligible label. */ }
+        if ((await lstat(file)).size > 4096) continue
+        const value = JSON.parse(await readFile(file, 'utf8'))
+        if (value?.version !== 1 || value.transport !== 'loopback-tcp' || value.host !== '127.0.0.1' ||
+            !Number.isInteger(value.port) || value.port < 1 || value.port > 65535 ||
+            !Number.isSafeInteger(value.pid) || value.pid <= 0 || typeof value.secret !== 'string' ||
+            !/^[a-f0-9]{64}$/.test(value.secret)) continue
+        if (await endpointListening({ host: '127.0.0.1', port: value.port })) return true
+      } catch { /* corrupt/unreadable descriptor */ }
+      continue
     }
+    // Old, socket-only POSIX providers predate the descriptor. Never fall
+    // back around a malformed/untrusted descriptor or access .sock on Windows.
+    let missing = false
+    try { await lstat(file) } catch (err) { missing = err.code === 'ENOENT' }
+    if (!missing || isWindows || process.env.TY_PROVIDER_TRANSPORT === 'tcp') continue
+    const sock = file.slice(0, -5) + '.sock'
+    try {
+      const info = await lstat(sock)
+      if (info.isSocket() && info.uid === process.getuid() && (info.mode & 0o077) === 0 &&
+          await endpointListening(sock)) return true
+    } catch { /* No live legacy listener; try the other eligible label. */ }
   }
   return false
 }
@@ -172,19 +181,49 @@ export async function healthy(url, key) {
 export async function startGateway({ repo, python, bundled = false }, providerPort) {
   const url = gatewayUrl()
   const key = await gatewayKey(true)
+  // Fresh HMAC challenge before every sensitive Bearer POST.
   const online = () => healthy(url, key)
+  // Single-flight display-only status snapshot for UI badges/heartbeats.
+  // Never used to authorize sending the Bearer token.
+  let displayCache = null
+  let displayInflight = null
+  function invalidateDisplay() { displayCache = null }
+  async function displayOnline({ force = false, ttlMs = 12000 } = {}) {
+    const now = Date.now()
+    if (!force && displayCache && now < displayCache.expiresAt) return displayCache
+    if (displayInflight) return displayInflight
+    displayInflight = (async () => {
+      const result = await probe(url, key)
+      const observedAt = Date.now()
+      const snapshot = {
+        ok: result === true,
+        state: result === true ? 'LAST_ONLINE' : result === null ? 'OFFLINE' : 'UNKNOWN',
+        observedAt,
+        expiresAt: observedAt + (result === true ? ttlMs : Math.min(ttlMs, 3000)),
+      }
+      displayCache = snapshot
+      return snapshot
+    })().finally(() => { displayInflight = null })
+    return displayInflight
+  }
   let child
   // exit hooks cannot await; on Windows Node terminates this direct Python
   // process synchronously. Normal shutdown awaits platform.stopChild (tree).
   const kill = () => { if (child?.pid && child.exitCode === null && !child.signalCode) child.kill('SIGTERM') }
   async function close() {
+    invalidateDisplay()
     await stopChild(child)
     process.off('exit', kill)
   }
   if ((await probe(url, key)) === null && process.env.TY_AUTO_GATEWAY !== '0') {
     const childSettings = { PYTHONPATH: join(repo, 'src'), TY_HOME: home }
     if (providerPort) childSettings.TY_PROVIDER_PORT = String(providerPort)
-    for (const k of ['TY_BIND', 'TY_PORT', 'TY_PROVIDER_TRANSPORT', 'TINGYUN_DATA_ROOT']) {
+    for (const k of [
+      'TY_BIND', 'TY_PORT', 'TY_PROVIDER_TRANSPORT', 'TINGYUN_DATA_ROOT',
+      'TY_GOVERNOR_ENABLED', 'TY_RATE_LIGHT_PER_MIN', 'TY_RATE_HEAVY_PER_MIN',
+      'TY_RATE_MIN_ANY_SEC', 'TY_RATE_MIN_HEAVY_SEC', 'TY_RATE_MAX_WAIT_MS',
+      'TY_LOCAL_FAST_PATH', 'TY_RUN_REUSE_ENABLED',
+    ]) {
       if (process.env[k]) childSettings[k] = process.env[k]
     }
     if (bundled && !childSettings.TINGYUN_DATA_ROOT) {
@@ -199,11 +238,16 @@ export async function startGateway({ repo, python, bundled = false }, providerPo
     child = spawn(python, ['-B', '-m', 'tingyun_cli.gateway'], {
       cwd: repo, env, stdio: 'ignore', windowsHide: true,
     })
+    child.once('exit', invalidateDisplay)
     process.once('exit', kill)
     try {
       await once(child, 'spawn')
       for (let i = 0; i < 80 && child.exitCode === null && !child.signalCode; i++) {
-        if (await online()) return { url, key, online, close }
+        if (await online()) {
+          const observedAt = Date.now()
+          displayCache = { ok: true, state: 'LAST_ONLINE', observedAt, expiresAt: observedAt + 12000 }
+          return { url, key, online, displayOnline, invalidateDisplay, close }
+        }
         await wait(100)
       }
       throw Error()
@@ -212,5 +256,5 @@ export async function startGateway({ repo, python, bundled = false }, providerPo
       throw Error('Tingyun gateway unavailable')
     }
   }
-  return { url, key, online, close }
+  return { url, key, online, displayOnline, invalidateDisplay, close }
 }

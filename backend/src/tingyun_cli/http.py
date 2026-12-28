@@ -13,6 +13,7 @@ from typing import Any, Dict, Optional, Tuple
 from .config import Config
 from .privacy import scrub
 from .safety import assert_read_endpoint, assert_source_read_endpoint
+from .upstream_governor import RateLimitError, Reservation
 
 
 def _is_private_https(url: str) -> bool:
@@ -93,15 +94,26 @@ class ExecutionResult:
 
 
 class HttpExecutor:
-    def __init__(self, *, store, run, config: Config, transport=None, clock: Any = time):
+    def __init__(
+        self,
+        *,
+        store,
+        run,
+        config: Config,
+        transport=None,
+        clock: Any = time,
+        reservation: Optional[Reservation] = None,
+    ):
         self.store = store
         self.run = run
         self.config = config
         self.transport = transport or UrlLibTransport(config)
         self.clock = clock
+        self.reservation = reservation
         self.last_start: Optional[float] = None
         self.sequence = 0
         self.auth_recovered = False
+        self.auth_recovery_attempted = False
 
     def execute(self, request: Dict[str, Any]) -> ExecutionResult:
         runtime_surface = request.get("runtime_surface", "CORE")
@@ -115,19 +127,70 @@ class HttpExecutor:
         attempt = 0
         transient_retried = False
         auth_recovered_for_request = False
+        governor = self.config.upstream_governor
         while True:
             attempt += 1
-            self._pace()
+            extra_reservation: Optional[Reservation] = None
+            if governor is not None and attempt > 1:
+                try:
+                    extra_reservation = governor.reserve_extra(self.config.base_url, request)
+                except RateLimitError:
+                    return ExecutionResult(
+                        outcome="FAILED",
+                        response=None,
+                        final_response_ref=None,
+                        final_error_ref=None,
+                        attempt_refs=tuple(attempt_refs),
+                        attempt_count=attempt - 1,
+                        transient_retried=transient_retried,
+                        auth_recovered=auth_recovered_for_request,
+                        reason_code="RATE_LIMITED",
+                    )
+            if governor is None:
+                self._pace()
             self.sequence += 1
             request_id = f"request-{self.sequence:04d}"
             record = self._request_record(request_id, request, attempt)
-            self.store.write_json(self.run.path / "raw" / f"{request_id}.json", scrub(record, self.config.auth_value, *self.config.private_values))
+            try:
+                self.store.write_json(
+                    self.run.path / "raw" / f"{request_id}.json",
+                    scrub(record, self.config.auth_value, *self.config.private_values),
+                )
+            except BaseException:
+                if governor is not None and extra_reservation is not None:
+                    governor.release(extra_reservation)
+                raise
             request_ref = f"raw/{request_id}.json"
             attempt_refs.append(request_ref)
+            active_reservation = extra_reservation if extra_reservation is not None else self.reservation
             try:
-                response = self.transport.send(request)
+                if governor is not None:
+                    try:
+                        with governor.acquire_attempt(
+                            self.config.base_url,
+                            request,
+                            reservation=active_reservation,
+                        ):
+                            response = self.transport.send(request)
+                    finally:
+                        if extra_reservation is not None:
+                            governor.release(extra_reservation)
+                else:
+                    response = self.transport.send(request)
                 if not isinstance(self.transport, UrlLibTransport):
                     response = scrub(response, self.config.auth_value, *self.config.private_values)
+            except RateLimitError:
+                return ExecutionResult(
+                    outcome="FAILED",
+                    response=None,
+                    final_response_ref=None,
+                    final_error_ref=None,
+                    attempt_refs=tuple(attempt_refs),
+                    attempt_count=attempt - 1,
+                    transient_retried=transient_retried,
+                    auth_recovered=auth_recovered_for_request,
+                    reason_code="RATE_LIMITED",
+                )
             except (TimeoutError, ConnectionResetError, OSError) as exc:
                 error_ref = f"raw/error-{self.sequence:04d}.json"
                 self.store.write_json(self.run.path / error_ref, {
@@ -158,13 +221,17 @@ class HttpExecutor:
                 "response": response,
             })
             attempt_refs.append(response_ref)
-            if self._is_auth_expired(response) and not self.auth_recovered:
+            if self._is_auth_expired(response) and not self.auth_recovery_attempted:
+                # Set attempt bit BEFORE calling recover_auth so a failed
+                # recovery never repeats across siblings in the same Run.
+                self.auth_recovery_attempted = True
                 recovered = getattr(self.transport, "recover_auth", lambda: False)()
                 if recovered:
                     self.auth_recovered = True
                     auth_recovered_for_request = True
                     continue
             if self._is_auth_expired(response):
+                self._notify_auth_outcome("AUTH_EXPIRED")
                 return ExecutionResult(
                     outcome="FAILED",
                     response=response,
@@ -180,6 +247,8 @@ class HttpExecutor:
                 transient_retried = True
                 continue
             failed, reason_code = self._failure_response(response)
+            if not failed:
+                self._notify_auth_outcome("VERIFIED")
             return ExecutionResult(
                 outcome="FAILED" if failed else "SUCCESS",
                 response=response,
@@ -191,6 +260,14 @@ class HttpExecutor:
                 auth_recovered=auth_recovered_for_request,
                 reason_code=reason_code,
             )
+
+    def _notify_auth_outcome(self, state: str) -> None:
+        callback = self.config.on_upstream_auth_outcome
+        if callback is not None:
+            try:
+                callback(state)
+            except Exception:
+                pass
 
     def _pace(self) -> None:
         now = self.clock.time()

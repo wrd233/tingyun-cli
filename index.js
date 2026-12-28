@@ -67,7 +67,34 @@ export const CONTROL_API_PATH = '/api/tingyun/control'
 export const inject = ['tools', 'credentials', 'authorization']
 class ControlError extends Error {}
 
-function registerTool(ctx, gateway, defineTool) {
+const V2_ONLY_COMMANDS = new Set(['help', 'recipes', 'analyze'])
+const V2_ONLY_FIELDS = new Set([
+  'inline_preview',
+  'fresh',
+  'as_of_run',
+  'cursor',
+  'consumes_kind',
+  'target',
+  'analysis',
+  'before',
+  'incident',
+  'candidate',
+  'trace',
+  'alarm',
+])
+
+function summarizeRunResult(command, body) {
+  if (!body || typeof body !== 'object') return ''
+  const label = String(command || '').toUpperCase()
+  const statusMap = { SUCCESS: '成功', PARTIAL: '部分成功', EMPTY: '无数据', FAILED: '失败', BLOCKED: '受阻' }
+  const statusText = statusMap[body.status] || ''
+  if (!statusText) return ''
+  const artifacts = Array.isArray(body.artifact_summary) ? body.artifact_summary : []
+  const totalItems = artifacts.reduce((acc, row) => acc + (Number.isInteger(row?.item_count) ? row.item_count : 0), 0)
+  return totalItems > 0 ? `${label} ${statusText}，${totalItems} 项` : `${label} ${statusText}`
+}
+
+function registerTool(ctx, gateway, defineTool, stateController) {
   const parameters = {
     command: {
       type: 'string',
@@ -82,14 +109,17 @@ function registerTool(ctx, gateway, defineTool) {
         'run show',
         'item show',
         'can',
+        'help',
+        'recipes',
+        'analyze',
       ],
     },
     from: { type: 'string', description: 'Exact run_id/item_ref from declaring Run' },
     time_context: { type: 'string', description: 'last_30m, last_60m or exact range' },
     action: { type: 'string', enum: ['investigate_trace', 'inspect_call_tree'] },
-    limit: { type: 'integer' },
-    item_preview: { type: 'integer', description: '1–20 items per artifact' },
-    offset: { type: 'integer', description: 'run show, zero-based' },
+    limit: { type: 'integer', minimum: 1, maximum: 20 },
+    item_preview: { type: 'integer', minimum: 1, maximum: 20, description: '1–20 items per artifact' },
+    offset: { type: 'integer', minimum: 0, description: 'run show, zero-based' },
     sort: { type: 'string', enum: ['default', 'total_time_desc', 'excl_time_desc', 'response_desc', 'error_rate_desc'] },
     page: { type: 'integer', minimum: 1, maximum: 20 },
     mode: { type: 'string', enum: ['actions', 'analysis'] },
@@ -102,6 +132,18 @@ function registerTool(ctx, gateway, defineTool) {
     sort_field: { type: 'string', enum: ['timestamp', 'response'] },
     sort_direction: { type: 'string', enum: ['asc', 'desc', 'ASC', 'DESC'] },
     with_transitions: { type: 'boolean' },
+    inline_preview: { type: 'string', enum: ['top', 'single'], description: 'Opt-in bounded receipt preview (<=3 items, <=2 KiB)' },
+    fresh: { type: 'boolean', description: 'Default true; set false with exact range or as_of_run to reuse a verified recent Run' },
+    as_of_run: { type: 'string', description: 'Finalized run_id whose frozen window to reuse when fresh=false' },
+    cursor: { type: 'string', pattern: '^(?:0|[1-9][0-9]{0,5})$', description: 'Pagination cursor for recipes' },
+    consumes_kind: { type: 'string', maxLength: 64, description: 'Filter recipes by input item kind' },
+    target: { type: 'string', maxLength: 64, description: 'Command name for help' },
+    analysis: { type: 'string', enum: ['compare_windows', 'assess_trace'], description: '0-HTTP local deterministic analysis mode' },
+    before: { type: 'string', description: 'Baseline typed ref for analyze compare_windows' },
+    incident: { type: 'string', description: 'Incident typed ref for analyze compare_windows' },
+    candidate: { type: 'string', description: 'Candidate typed ref for analyze assess_trace' },
+    trace: { type: 'string', description: 'Trace typed ref for analyze assess_trace' },
+    alarm: { type: 'string', description: 'Optional authorized alarm typed ref for analyze assess_trace' },
   }
   for (const k of [
     'query',
@@ -116,10 +158,11 @@ function registerTool(ctx, gateway, defineTool) {
     'status',
   ])
     parameters[k] = { type: 'string' }
+
   const tool = defineTool({
     name: 'tingyun_read',
     description:
-      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from). Collect with from and time_context. Only use available transitions. Source requires recipe and time_context. db-sql-list mode actions or analysis. process-chart chart cpu/memory/memory_ratio/disk_io/openfile/openfile_ratio/swap/num/page_fault. db-connection-pool chart list/database/pool. global-topo without from reads cross, with node reads vertical. FAILED differs from EMPTY. PARTIAL retains evidence.',
+      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from), or pass inline_preview:"top" on acquire calls to get <=3 refs directly in the receipt. Use help / recipes (0 HTTP) to inspect valid fields and source recipes, or analyze (compare_windows / assess_trace, 0 HTTP) on finalized refs. Collect requires from and time_context. Only use AVAILABLE transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
     // dsh accepts a subset of JSON Schema. Keep the extra bounds in execute.
     parameters: Object.fromEntries(Object.entries(parameters).map(([key, rule]) => {
       const { minimum, maximum, maxLength, pattern, ...schema } = rule
@@ -128,10 +171,14 @@ function registerTool(ctx, gateway, defineTool) {
     output: { schema: { type: 'json' }, render: (_, v) => [{ type: 'text', text: JSON.stringify(v) }] },
     async execute(args, exec) {
       exec.signal.throwIfAborted()
+      if (!args || typeof args !== 'object' || Array.isArray(args)) throw Error('Invalid arguments')
       if (Object.keys(args).some((k) => !Object.hasOwn(parameters, k))) throw Error('Unknown command field')
       for (const [key, value] of Object.entries(args)) {
         const rule = parameters[key]
-        if (rule.type === 'integer' && (!Number.isInteger(value) || value < rule.minimum || value > rule.maximum))
+        if (rule.type === 'boolean' && typeof value !== 'boolean') throw Error('Invalid boolean')
+        if (rule.type === 'integer' && (!Number.isInteger(value) ||
+            (rule.minimum !== undefined && value < rule.minimum) ||
+            (rule.maximum !== undefined && value > rule.maximum)))
           throw Error('Invalid integer')
         if (rule.type === 'string' && (typeof value !== 'string' || value.length > (rule.maxLength || 512) ||
             !value || /[\x00-\x1f\x7f]/.test(value) || (rule.pattern && !new RegExp(rule.pattern).test(value)) ||
@@ -145,15 +192,44 @@ function registerTool(ctx, gateway, defineTool) {
       if (args.error_name && args.recipe !== 'error-traces' && !/^[\p{L}\p{N}_.$: ()/-]{1,256}$/u.test(args.error_name))
         throw Error('Invalid error name')
       if (Buffer.byteLength(JSON.stringify(args)) > 8192) throw Error('Request too large')
-      if (!(await gateway.online())) throw Error('网关未就绪')
+      // Always perform a fresh HMAC /healthz challenge before sending the Bearer token.
+      if (!(await gateway.online())) {
+        stateController.setGatewayState('OFFLINE')
+        throw Error('网关未就绪')
+      }
+      stateController.setGatewayState('LAST_ONLINE')
+
+      const usesV2 = V2_ONLY_COMMANDS.has(args.command) ||
+        Object.keys(args).some((k) => V2_ONLY_FIELDS.has(k)) ||
+        (args.command !== 'run show' && args.sort !== undefined)
+      const negotiated = await stateController.ensureNegotiated(args.command, usesV2, exec.signal)
+      if (usesV2 && !negotiated.v2) {
+        throw Error('当前网关不支持 v2 扩展能力')
+      }
+
+      const callEpoch = stateController.currentEpoch()
+      const headers = {
+        Authorization: 'Bearer ' + gateway.key,
+        'Content-Type': 'application/json',
+        'X-Ty-Session-Epoch': stateController.epochTag(),
+      }
+      if (args.command === 'status' || negotiated.v2) {
+        headers['X-Ty-Features'] = 'v2'
+      }
+
       const res = await fetch(gateway.url + '/v1/command', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + gateway.key, 'Content-Type': 'application/json' },
+        headers,
         signal: exec.signal,
         redirect: 'error',
         body: JSON.stringify(args),
       })
-      return res.json()
+      const body = await res.json()
+      if (args.command === 'status' && res.ok) {
+        stateController.recordCapabilities(body?.capabilities)
+      }
+      stateController.observeCommandResult(args.command, res.status, body, callEpoch)
+      return body
     },
   })
   ctx.tools.register(tool)
@@ -326,7 +402,7 @@ function providerServer(readSession, secret) {
           if (record?.insecureTls === true && isPrivateHttpsOrigin(out.base)) out.insecure_tls = true
         }
         finish(JSON.stringify(out))
-      } catch { finish('{}') }
+      } catch { finish('{"_provider_error":true}') }
     })
   })
   return {
@@ -424,45 +500,100 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
   const paths = await runtimePaths(repo)
   const read = async () => (await ctx.credentials.readRecord(key))?.payload || {}
   const capture = new Capture(paths.repo, paths.python, paths.bundled ? join(home, 'captures') : undefined)
+  const providerId = randomBytes(6).toString('hex')
   let surface, summary, proxyError = null
+  let sessionEpoch = 1
+  let stateSeq = 1
+  let gatewayState = 'UNKNOWN'
+  let authState = 'UNKNOWN'
+  let configuredCache = false
+  let lastRunSummary = ''
+  let authExpiredNotifiedEpoch = 0
+  let negotiated = null // null | { v2: boolean, capabilities: string[] }
+
+  function bumpState() {
+    stateSeq++
+  }
+
+  function syncSnapshotFromRecord(record) {
+    const configured = Boolean(record?.base)
+    const hasToken = Boolean(record?.token)
+    configuredCache = configured
+    if (!configured || !hasToken) {
+      authState = 'NOT_CONFIGURED'
+    } else if (authState === 'UNKNOWN' || authState === 'NOT_CONFIGURED') {
+      authState = 'CONFIGURED_UNVERIFIED'
+    }
+  }
+
   async function configure(input) {
     const next = validate(input)
     if (capture.active) throw Error()
     const previous = await read()
+    const nextAccount = input.account === undefined ? (previous.account || '') : next.account
     const changedOrigin = previous.base !== next.base
     const changedTls = Boolean(previous.insecureTls) !== Boolean(next.insecureTls)
-    if (changedOrigin || changedTls) {
+    const changedAccount = nextAccount !== (previous.account || '')
+    const scopeChanged = changedOrigin || changedTls || changedAccount
+    if (scopeChanged) {
       await surface?.close()
       surface = null
       proxyError = null
       if (changedOrigin) capture.page = '/'
+      lastRunSummary = ''
+      authExpiredNotifiedEpoch = 0
     }
     const payload = {
       base: next.base,
-      account: input.account === undefined ? (previous.account || '') : next.account,
+      account: nextAccount,
       password: input.password === undefined ? (previous.password || '') : next.password,
       insecureTls: next.insecureTls,
-      token: changedOrigin ? '' : (previous.token || ''),
+      token: scopeChanged ? '' : (previous.token || ''),
     }
     await ctx.credentials.modifyRecord(key, async () => ({ kind: 'grant', payload }))
+    sessionEpoch++
+    bumpState()
+    configuredCache = Boolean(payload.base)
+    authState = payload.token ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED'
   }
-  async function saveToken(base, token) {
+  async function saveToken(base, token, expected) {
     if (typeof token !== 'string' || !token || token.length > 8192 || /[\r\n]/.test(token)) throw Error()
+    if (expected?.epoch !== undefined && expected.epoch !== sessionEpoch) throw Error()
+    let changed = false
     await ctx.credentials.modifyRecord(key, async (record) => {
       if (record?.payload.base !== base) throw Error()
+      if (expected?.account !== undefined && (record.payload.account || '') !== expected.account) throw Error()
+      if (expected?.insecureTls !== undefined && Boolean(record.payload.insecureTls) !== Boolean(expected.insecureTls)) throw Error()
+      changed = record.payload.token !== token
       return { kind: 'grant', payload: { ...record.payload, token } }
     })
+    if (changed) {
+      sessionEpoch++
+      bumpState()
+      configuredCache = true
+      authState = 'CONFIGURED_UNVERIFIED'
+      authExpiredNotifiedEpoch = 0
+    }
   }
   const currentWebServer = typeof ctx.get === 'function' ? ctx.get('webServer') : ctx.webServer
   // Only these public credential fields ever go to an authenticated gateway.
   const provider = await startCredentialProvider(async (op, signal) => {
     if (op === 'refresh' && silentLogin) {
+      const refreshEpoch = sessionEpoch
       const current = await read()
       const token = await silentLogin(current, AbortSignal.any([signal, AbortSignal.timeout(20000)]))
       signal.throwIfAborted()
-      if (token) await saveToken(current.base, token)
+      if (token) {
+        await saveToken(current.base, token, {
+          account: current.account || '',
+          insecureTls: Boolean(current.insecureTls),
+          epoch: refreshEpoch,
+        })
+      }
     }
-    return read()
+    const latest = await read()
+    syncSnapshotFromRecord(latest)
+    return latest
   }, { webPort: currentWebServer?.port })
   let gateway, tool, disposeWeb, disposeConnection, disposePrompt, closing
   function close() {
@@ -478,8 +609,83 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
   }
   try {
     gateway = await startGateway(paths, provider.providerPort)
-    tool = registerTool(ctx, gateway, defineTool)
-    disposePrompt = registerSystemPrompt(ctx)
+    try { syncSnapshotFromRecord(await read()) } catch {}
+    const stateController = {
+      currentEpoch: () => sessionEpoch,
+      epochTag: () => providerId + ':' + sessionEpoch,
+      setGatewayState(nextState) {
+        if (gatewayState !== nextState) {
+          gatewayState = nextState
+          if (nextState === 'OFFLINE') negotiated = null
+          bumpState()
+        }
+      },
+      recordCapabilities(capabilities) {
+        if (Array.isArray(capabilities) && capabilities.includes('v2')) {
+          negotiated = { v2: true, capabilities }
+        } else {
+          negotiated = { v2: false, capabilities: [] }
+        }
+      },
+      async ensureNegotiated(command, usesV2, signal) {
+        if (negotiated !== null) return negotiated
+        if (command === 'status') return { v2: true, capabilities: [] }
+        if (!usesV2) return { v2: false, capabilities: [] }
+        const probeRes = await fetch(gateway.url + '/v1/command', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer ' + gateway.key,
+            'Content-Type': 'application/json',
+            'X-Ty-Features': 'v2',
+            'X-Ty-Session-Epoch': providerId + ':' + sessionEpoch,
+          },
+          signal,
+          redirect: 'error',
+          body: JSON.stringify({ command: 'status' }),
+        })
+        if (!probeRes.ok) {
+          negotiated = { v2: false, capabilities: [] }
+          return negotiated
+        }
+        const statusBody = await probeRes.json()
+        stateController.recordCapabilities(statusBody?.capabilities)
+        return negotiated
+      },
+      observeCommandResult(command, httpStatus, body, callEpoch) {
+        if (callEpoch !== sessionEpoch || !body || typeof body !== 'object') return
+        if (command === 'status' && httpStatus === 200) {
+          const reported = body.runtime_state?.auth_state
+          if (typeof reported === 'string' && reported !== 'UNKNOWN') {
+            if (authState !== reported) {
+              authState = reported
+              bumpState()
+            }
+          }
+          return
+        }
+        if (['discover', 'collect', 'investigate', 'source'].includes(command) && httpStatus === 200) {
+          const artifacts = Array.isArray(body.artifact_summary) ? body.artifact_summary : []
+          const expired = artifacts.some((row) => row?.reason_code === 'AUTH_EXPIRED') || body.reason_code === 'AUTH_EXPIRED'
+          if (expired) {
+            if (authState !== 'AUTH_EXPIRED') {
+              authState = 'AUTH_EXPIRED'
+              bumpState()
+            }
+          } else if ((body.status === 'SUCCESS' || body.status === 'PARTIAL') && !body.reused) {
+            authState = 'LAST_VERIFIED'
+            lastRunSummary = summarizeRunResult(command, body)
+            bumpState()
+          }
+        }
+      },
+    }
+    tool = registerTool(ctx, gateway, defineTool, stateController)
+    disposePrompt = registerSystemPrompt(ctx, () => ({
+      gatewayState,
+      authState,
+      configured: configuredCache,
+      lastRunSummary,
+    }))
     ctx.authorization.registerFlow({
       key,
       label: '听云 APM',
@@ -496,25 +702,52 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
       read,
       saveToken,
       capture,
-      setProxyError(kind) { proxyError = kind || null },
+      setProxyError(kind) {
+        const nextErr = kind || null
+        if (proxyError !== nextErr) {
+          proxyError = nextErr
+          bumpState()
+        }
+      },
     }
     async function control(input, parent) {
+      if (input.op === 'status' && !capture.active && Number.isInteger(input.since_seq) && input.since_seq === stateSeq) {
+        const display = await gateway.displayOnline()
+        stateController.setGatewayState(display.state)
+        if (input.since_seq === stateSeq) {
+          return {
+            unchanged: true,
+            seq: stateSeq,
+            gateway: display.ok,
+            gatewayState: display.state,
+            gatewayObservedAt: display.observedAt,
+            authState,
+          }
+        }
+      }
       if (input.op === 'configure') await configure(input)
       let record = await read()
+      syncSnapshotFromRecord(record)
       if (input.op === 'open' && !record.base && process.env.TY_NO_DEFAULT_BASE !== '1') {
         await configure({ base: DEFAULT_BASE, account: '', password: '', insecureTls: false })
         record = await read()
+        syncSnapshotFromRecord(record)
       }
       if (input.op === 'open' && record.base && !surface) {
         proxyError = null
         const open = surfaceFactory || (process.env.TY_MODE === 'managed' ? openManaged : openProxy)
         surface = await open(host, safeFrameParent(input.parent, parent))
+        bumpState()
       }
       if (input.op === 'start') {
         await capture.start(input.slug, sensitive(record))
         summary = undefined
+        bumpState()
       }
-      if (input.op === 'stop') summary = await capture.stop()
+      if (input.op === 'stop') {
+        summary = await capture.stop()
+        bumpState()
+      }
       if (input.op === 'fill') {
         if (!record.account || !record.password) throw new ControlError('no_credentials')
         await surface.fill()
@@ -524,11 +757,25 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
         const result = await tool.execute({ command: 'status' }, { signal: AbortSignal.timeout(5000) })
         verified = result.status === 'SUCCESS' && result.auth === 'CONFIGURED'
       }
+      const display = input.op === 'status'
+        ? await gateway.displayOnline()
+        : await gateway.displayOnline({ force: input.op === 'verify' || input.op === 'open' })
+      stateController.setGatewayState(display.state)
       const effectiveBase = record.base || DEFAULT_BASE
       const canInsecureTls = isPrivateHttpsOrigin(effectiveBase)
+      let authExpiredNotice = false
+      if (authState === 'AUTH_EXPIRED' && authExpiredNotifiedEpoch !== sessionEpoch) {
+        authExpiredNotifiedEpoch = sessionEpoch
+        authExpiredNotice = true
+      }
       return {
+        seq: stateSeq,
         verified,
-        gateway: await gateway.online(),
+        gateway: display.ok,
+        gatewayState: display.state,
+        gatewayObservedAt: display.observedAt,
+        authState,
+        authExpiredNotice,
         count: capture.active?.count || 0,
         summary,
         base: effectiveBase,

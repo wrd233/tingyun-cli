@@ -1,5 +1,6 @@
 """Authenticated command API. No remote configuration, paths or raw reads."""
 import argparse
+from dataclasses import replace
 import hmac
 import ipaddress
 import json
@@ -15,12 +16,26 @@ from threading import BoundedSemaphore, Lock, current_thread, main_thread
 from . import platform_compat as platform
 from .cli import dispatch, parse_args
 from .config import Config
+from .gateway_catalog import (
+    FieldValidationError,
+    V2_ACQUIRE_COMMANDS,
+    V2_CAPABILITIES,
+    V2_LOCAL_EXTRA_COMMANDS,
+    describe_help,
+    list_recipes,
+    validate_v2_envelope,
+)
+from .inline_preview import attach_inline_preview
+from .investigation_sources import ERROR_PATHS, OPTIONS, validate_options
+from .item_catalog import ItemCatalogError, read_object, resolve_item, safe_run_path, validate_manifest_run_id
+from .local_analytics import run_local_analysis
 from .privacy import scrub
 from .projection import sanitize_projection
+from .read_context import ScopedRunCache, SessionStateTracker, scope_from_session
 from .refs import EvidenceRef
 from .time_context import resolve_time_context
-from .investigation_sources import ERROR_PATHS, OPTIONS, validate_options
 from .transitions import source_runtime_capabilities
+from .upstream_governor import RateLimitError, UpstreamGovernor
 
 FIELDS = {
     "status": (), "discover": ("query",), "run recent": ("limit", "run_type", "status", "since"),
@@ -32,6 +47,8 @@ FIELDS = {
 
 
 LOCAL_COMMANDS = frozenset({"status", "run recent", "run show", "item show", "can"})
+ALL_LOCAL_COMMANDS = LOCAL_COMMANDS | V2_LOCAL_EXTRA_COMMANDS
+_EPOCH_HEADER_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}:[0-9]{1,12}$")
 
 
 class StrictParser(argparse.ArgumentParser):
@@ -172,7 +189,7 @@ def _provider_read(op, port, secret, sock_path):
         request = json.dumps({"op": op, "secret": secret}, separators=(",", ":")).encode("ascii")
     else:
         if not hasattr(socket, "AF_UNIX"):
-            raise OSError("no credential provider")
+            raise FileNotFoundError("no credential provider")
         conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         request = op.encode("ascii")
     with conn:
@@ -187,6 +204,8 @@ def _provider_read(op, port, secret, sock_path):
             if not line.endswith(b"\n") or (port is not None and stream.read(1)):
                 raise ValueError("invalid credential provider response")
     session = json.loads(line.decode("utf-8"), object_pairs_hook=_provider_fields)
+    if isinstance(session, dict) and session.get("_provider_error") is True:
+        raise RuntimeError("credential provider read failed")
     fields = ("base", "token", "account")
     allowed = set(fields) | {"insecure_tls"}
     if (not isinstance(session, dict)
@@ -197,7 +216,21 @@ def _provider_read(op, port, secret, sock_path):
     return session
 
 
-def bridge_config(home, root, key, *, allow_unconfigured=False):
+def bridge_config(
+    home,
+    root,
+    key,
+    *,
+    allow_unconfigured=False,
+    tracker=None,
+    governor=None,
+    epoch_tag=None,
+):
+    if allow_unconfigured and tracker is not None and tracker.can_use_local_fast_path(epoch_tag):
+        cached = tracker.build_local_config(root)
+        if cached is not None:
+            return cached
+
     port, secret, sock_path = _provider_endpoint(home, key)
     private = (key, secret) if secret is not None else (key,)
 
@@ -209,31 +242,217 @@ def bridge_config(home, root, key, *, allow_unconfigured=False):
 
     try:
         session = read("current")
-    except (OSError, ValueError, RecursionError):
+    except (FileNotFoundError, ConnectionRefusedError):
+        if tracker is not None:
+            tracker.record_provider_error()
         if allow_unconfigured and sock_path is not None:
             return Config("", root, token_provider=lambda: None, private_values=private)
         raise RuntimeError("credential provider unavailable") from None
+    except (OSError, ValueError, RecursionError, RuntimeError):
+        if tracker is not None:
+            tracker.record_provider_error()
+        raise RuntimeError("credential provider unavailable") from None
+
+    scope = (
+        tracker.record_provider_session(session, private_values=private, epoch_tag=epoch_tag)
+        if tracker is not None
+        else scope_from_session(session, epoch_tag=epoch_tag)
+    )
+    vault_private = tracker.private_values() if tracker is not None else ()
+
     base = session.get("base") or ""
     if not base:
         if allow_unconfigured:
-            return Config("", root, token_provider=lambda: None, private_values=private)
+            return Config("", root, token_provider=lambda: None, private_values=(*private, *vault_private))
         raise RuntimeError("upstream not configured")
+
+    initial_tls = bool(session.get("insecure_tls"))
 
     def recover():
         try:
             fresh = read("refresh")
             if (fresh.get("base") == base and fresh.get("token")
                     and fresh.get("account", session.get("account")) == session.get("account")
+                    and bool(fresh.get("insecure_tls")) == initial_tls
                     and session.get("token") != fresh["token"]):
                 session.update(fresh)
+                if tracker is not None:
+                    tracker.record_provider_session(session, private_values=private, epoch_tag=epoch_tag)
                 return True
         except (ValueError, OSError, RecursionError, RuntimeError):
             pass
         return False
 
-    return Config(base, root, token_provider=lambda: session.get("token"), auth_recovery=recover,
-                  insecure_tls=bool(session.get("insecure_tls")),
-                  private_values=(*private, session.get("token"), session.get("account")))
+    def on_auth(outcome):
+        if tracker is not None:
+            tracker.record_upstream_auth_outcome(scope, outcome)
+
+    return Config(
+        base,
+        root,
+        token_provider=lambda: session.get("token"),
+        auth_recovery=recover,
+        insecure_tls=initial_tls,
+        upstream_governor=governor,
+        on_upstream_auth_outcome=on_auth if tracker is not None else None,
+        private_values=(*private, *vault_private, session.get("token"), session.get("account")),
+    )
+
+
+def _canonical_reuse_params(command, base_data):
+    return {
+        k: v
+        for k, v in sorted(base_data.items())
+        if k not in {"command", "time_context"}
+    }
+
+
+def _resolve_source_identity_for_cache(data_root, typed_ref):
+    if not isinstance(typed_ref, str) or not typed_ref:
+        return {}
+    try:
+        resolved = resolve_item(data_root, typed_ref)
+    except ItemCatalogError:
+        return None
+    return {
+        "ref": str(resolved.ref),
+        "kind": resolved.item.get("kind") or resolved.item.get("item_type"),
+        "wire_identity": resolved.item.get("wire_identity") or {},
+    }
+
+
+def _window_signature_from_manifest(data_root, run_id, expected_time_context=None):
+    try:
+        run_path = safe_run_path(data_root, run_id)
+        manifest_path = run_path / "manifest.json"
+        if not manifest_path.is_file() or manifest_path.is_symlink():
+            return None
+        manifest = read_object(manifest_path, "MALFORMED_MANIFEST")
+        validate_manifest_run_id(manifest, run_id)
+    except ItemCatalogError:
+        return None
+    tc = manifest.get("time_context")
+    if not isinstance(tc, dict):
+        return None
+    requested = tc.get("requested") if isinstance(tc.get("requested"), dict) else {}
+    resolved = tc.get("resolved") if isinstance(tc.get("resolved"), dict) else {}
+    endpoint = tc.get("endpoint") if isinstance(tc.get("endpoint"), dict) else {}
+    if expected_time_context is not None and requested.get("value") != expected_time_context:
+        return None
+    return {
+        "kind": "frozen_run",
+        "as_of_run": run_id,
+        "requested_kind": requested.get("kind"),
+        "requested_value": requested.get("value"),
+        "start_epoch_ms": resolved.get("start_epoch_ms"),
+        "end_epoch_ms": resolved.get("end_epoch_ms"),
+        "timePeriod": endpoint.get("timePeriod"),
+    }
+
+
+def _window_signature_for_lookup(data_root, command, base_data, v2_opts):
+    as_of_run = v2_opts.get("as_of_run")
+    tc_value = base_data.get("time_context")
+    if as_of_run:
+        sig = _window_signature_from_manifest(data_root, as_of_run, expected_time_context=tc_value)
+        return (sig, "original_run") if sig is not None else (None, None)
+    if isinstance(tc_value, str) and ".." in tc_value:
+        try:
+            tc = resolve_time_context(tc_value)
+        except ValueError:
+            return None, None
+        return ({
+            "kind": "exact_range",
+            "start_epoch_ms": tc["resolved"]["start_epoch_ms"],
+            "end_epoch_ms": tc["resolved"]["end_epoch_ms"],
+            "timePeriod": tc["endpoint"]["timePeriod"],
+        }, "explicit_range")
+    return None, None
+
+
+def _is_heavy_command(command, base_data):
+    if command == "collect":
+        return True
+    if command == "discover":
+        return False
+    if command == "investigate":
+        return base_data.get("action") == "inspect_call_tree"
+    # Conservative default for advanced source recipes unless known lightweight.
+    return True
+
+
+def _resolve_server_config(server, command, epoch_tag):
+    factory = server.config_factory
+    try:
+        config = factory(command, epoch_tag=epoch_tag)
+    except TypeError:
+        try:
+            config = factory(command)
+        except TypeError:
+            config = factory()
+    governor = getattr(server, "governor", None)
+    if governor is not None and config.upstream_governor is None:
+        config = replace(config, upstream_governor=governor)
+    return config
+
+
+def _cache_finalized_run(run_cache, data_root, scope, command, base_data, receipt):
+    run_id = receipt["run_id"]
+    source_id = _resolve_source_identity_for_cache(data_root, base_data.get("from"))
+    if source_id is None:
+        return
+    canonical_params = _canonical_reuse_params(command, base_data)
+    is_heavy = _is_heavy_command(command, base_data)
+    # Always index under explicit `as_of_run = run_id` for deterministic frozen-window reuse.
+    frozen_sig = _window_signature_from_manifest(data_root, run_id)
+    if frozen_sig is not None:
+        frozen_key = run_cache.build_key(
+            scope=scope,
+            command=command,
+            canonical_params=canonical_params,
+            window_signature=frozen_sig,
+            source_identity=source_id,
+        )
+        run_cache.put(
+            frozen_key,
+            data_root=data_root,
+            scope=scope,
+            command=command,
+            run_id=run_id,
+            receipt=receipt,
+            is_heavy=is_heavy,
+            requested_window_source="original_run",
+        )
+    # Also index exact_range queries directly by their explicit exact range.
+    tc_value = base_data.get("time_context")
+    if isinstance(tc_value, str) and ".." in tc_value:
+        try:
+            tc = resolve_time_context(tc_value)
+        except ValueError:
+            return
+        exact_sig = {
+            "kind": "exact_range",
+            "start_epoch_ms": tc["resolved"]["start_epoch_ms"],
+            "end_epoch_ms": tc["resolved"]["end_epoch_ms"],
+            "timePeriod": tc["endpoint"]["timePeriod"],
+        }
+        exact_key = run_cache.build_key(
+            scope=scope,
+            command=command,
+            canonical_params=canonical_params,
+            window_signature=exact_sig,
+            source_identity=source_id,
+        )
+        run_cache.put(
+            exact_key,
+            data_root=data_root,
+            scope=scope,
+            command=command,
+            run_id=run_id,
+            receipt=receipt,
+            is_heavy=is_heavy,
+            requested_window_source="explicit_range",
+        )
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -248,7 +467,24 @@ class Handler(BaseHTTPRequestHandler):
         values = headers.get_all("Authorization", []) if headers else []
         return len(values) == 1 and hmac.compare_digest(values[0].encode(), self.server.bearer)
 
-    def reply(self, status, obj):
+    def _v2_enabled(self):
+        headers = getattr(self, "headers", None)
+        if not headers:
+            return False
+        raw = headers.get("X-Ty-Features", "")
+        tokens = {part.strip().lower() for part in raw.split(",") if part.strip()}
+        return "v2" in tokens
+
+    def _session_epoch_tag(self):
+        headers = getattr(self, "headers", None)
+        if not headers:
+            return None
+        raw = (headers.get("X-Ty-Session-Epoch") or "").strip()
+        if raw and _EPOCH_HEADER_RE.fullmatch(raw):
+            return raw
+        return None
+
+    def reply(self, status, obj, *, extra_headers=None):
         body = json.dumps(obj, allow_nan=False).encode()
         if len(body) > 262144:
             return self.reply(413, {"error": "projection too large"})
@@ -256,6 +492,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, str(v))
         self.end_headers()
         self.wfile.write(body)
 
@@ -273,6 +512,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(401, {"error": "unauthorized"})
         if self.path != "/v1/command":
             return self.reply(404, {"error": "unknown route"})
+        v2 = self._v2_enabled()
+        epoch_tag = self._session_epoch_tag()
         try:
             if ("Transfer-Encoding" in self.headers or len(self.headers.get_all("Content-Length", [])) != 1
                     or self.headers.get_content_type() != "application/json"):
@@ -281,35 +522,150 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 8192:
                 raise ValueError
             data = json.loads(self.rfile.read(length))
-            args = command_args(data)
+            if v2:
+                command, base_data, v2_opts = validate_v2_envelope(data, FIELDS)
+                args = command_args(base_data) if command in FIELDS else None
+            else:
+                command = data.get("command") if isinstance(data, dict) else None
+                base_data = data
+                v2_opts = {}
+                args = command_args(data)
             # Keep command dispatch serial while health probes can still complete.
             with self.server.command_lock:
-                self.execute_command(args, data)
+                self.execute_command(
+                    args,
+                    base_data if command in FIELDS else data,
+                    v2=v2,
+                    v2_opts=v2_opts,
+                    epoch_tag=epoch_tag,
+                )
+        except FieldValidationError as exc:
+            if v2:
+                return self.reply(400, exc.to_payload())
+            return self.reply(400, {"error": "invalid request"})
+        except RateLimitError as exc:
+            return self.reply(
+                429,
+                exc.to_payload(),
+                extra_headers={"Retry-After": str(exc.retry_after_seconds)},
+            )
         except (ValueError, TypeError, KeyError, RecursionError, OverflowError):
             return self.reply(400, {"error": "invalid request"})
         except Exception:
             return self.reply(503, {"error": "service unavailable"})
 
-    def execute_command(self, args, data):
-        try:
-            config = self.server.config_factory(data["command"])
-        except TypeError:
-            config = self.server.config_factory()
-        private = (*config.private_values, config.auth_value)
+    def execute_command(self, args, data, *, v2=False, v2_opts=None, epoch_tag=None):
+        v2_opts = v2_opts or {}
+        command = data["command"]
+        config = _resolve_server_config(self.server, command, epoch_tag)
+        tracker = getattr(self.server, "session_tracker", None)
+        run_cache = getattr(self.server, "run_cache", None)
+        vault_private = tracker.private_values() if tracker is not None else ()
+        private = (*config.private_values, *vault_private, config.auth_value)
         if scrub(data, *private) != data:
             raise ValueError
-        result = dispatch(args, config)
+
+        if v2 and command == "help":
+            result = describe_help(recipe=v2_opts.get("recipe"), target=v2_opts.get("target"))
+            return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+
+        if v2 and command == "recipes":
+            result = list_recipes(
+                cursor=v2_opts.get("cursor", "0"),
+                limit=v2_opts.get("limit", 12),
+                consumes_kind=v2_opts.get("consumes_kind"),
+            )
+            return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+
+        if v2 and command == "analyze":
+            result = run_local_analysis(config.data_root, v2_opts)
+            return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+
+        # Opt-in short-TTL finalized Run pointer reuse (ONLY when v2 + fresh=False).
+        scope = tracker.current_scope() if tracker is not None else None
+        if scope is None and config.base_url:
+            scope = scope_from_session(
+                {
+                    "base": config.base_url,
+                    "token": config.auth_value or "",
+                    "account": "",
+                    "insecure_tls": config.insecure_tls,
+                },
+                epoch_tag=epoch_tag,
+            )
+
+        reused_receipt = None
+        if (
+            v2
+            and run_cache is not None
+            and scope is not None
+            and scope.configured
+            and command in V2_ACQUIRE_COMMANDS
+            and v2_opts.get("fresh") is False
+        ):
+            win_sig, _win_src = _window_signature_for_lookup(config.data_root, command, data, v2_opts)
+            if win_sig is not None:
+                source_id = _resolve_source_identity_for_cache(config.data_root, data.get("from"))
+                if source_id is not None:
+                    cache_key = run_cache.build_key(
+                        scope=scope,
+                        command=command,
+                        canonical_params=_canonical_reuse_params(command, data),
+                        window_signature=win_sig,
+                        source_identity=source_id,
+                    )
+                    reused_receipt = run_cache.lookup(
+                        cache_key,
+                        data_root=config.data_root,
+                        expected_scope=scope,
+                    )
+
+        if reused_receipt is not None:
+            result = reused_receipt
+        else:
+            result = dispatch(args, config)
+            # Record newly finalized eligible Runs into ScopedRunCache for future opt-in reuse.
+            if (
+                run_cache is not None
+                and scope is not None
+                and scope.configured
+                and command in V2_ACQUIRE_COMMANDS
+                and result.get("status") == "SUCCESS"
+                and isinstance(result.get("run_id"), str)
+            ):
+                _cache_finalized_run(run_cache, config.data_root, scope, command, data, result)
+
         if "data_root" in result:
             result["data_root"].pop("path", None)
-        return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+        if v2 and command == "status":
+            result = dict(result)
+            result["capabilities"] = list(V2_CAPABILITIES)
+            if tracker is not None:
+                result["runtime_state"] = tracker.status_metadata()
+
+        sanitized = sanitize_projection(scrub(public_result(result), *private, config.auth_value))
+        if v2 and command in V2_ACQUIRE_COMMANDS and "inline_preview" in v2_opts:
+            sanitized = attach_inline_preview(
+                sanitized,
+                data_root=config.data_root,
+                mode=v2_opts["inline_preview"],
+                sort=v2_opts.get("sort", "default"),
+                private_values=(*private, config.auth_value),
+            )
+        return self.reply(200, sanitized)
 
 
 class Gateway(ThreadingHTTPServer):
-    def __init__(self, address, key, factory):
+    def __init__(self, address, key, factory, *, governor=None, session_tracker=None, run_cache=None):
         self.capacity = BoundedSemaphore(16)
         self.command_lock = Lock()
         self.bearer = ("Bearer " + key).encode()
         self.config_factory = factory
+        self.governor = governor if governor is not None else UpstreamGovernor.from_env()
+        self.run_cache = run_cache if run_cache is not None else ScopedRunCache()
+        self.session_tracker = (
+            session_tracker if session_tracker is not None else SessionStateTracker(run_cache=self.run_cache)
+        )
         super().__init__(address, Handler)
 
     def process_request(self, request, client_address):
@@ -354,16 +710,37 @@ def main():
     if not (ip.is_loopback or ip.is_private or ip in ipaddress.ip_network("100.64.0.0/10")) or ip.is_unspecified:
         raise ValueError("use a loopback or private interface")
     root = Path(os.getenv("TINGYUN_DATA_ROOT", ".tingyun-runs"))
+    governor = UpstreamGovernor.from_env()
+    run_cache = ScopedRunCache()
+    tracker = SessionStateTracker(run_cache=run_cache)
     if opts.standalone:
         base = os.environ["TINGYUN_BASE_URL"].rstrip("/")
         if key in os.getenv("TINGYUN_AUTHORIZATION", ""):
             raise ValueError("separate credentials required")
-        factory = lambda _command=None: Config(base, root, private_values=(key,))
-    else:
-        factory = lambda command=None: bridge_config(
-            home, root, key, allow_unconfigured=command in LOCAL_COMMANDS
+        factory = lambda _command=None, epoch_tag=None: Config(
+            base,
+            root,
+            upstream_governor=governor,
+            private_values=(key,),
         )
-    with Gateway((host, int(os.getenv("TY_PORT", "18761"))), key, factory) as server:
+    else:
+        factory = lambda command=None, epoch_tag=None: bridge_config(
+            home,
+            root,
+            key,
+            allow_unconfigured=command in ALL_LOCAL_COMMANDS,
+            tracker=tracker,
+            governor=governor,
+            epoch_tag=epoch_tag,
+        )
+    with Gateway(
+        (host, int(os.getenv("TY_PORT", "18761"))),
+        key,
+        factory,
+        governor=governor,
+        session_tracker=tracker,
+        run_cache=run_cache,
+    ) as server:
         # Raising on the main thread exits serve_forever without calling
         # shutdown() from that same thread (which would deadlock).
         def stop(_signum, _frame):
