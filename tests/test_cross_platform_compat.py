@@ -477,3 +477,53 @@ def test_reparse_directory_rejected_before_acl(monkeypatch):
     monkeypatch.setattr(compat, "_verify_private_acl", lambda *a: pytest.fail("unsafe ACL read"))
     with pytest.raises(PermissionError):
         compat.ensure_private_dir(path)
+
+
+@pytest.mark.parametrize("owner_sid,aces,allowed", [
+    ("S-1-5-21-123", [(0, "S-1-5-21-123")], True),
+    ("S-1-5-21-123", [(0, "S-1-5-21-123"), (0, "S-1-5-18"), (0, "S-1-5-32-544")], True),
+    ("S-1-5-32-544", [(0, "S-1-5-21-123"), (1, "S-1-1-0")], True),
+    ("S-1-5-21-123", [(0, "S-1-5-18")], False),  # missing current user ACE
+    ("S-1-5-21-999", [(0, "S-1-5-21-123")], False),  # untrusted owner
+    ("S-1-5-21-123", [(0, "S-1-5-21-123"), (0, "S-1-5-32-545")], False),  # Users group
+    ("S-1-5-21-123", [(0, "S-1-5-21-123"), (0, "S-1-1-0")], False),  # Everyone
+])
+def test_windows_acl_trusted_principals_parity(tmp_path, monkeypatch, owner_sid, aces, allowed):
+    # Allocate real ctypes buffers mirroring Win32 ACL + ACCESS_ALLOWED_ACE headers.
+    acl_buf = (ctypes.c_ubyte * 8)()
+    ctypes.c_uint16.from_buffer(acl_buf, 4).value = len(aces)
+    ace_bufs = []
+    sid_map = {}
+    owner_buf = ctypes.create_string_buffer(16)
+    owner_addr = ctypes.addressof(owner_buf)
+    sid_map[owner_addr] = owner_sid
+    for ace_type, sid in aces:
+        buf = (ctypes.c_ubyte * 16)()
+        buf[0] = ace_type
+        ace_bufs.append(buf)
+        sid_map[ctypes.addressof(buf) + 8] = sid
+    freed = []
+
+    def get_security(target, obj_type, info_mask, p_owner, p_group, p_dacl, p_sacl, p_desc):
+        assert obj_type == 1 and info_mask == 5
+        ctypes.cast(p_owner, ctypes.POINTER(ctypes.c_void_p))[0] = owner_addr
+        ctypes.cast(p_dacl, ctypes.POINTER(ctypes.c_void_p))[0] = ctypes.addressof(acl_buf)
+        ctypes.cast(p_desc, ctypes.POINTER(ctypes.c_void_p))[0] = 0x1234
+        return 0
+
+    def get_ace(dacl_ptr, idx, p_ace):
+        ctypes.cast(p_ace, ctypes.POINTER(ctypes.c_void_p))[0] = ctypes.addressof(ace_bufs[idx])
+        return 1
+
+    monkeypatch.setattr(compat, "_current_sid", lambda: "S-1-5-21-123")
+    monkeypatch.setattr(compat, "_sid_text", lambda ptr: sid_map[ptr.value if hasattr(ptr, "value") else ptr])
+    monkeypatch.setattr(compat, "_free", freed.append)
+    monkeypatch.setattr(compat, "_winfn", lambda lib, name, *t: {
+        "GetNamedSecurityInfoW": get_security, "GetAce": get_ace,
+    }[name])
+    if allowed:
+        compat._verify_private_acl(tmp_path)
+    else:
+        with pytest.raises(PermissionError):
+            compat._verify_private_acl(tmp_path)
+    assert len(freed) == 1 and freed[0].value == 0x1234

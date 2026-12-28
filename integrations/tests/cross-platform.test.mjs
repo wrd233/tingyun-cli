@@ -265,7 +265,7 @@ test('real npm archive: exact productive backend, no runtime debris; standalone 
   const { runtimePaths, startGateway } = await load('runtime.js')
   const paths = await runtimePaths()
   assert.ok(paths.bundled)
-  assert.equal(paths.repo, join(installed, 'backend'))
+  assert.equal(await realpath(paths.repo), await realpath(join(installed, 'backend')))
   assert.ok(isAbsolute(paths.python))
   for (const [pkg,code] of [['dsh-tools','export const defineTool = x => x'],['dsh-credentials','export const credentialKey = (a,b) => a+":"+b']]) {
     const p = join(temp,'peer','node_modules','@deepseek-ai',pkg)
@@ -309,11 +309,9 @@ test('real npm archive: exact productive backend, no runtime debris; standalone 
   const harness = await startGateway({...paths,repo:resolve(fixture,'../..')})
   try { assert.ok(await harness.online()); assert.equal(await readFile(join(home,'runs','isolated-write.txt'),'utf8'),'fixture') }
   finally { await harness.close() }
-  if (!win) {
-    const service = await startGateway(paths)
-    try { assert.ok(await service.online()) } finally { await service.close() }
-    t.diagnostic('Actual bundled POSIX gateway started, authenticated health probe, then stopped')
-  }
+  const service = await startGateway(paths)
+  try { assert.ok(await service.online()) } finally { await service.close() }
+  t.diagnostic('Actual bundled gateway started, authenticated health probe, then stopped')
   assert.deepEqual(await digestTree(installed),before)
   assert.ok(!existsSync(join(home,'runtime.json')))
 })

@@ -75,7 +75,7 @@ try {
     await gate('compileall', () => run(python, ['-X', 'pycache_prefix=' + join(temp, 'pycache'), '-m', 'compileall', '-q', 'src']))
   }
   await gate('docs', docs)
-  await gate('diff', () => run('git', ['diff', '--check']))
+  await gate('diff', () => run('git', ['--no-pager', 'diff', '--check']))
   await gate('build', () => console.log('Node syntax checks PASS: ' + build()))
   await gate('node tests', () => {
     const tests = [...nodeTests(join(repo, 'integrations')), ...nodeTests(join(repo, 'tests'))].sort()

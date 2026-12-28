@@ -53,17 +53,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Check plugin syntax and optional integration tests
-        # Use Git Bash on hosted Windows too; don't rely on native Windows glob expansion.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check plugin syntax and cross-platform integration tests
         shell: bash
         run: |
-          shopt -s nullglob
-          sources=(integrations/dsh-plugin-tingyun/*.js)
-          if (( ${#sources[@]} == 0 )); then echo "No plugin sources found" >&2; exit 1; fi
-          for source in "${sources[@]}"; do node --check "$source"; done
-          tests=(integrations/tests/*.test.mjs)
-          if (( ${#tests[@]} > 0 )); then
-            node --test "${tests[@]}"
-          else
-            echo "No optional integration tests found in this checkout."
-          fi
+          node integrations/dsh-plugin-tingyun/scripts/build.mjs
+          node --test integrations/tests/cross-platform.test.mjs

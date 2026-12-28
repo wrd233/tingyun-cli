@@ -118,28 +118,43 @@ def _set_private_acl(path: Path) -> None:
 def _verify_private_acl(path: Path) -> None:
     # Do not treat an already-existing directory (including one left by a failed
     # initialization), or a file with an explicitly broadened ACL, as trusted.
-    dacl, descriptor = _P(), _P()
+    # Match the Node platform policy: current user + OS superusers (SYSTEM and
+    # Administrators) only, with an explicit Allow ACE for the current user.
+    owner, dacl, descriptor = _P(), _P(), _P()
     get_security = _winfn("advapi32", "GetNamedSecurityInfoW", _D,
                           _W, ctypes.c_int, _D, _PP, _PP, _PP, _PP, _PP)
-    if get_security(str(path.absolute()), 1, 4, None, None, ctypes.byref(dacl),
-                    None, ctypes.byref(descriptor)):  # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION
+    if get_security(str(path.absolute()), 1, 5, ctypes.byref(owner), None, ctypes.byref(dacl),
+                    None, ctypes.byref(descriptor)):  # SE_FILE_OBJECT, OWNER | DACL
         raise PermissionError("cannot verify private Windows ACL")
     try:
-        if not dacl:  # A NULL DACL grants everyone access.
+        if not owner or not dacl:  # A NULL DACL grants everyone access.
             raise PermissionError("private Windows ACL required")
         user = _current_sid()
+        trusted = {user, "S-1-5-18", "S-1-5-32-544"}
+        if _sid_text(owner) not in trusted:
+            raise PermissionError("private Windows ACL required")
         count = ctypes.c_uint16.from_address(dacl.value + 4).value  # ACL.AceCount
         if not count:
             raise PermissionError("private Windows ACL required")
         get_ace = _winfn("advapi32", "GetAce", ctypes.c_int, _P, _D, _PP)
+        has_user = False
         for index in range(count):
             ace = _P()
             if not get_ace(dacl, index, ctypes.byref(ace)):
                 raise PermissionError("cannot verify Windows access entry")
-            # Only ordinary ACCESS_ALLOWED_ACE entries for our exact SID:
             # ACE_HEADER (4 bytes), ACCESS_MASK (4), then the binary SID.
-            if ctypes.c_ubyte.from_address(ace.value).value != 0 or _sid_text(ace.value + 8) != user:
+            ace_type = ctypes.c_ubyte.from_address(ace.value).value
+            if ace_type == 1:  # ACCESS_DENIED_ACE_TYPE never broadens access.
+                continue
+            if ace_type != 0:  # Only ordinary ACCESS_ALLOWED_ACE entries allowed.
                 raise PermissionError("private Windows ACL required")
+            principal = _sid_text(ace.value + 8)
+            if principal not in trusted:
+                raise PermissionError("private Windows ACL required")
+            if principal == user:
+                has_user = True
+        if not has_user:
+            raise PermissionError("private Windows ACL required")
     finally:
         _free(descriptor)
 

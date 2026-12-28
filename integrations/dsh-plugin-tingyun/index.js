@@ -274,6 +274,10 @@ function providerServer(readSession, secret) {
         const out = {}
         for (const field of ['base', 'token', 'account'])
           if (typeof record?.[field] === 'string') out[field] = record[field]
+        if (typeof out.base === 'string') {
+          out.token ??= ''
+          out.account ??= ''
+        }
         finish(JSON.stringify(out))
       } catch { finish('{}') }
     })

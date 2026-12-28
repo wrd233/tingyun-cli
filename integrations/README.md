@@ -24,7 +24,7 @@ dsh web
 
 插件支持 dsh >=0.2.1-rc.2 <0.4.0、Node >=22.15；dsh 0.3.x 需要 Node ^24.22.3 或 >=26.13.1。Python 探测依次尝试 TY_PYTHON、保存路径、Windows py -3、python3、python；也可用 TY_PYTHON 显式设置已安装解释器的绝对路径。不要将 Microsoft Store 的 Python 占位链接当作解释器。
 
-**兼容性范围：** 当前 Node 跨平台分支可验证自包含包和 Linux 后端。Windows 的纯 TCP 凭据通道需要同时集成 Python 网关的跨平台改动，使用合并后的源码重新打包。本分支固定基线的 Python 网关仍依赖 Unix socket / POSIX 权限；不能将通过的 Windows 路径模拟当作 Windows 真机端到端通过。
+**兼容性说明：** Node 插件与 Python 网关现已共同支持跨平台回环 TCP 凭据通道（`provider.json`）及 Windows 私有 ACL 校验，通过 `npm run plugin:pack` 打包出的自包含 `.tgz` 可直接用于 Windows / macOS / Linux。Windows 上建议安装完成后执行一次 `dsh web` 与侧栏「验证工具」做端到端确认。
 
 ## 从源码开发与离线验证（跨平台 Node 入口）
 
