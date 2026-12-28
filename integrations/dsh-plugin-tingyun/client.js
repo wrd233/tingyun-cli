@@ -138,18 +138,26 @@ window.__ModuleLoader__.load({
       const hydratedBase = useRef(false)
       const reqSeq = useRef(0)
       const appliedSeq = useRef(0)
+      const hostSeq = useRef(0)
+      const inflightStatus = useRef(false)
+      const stateRef = useRef(state)
+      stateRef.current = state
 
       function warn(text, tone = 'err') {
         setNotice(text ? { tone, text } : null)
       }
 
       async function send(op, params = {}, { silent = false } = {}) {
+        if (silent && op === 'status' && inflightStatus.current) return true
+        if (silent && op === 'status') inflightStatus.current = true
         const seq = ++reqSeq.current
         if (!silent) setBusy(true)
         try {
           const payload = op === 'open' || op === 'configure'
             ? { op, parent: currentParent(), ...params }
-            : { op, ...params }
+            : op === 'status' && hostSeq.current > 0
+              ? { op, since_seq: hostSeq.current, ...params }
+              : { op, ...params }
           const res = await postControl(payload)
           if (res.status === 404) {
             if (!silent) warn(errors.host_404)
@@ -168,8 +176,18 @@ window.__ModuleLoader__.load({
             if (!silent) warn(Object.hasOwn(errors, next?.error) ? errors[next.error] : errors.failed)
             return false
           }
-          if (silent && seq < appliedSeq.current) return true
-          appliedSeq.current = Math.max(appliedSeq.current, seq)
+          if (seq < appliedSeq.current) return true
+          appliedSeq.current = seq
+          if (Number.isInteger(next.seq)) hostSeq.current = next.seq
+          if (next.unchanged) {
+            set((prev) => ({
+              ...prev,
+              gateway: next.gateway,
+              gatewayState: next.gatewayState,
+              authState: next.authState,
+            }))
+            return true
+          }
           set(next)
           if (op === 'start') setRecordingPrompt(false)
           if (!hydratedBase.current && (next.base || next.defaultBase)) {
@@ -178,6 +196,9 @@ window.__ModuleLoader__.load({
           }
           if (op === 'stop') dismissSummary(false)
           if (op !== 'status') setNotice(null)
+          if (next.authExpiredNotice) {
+            warn('登录会话已过期，请在下方页面重新登录', 'err')
+          }
           if (op === 'verify') {
             warn(
               next.verified ? 'tingyun_read 已确认凭据配置' : '请先在下方页面登录并触发一次业务请求',
@@ -196,18 +217,42 @@ window.__ModuleLoader__.load({
           if (!silent) warn(errors.host_network)
           return false
         } finally {
+          if (silent && op === 'status') inflightStatus.current = false
           if (!silent) setBusy(false)
         }
       }
 
       useEffect(() => {
         send('open')
-        const timer = setInterval(() => {
-          if (typeof document !== 'undefined' && document.hidden) return
-          send('status', {}, { silent: true })
-        }, 2000)
-        return () => clearInterval(timer)
       }, [])
+
+      useEffect(() => {
+        let timer = null
+        let disposed = false
+        const delayMs = state.recording ? 2000 : !state.ready ? 3000 : 15000
+        function scheduleNext() {
+          if (disposed) return
+          clearTimeout(timer)
+          timer = setTimeout(async () => {
+            if (typeof document === 'undefined' || !document.hidden) {
+              await send('status', {}, { silent: true })
+            }
+            scheduleNext()
+          }, delayMs)
+        }
+        function onVisibility() {
+          if (typeof document !== 'undefined' && !document.hidden) {
+            send('status', {}, { silent: true }).finally(scheduleNext)
+          }
+        }
+        scheduleNext()
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+          disposed = true
+          clearTimeout(timer)
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+        }
+      }, [state.recording, state.ready])
 
       useEffect(() => {
         const receive = (e) => {

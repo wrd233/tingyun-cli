@@ -190,10 +190,11 @@ let host, browser, other, phase = 'setup', logs = ''
 function fixtureEnv(extra = {}) {
   const names = ['DSH_HOME','DSH_TELEMETRY_DISABLED','TY_HOME','TY_PYTHON','TY_DSH_BIN','TY_REPO','TY_MODE',
     'TY_PORT','TY_BIND','TY_PROFILE','TY_WEB_PORT','TY_AUTO_GATEWAY','TY_PROVIDER_TRANSPORT','TY_PLAYWRIGHT','TY_BROWSER_EXECUTABLE',
-    'TY_NO_DEFAULT_BASE','TY_DEFAULT_BASE',
+    'TY_NO_DEFAULT_BASE','TY_DEFAULT_BASE','TY_GOVERNOR_ENABLED',
     'TINGYUN_DATA_ROOT','PYTHONPATH','PYTHONDONTWRITEBYTECODE','SSH_CONNECTION','XDG_CACHE_HOME','XDG_CONFIG_HOME',
     'XDG_DATA_HOME','XDG_STATE_HOME','XDG_RUNTIME_DIR','DISPLAY','XAUTHORITY','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS']
   return buildChildEnv(process.env, { ...Object.fromEntries(names.filter(k=>process.env[k] !== undefined).map(k=>[k,process.env[k]])),
+    TY_GOVERNOR_ENABLED: '0',
     npm_config_offline:'true', npm_config_update_notifier:'false', ...extra })
 }
 function launch(cmd, args, cwd = work, controlled = false) {

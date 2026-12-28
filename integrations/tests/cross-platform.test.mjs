@@ -11,10 +11,10 @@ import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep 
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { gunzipSync } from 'node:zlib'
-import { atomicWritePrivate, buildChildEnv, findPython, resolveCommand, securePath } from '../dsh-plugin-tingyun/platform.js'
+import { atomicWritePrivate, buildChildEnv, findPython, resolveCommand, securePath, securePathsBatch } from '../dsh-plugin-tingyun/platform.js'
 import { packPlugin, stageDistTree } from '../dsh-plugin-tingyun/scripts/pack.mjs'
 import { writeMarketSite } from '../dsh-plugin-tingyun/scripts/market-index.mjs'
-import { TINGYUN_PROMPT_SECTION } from '../dsh-plugin-tingyun/prompt.js'
+import { formatRuntimeContextLine, TINGYUN_PROMPT_SECTION, TINGYUN_RUNTIME_CONTEXT_NAME } from '../dsh-plugin-tingyun/prompt.js'
 
 const repo = resolve(import.meta.dirname, '../..')
 const temp = await mkdtemp(join(tmpdir(), 'ty-node-check-'))
@@ -574,5 +574,160 @@ test('stageDistTree strips dev scripts and passes DSH official plugin-detail & p
     assert.ok(zhDoc?.markdown.includes('听云 APM'))
     assert.ok(enDoc?.markdown.includes('Tingyun APM'))
     t.diagnostic('Validated against live DSH @deepseek-ai/dsh-plugin-market-index and @deepseek-ai/dsh-plugin-detail')
+  }
+})
+
+test('dynamic runtime context line is <=256 UTF-8 B, 0-IO, properly disposed, and never leaks secrets or URLs', async t => {
+  const contexts = []
+  let contextDisposed = false
+  let credentialReads = 0
+  const prevAuto = process.env.TY_AUTO_GATEWAY
+  const prevPort = process.env.TY_PORT
+  process.env.TY_AUTO_GATEWAY = '0'
+  process.env.TY_PORT = String(await freePort())
+  t.after(() => {
+    if (prevAuto === undefined) delete process.env.TY_AUTO_GATEWAY; else process.env.TY_AUTO_GATEWAY = prevAuto
+    if (prevPort === undefined) delete process.env.TY_PORT; else process.env.TY_PORT = prevPort
+  })
+  const canaryUrl = 'https://secret-internal.invalid:9443'
+  const canaryToken = marker()
+  let record = { kind: 'grant', payload: { base: canaryUrl, account: 'alice', password: 'pw', token: canaryToken } }
+  const { startHost } = await import('../dsh-plugin-tingyun/index.js')
+  const host = await startHost({
+    credentials: {
+      readRecord: async () => { credentialReads++; return record },
+      modifyRecord: async (_k, fn) => { record = await fn(record) },
+    },
+    tools: { register: () => {} },
+    authorization: { registerFlow: () => {} },
+    systemPrompt: {
+      section: () => () => {},
+      context: (spec) => {
+        contexts.push(spec)
+        return () => { contextDisposed = true }
+      },
+    },
+  })
+  try {
+    assert.equal(contexts.length, 1)
+    assert.equal(contexts[0].name, TINGYUN_RUNTIME_CONTEXT_NAME)
+    assert.equal(contexts[0].interpolate, false)
+    const readsBefore = credentialReads
+    for (let i = 0; i < 100; i++) {
+      const line = contexts[0].text()
+      assert.ok(!line.includes('\n'))
+      assert.ok(Buffer.byteLength(line, 'utf8') <= 256)
+      assert.ok(!line.includes(canaryUrl) && !line.includes(canaryToken) && !line.includes('alice'))
+    }
+    assert.equal(credentialReads, readsBefore, 'reading dynamic context 100 times must not read credentials')
+    // Account switch on same origin must clear prior token!
+    await host.control({ op: 'configure', base: canaryUrl, account: 'bob', password: 'pw2', insecureTls: false })
+    assert.equal(record.payload.token, '')
+    assert.equal(record.payload.account, 'bob')
+  } finally {
+    await host.close()
+  }
+  assert.equal(contextDisposed, true)
+  const longLine = formatRuntimeContextLine({
+    gatewayState: 'LAST_ONLINE', authState: 'AUTH_EXPIRED', configured: true, lastRunSummary: 'A'.repeat(400),
+  })
+  assert.ok(Buffer.byteLength(longLine, 'utf8') <= 256)
+  assert.ok(longLine.includes('已过期'))
+})
+
+test('provider error emits explicit marker (never empty session) and securePathsBatch enforces link/mode checks', async t => {
+  const provider = await startCredentialProvider(() => { throw Error('vault offline') })
+  t.after(() => provider.close())
+  const desc = await meta(provider.file)
+  const reply = JSON.parse(await request(desc.port, frame({ op: 'current', secret: desc.secret })))
+  assert.deepEqual(reply, { _provider_error: true })
+
+  const okDir = join(temp, 'batch-dir')
+  const okFile = join(okDir, 'ok.json')
+  const linkPath = join(temp, 'batch-link')
+  await mkdir(okDir, { mode: 0o700 })
+  await writeFile(okFile, '{}', { mode: 0o600 })
+  await symlink(okFile, linkPath)
+  const batch = await securePathsBatch([
+    { path: okDir, directory: true },
+    { path: okFile, directory: false },
+    { path: linkPath, directory: false },
+    { path: join(temp, 'does-not-exist'), directory: false },
+  ])
+  assert.deepEqual(batch, [true, true, false, false])
+})
+
+test('display heartbeat uses since_seq cache while tingyun_read forces fresh challenge and rejects v2 on legacy v1 gateway', async t => {
+  const http = await import('node:http')
+  const { createHmac } = await import('node:crypto')
+  const key = await gatewayKey(true)
+  let healthzCalls = 0
+  const commandsSeen = []
+  const legacyGateway = http.createServer(async (req, res) => {
+    if (req.url === '/healthz') {
+      healthzCalls++
+      const nonce = req.headers['x-ty-nonce'] || ''
+      const proof = createHmac('sha256', key).update(nonce).digest('hex')
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      return res.end(JSON.stringify({ ok: true, proof }))
+    }
+    const chunks = []
+    for await (const c of req) chunks.push(c)
+    const body = JSON.parse(Buffer.concat(chunks).toString())
+    commandsSeen.push(body)
+    // Legacy v1 gateway: status has NO `capabilities` field.
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ schema_version: 1, command: body.command, status: 'SUCCESS', auth: 'CONFIGURED' }))
+  })
+  legacyGateway.listen(0, '127.0.0.1')
+  await once(legacyGateway, 'listening')
+  t.after(() => new Promise(done => legacyGateway.close(done)))
+
+  const prevAuto = process.env.TY_AUTO_GATEWAY
+  const prevPort = process.env.TY_PORT
+  process.env.TY_AUTO_GATEWAY = '0'
+  process.env.TY_PORT = String(legacyGateway.address().port)
+  t.after(() => {
+    if (prevAuto === undefined) delete process.env.TY_AUTO_GATEWAY; else process.env.TY_AUTO_GATEWAY = prevAuto
+    if (prevPort === undefined) delete process.env.TY_PORT; else process.env.TY_PORT = prevPort
+  })
+
+  let tool
+  let credReads = 0
+  const { startHost } = await import('../dsh-plugin-tingyun/index.js')
+  const host = await startHost({
+    credentials: { readRecord: async () => { credReads++; return { payload: { base: 'https://10.190.11.88:8080', token: 't' } } } },
+    tools: { register: (def) => { tool = def } },
+    authorization: { registerFlow: () => {} },
+  })
+  try {
+    const s1 = await host.control({ op: 'status' })
+    assert.equal(s1.gateway, true)
+    assert.equal(s1.gatewayState, 'LAST_ONLINE')
+    const hAfterFirst = healthzCalls
+    const readsAfterFirst = credReads
+    // 10 steady-state conditional polls with matching since_seq -> 0 extra healthz probes & 0 extra credential reads!
+    for (let i = 0; i < 10; i++) {
+      const sNext = await host.control({ op: 'status', since_seq: s1.seq })
+      assert.equal(sNext.unchanged, true)
+      assert.equal(sNext.gateway, true)
+    }
+    assert.equal(healthzCalls, hAfterFirst)
+    assert.equal(credReads, readsAfterFirst)
+
+    // Calling tingyun_read ALWAYS performs a fresh /healthz challenge before sending Bearer!
+    const st = await tool.execute({ command: 'status' }, { signal: new AbortController().signal })
+    assert.equal(st.status, 'SUCCESS')
+    assert.equal(healthzCalls, hAfterFirst + 1)
+
+    // Legacy v1 gateway did NOT advertise v2 capabilities: v2-only command must be rejected locally without sending it!
+    const beforeV2 = commandsSeen.length
+    await assert.rejects(
+      () => tool.execute({ command: 'help', recipe: 'trace-search' }, { signal: new AbortController().signal }),
+      /v2/,
+    )
+    assert.equal(commandsSeen.length, beforeV2)
+  } finally {
+    await host.close()
   }
 })

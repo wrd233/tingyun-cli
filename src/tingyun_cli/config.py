@@ -4,7 +4,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 TokenProvider = Callable[[], Optional[str]]
 AuthRecovery = Callable[[], bool]
@@ -21,6 +21,8 @@ class Config:
     token_provider: Optional[TokenProvider] = None
     auth_recovery: Optional[AuthRecovery] = None
     insecure_tls: bool = False
+    upstream_governor: Optional[Any] = field(default=None, repr=False)
+    on_upstream_auth_outcome: Optional[Callable[[str], None]] = field(default=None, repr=False)
 
     private_values: tuple = field(default=(), repr=False)
 

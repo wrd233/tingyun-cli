@@ -108,6 +108,97 @@ const psCheck = [
   "([int]$r.PropagationFlags -band 2) -eq 0 -and ($env:TY_ACL_DIR -ne '1' -or ([int]$r.InheritanceFlags -band 3) -eq 3)){$mine=$true}",
   '}', "if($mine){'private'}else{'unsafe'}",
 ].join('\n')
+
+const psBatchCheck = [
+  "$ErrorActionPreference='Stop'",
+  '$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value',
+  "$trusted=@($sid,'S-1-5-18','S-1-5-32-544')",
+  '$items=ConvertFrom-Json $env:TY_ACL_BATCH',
+  'for($i=0;$i -lt $items.Count;$i++){',
+  '$t=$items[$i].path;$d=[bool]$items[$i].dir;$ok=$false',
+  'try{',
+  'if(([IO.File]::GetAttributes($t) -band [IO.FileAttributes]::ReparsePoint) -eq 0){',
+  '$acl=Get-Acl -LiteralPath $t',
+  'if($trusted -contains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value){',
+  '$mine=$false;$bad=$false',
+  'foreach($r in $acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){',
+  "if($r.AccessControlType -ne 'Allow'){continue}",
+  'if($trusted -notcontains $r.IdentityReference.Value){$bad=$true;break}',
+  'if($r.IdentityReference.Value -eq $sid -and ([int]$r.FileSystemRights -band 2032127) -eq 2032127 -and',
+  '([int]$r.PropagationFlags -band 2) -eq 0 -and (-not $d -or ([int]$r.InheritanceFlags -band 3) -eq 3)){$mine=$true}',
+  '}',
+  'if(-not $bad -and $mine){$ok=$true}',
+  '}',
+  '}',
+  '}catch{$ok=$false}',
+  "Write-Output ($i.ToString()+':'+$(if($ok){'private'}else{'unsafe'}))",
+  '}',
+].join('\n')
+
+// Batch read-only verification for multiple existing paths within a single
+// security phase (never across writes or renames). Avoids spawning one
+// PowerShell process per path on Windows cold start while keeping identical
+// owner, DACL, reparse-point, and inode-stability guarantees.
+export async function securePathsBatch(entries) {
+  const results = entries.map(() => false)
+  if (!entries.length) return results
+  if (!isWindows) {
+    for (let i = 0; i < entries.length; i++) {
+      try {
+        await securePath(entries[i].path, { directory: Boolean(entries[i].directory), verifyOnly: true })
+        results[i] = true
+      } catch {
+        results[i] = false
+      }
+    }
+    return results
+  }
+  const staged = []
+  for (let i = 0; i < entries.length; i++) {
+    const target = resolve(entries[i].path)
+    const directory = Boolean(entries[i].directory)
+    try {
+      const info = await lstat(target)
+      if (info.isSymbolicLink() || !(directory ? info.isDirectory() : info.isFile() && info.nlink === 1)) continue
+      staged.push({ index: i, target, directory, info })
+    } catch { /* missing or inaccessible */ }
+  }
+  if (!staged.length) return results
+  let batchOutcomes = null
+  try {
+    const payload = JSON.stringify(staged.map(({ target, directory }) => ({ path: target, dir: directory })))
+    const { stdout } = await runPrivate(
+      winTool('WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', psBatchCheck],
+      { TY_ACL_BATCH: payload },
+    )
+    const parsed = new Map()
+    for (const line of stdout.split(/\r?\n/)) {
+      const match = /^(\d+):(private|unsafe)$/.exec(line.trim())
+      if (match) parsed.set(Number(match[1]), match[2] === 'private')
+    }
+    if (parsed.size === staged.length) batchOutcomes = parsed
+  } catch { /* Constrained PowerShell: fall back to independent per-path verification below. */ }
+
+  const sid = batchOutcomes ? undefined : await currentSid()
+  for (let i = 0; i < staged.length; i++) {
+    const item = staged[i]
+    const safe = batchOutcomes ? batchOutcomes.get(i) === true : await windowsPrivate(item.target, item.directory, sid)
+    if (!safe) continue
+    try {
+      const after = await lstat(item.target)
+      if (
+        !after.isSymbolicLink() &&
+        after.dev === item.info.dev &&
+        after.ino === item.info.ino &&
+        (item.directory ? after.isDirectory() : after.isFile() && after.nlink === 1)
+      ) {
+        results[item.index] = true
+      }
+    } catch { /* vanished or replaced */ }
+  }
+  return results
+}
 async function windowsPrivate(target, directory, sid) {
   try {
     const { stdout } = await runPrivate(winTool('WindowsPowerShell', 'v1.0', 'powershell.exe'),

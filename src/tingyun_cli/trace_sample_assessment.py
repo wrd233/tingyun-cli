@@ -1,15 +1,34 @@
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, Mapping, Optional
 
 from .source_normalization import classify_exception_signal
+
+
+def _first_present_number(*candidates: Any) -> Optional[float]:
+    for raw in candidates:
+        if raw is None:
+            continue
+        parsed = _number(raw)
+        if parsed is not None:
+            return parsed
+    return None
 
 
 def assess_trace_sample(candidate: Mapping[str, Any], trace: Mapping[str, Any], *, alarm_metric: Optional[str] = None) -> Dict[str, Any]:
     metrics = candidate.get("metrics") if isinstance(candidate.get("metrics"), Mapping) else {}
     trace_data = trace.get("data") if isinstance(trace.get("data"), Mapping) else trace
     summary = trace_data.get("summary") if isinstance(trace_data.get("summary"), Mapping) else trace.get("summary") if isinstance(trace.get("summary"), Mapping) else {}
-    duration = _number(summary.get("duration") or summary.get("respTime") or trace.get("duration") or trace.get("duration_ms"))
+    timing = trace_data.get("timing") if isinstance(trace_data.get("timing"), Mapping) else trace.get("timing") if isinstance(trace.get("timing"), Mapping) else {}
+    duration = _first_present_number(
+        summary.get("duration"),
+        summary.get("respTime"),
+        timing.get("duration"),
+        trace_data.get("duration"),
+        trace.get("duration"),
+        trace.get("duration_ms"),
+    )
     exceptions = trace_data.get("exceptions") if isinstance(trace_data.get("exceptions"), list) else []
     signal_types = sorted({classify_exception_signal(item) for item in exceptions if isinstance(item, Mapping)})
     explicit_error = _explicit_error(trace_data, exceptions)
@@ -83,10 +102,13 @@ def _metric(metrics: Mapping[str, Any], name: str) -> Optional[float]:
 def _number(value: Any) -> Optional[float]:
     if isinstance(value, Mapping):
         value = value.get("value")
+    if isinstance(value, bool) or value is None:
+        return None
     try:
-        return float(value) if value is not None else None
+        parsed = float(value)
     except (TypeError, ValueError):
         return None
+    return parsed if math.isfinite(parsed) else None
 
 
 def _duration_position(duration: Optional[float], *, p50: Optional[float], p95: Optional[float], p99: Optional[float]) -> str:
