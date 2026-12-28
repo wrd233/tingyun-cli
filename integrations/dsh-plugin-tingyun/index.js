@@ -60,6 +60,8 @@ async function loadPeers() {
   }
 }
 export const name = 'dsh-plugin-tingyun'
+export const DEFAULT_BASE = process.env.TY_DEFAULT_BASE || 'https://10.190.11.88:8080'
+export const CONTROL_API_PATH = '/api/tingyun/control'
 // Require only core services so the bundle also loads in non-Web CLI/TUI profiles.
 // webServer, connection, and systemPrompt attach optionally when present.
 export const inject = ['tools', 'credentials', 'authorization']
@@ -158,14 +160,16 @@ function registerTool(ctx, gateway, defineTool) {
   return tool
 }
 
-function validate({ base, account, password }) {
-  if (typeof base !== 'string' || !URL.canParse(base)) throw new ControlError('origin')
-  const u = new URL(base)
-  if (u.username || u.password || u.origin !== base.replace(/\/$/, '') || !/^https?:$/.test(u.protocol))
+function validate({ base, account = '', password = '' }) {
+  const raw = typeof base === 'string' ? base.trim() : ''
+  const candidate = raw || DEFAULT_BASE
+  if (!URL.canParse(candidate)) throw new ControlError('origin')
+  const u = new URL(candidate)
+  if (u.username || u.password || u.origin !== candidate.replace(/\/$/, '') || !/^https?:$/.test(u.protocol))
     throw new ControlError('origin')
-  if (typeof account !== 'string' || typeof password !== 'string' || !account || !password)
+  if (typeof account !== 'string' || typeof password !== 'string')
     throw Error('Invalid settings')
-  return { base: u.origin, account, password, token: '' }
+  return { base: u.origin, account: account.trim(), password }
 }
 
 const LABEL = /^[1-9][0-9]{0,4}$/
@@ -383,6 +387,22 @@ function controlOrigin(protocol, host) {
   try { return new URL(protocol + '//' + host).origin } catch { return null }
 }
 
+function safeFrameParent(candidate, fallback) {
+  for (const raw of [candidate, fallback]) {
+    if (typeof raw !== 'string') continue
+    const value = raw.trim()
+    if (!value || /[\s;'"<>\\]/.test(value)) continue
+    if (value === 'file:') return 'file:'
+    if (/^(?:app|dsh|electron):\/\/[a-z0-9._-]+(?::\d{1,5})?$/i.test(value)) return value
+    try {
+      const u = new URL(value)
+      const loopback = controlOrigin(u.protocol, u.host)
+      if (loopback) return loopback
+    } catch {}
+  }
+  return 'http://127.0.0.1:* http://localhost:*'
+}
+
 export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {}) {
   const { defineTool, credentialKey } = await loadPeers()
   const key = credentialKey(name, 'web')
@@ -391,11 +411,21 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
   const capture = new Capture(paths.repo, paths.python, paths.bundled ? join(home, 'captures') : undefined)
   let surface, summary
   async function configure(input) {
-    const payload = validate(input)
+    const next = validate(input)
     if (capture.active) throw Error()
-    await surface?.close()
-    surface = null
-    capture.page = '/'
+    const previous = await read()
+    const changedOrigin = previous.base !== next.base
+    if (changedOrigin) {
+      await surface?.close()
+      surface = null
+      capture.page = '/'
+    }
+    const payload = {
+      base: next.base,
+      account: next.account,
+      password: next.password,
+      token: changedOrigin ? '' : (previous.token || ''),
+    }
     await ctx.credentials.modifyRecord(key, async () => ({ kind: 'grant', payload }))
   }
   async function saveToken(base, token) {
@@ -416,11 +446,12 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
     }
     return read()
   }, { webPort: currentWebServer?.port })
-  let gateway, tool, disposeWeb, disposePrompt, closing
+  let gateway, tool, disposeWeb, disposeConnection, disposePrompt, closing
   function close() {
     return closing ??= (async () => {
       try {
         disposeWeb?.()
+        disposeConnection?.()
         disposePrompt?.()
       } finally {
         await Promise.all([provider.close(), gateway?.close(), surface?.close()])
@@ -446,17 +477,24 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
     const host = { read, saveToken, capture }
     async function control(input, parent) {
       if (input.op === 'configure') await configure(input)
-      const record = await read()
+      let record = await read()
+      if (input.op === 'open' && !record.base && process.env.TY_NO_DEFAULT_BASE !== '1') {
+        await configure({ base: DEFAULT_BASE, account: '', password: '' })
+        record = await read()
+      }
       if (input.op === 'open' && record.base && !surface) {
         const open = surfaceFactory || (process.env.TY_MODE === 'managed' ? openManaged : openProxy)
-        surface = await open(host, parent)
+        surface = await open(host, safeFrameParent(input.parent, parent))
       }
       if (input.op === 'start') {
         await capture.start(input.slug, sensitive(record))
         summary = undefined
       }
       if (input.op === 'stop') summary = await capture.stop()
-      if (input.op === 'fill') await surface.fill()
+      if (input.op === 'fill') {
+        if (!record.account || !record.password) throw new ControlError('no_credentials')
+        await surface.fill()
+      }
       let verified
       if (input.op === 'verify') {
         const result = await tool.execute({ command: 'status' }, { signal: AbortSignal.timeout(5000) })
@@ -467,12 +505,52 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
         gateway: await gateway.online(),
         count: capture.active?.count || 0,
         summary,
+        base: record.base || DEFAULT_BASE,
+        defaultBase: DEFAULT_BASE,
+        hasCredentials: Boolean(record.account && record.password),
         configured: !!record.base,
         ready: !!record.token,
         recording: !!capture.active,
         origin: surface?.origin,
         managed: !!surface && !surface.origin,
       }
+    }
+    function mapControlError(err, op) {
+      const errors = new Map([
+        ['fill', 'form'],
+        ['start', 'slug'],
+        ['stop', 'diff'],
+        ['verify', 'gateway'],
+        ['open', 'open'],
+      ])
+      return err instanceof ControlError ? err.message : errors.get(op) || 'failed'
+    }
+    function mountConnectionControl(connection) {
+      if (typeof connection?.fetch?.register !== 'function') return () => {}
+      return connection.fetch.register({
+        path: CONTROL_API_PATH,
+        methods: ['POST'],
+        requestBody: 'buffered',
+        async fetch(request) {
+          if (request.headers.get('x-ty-control') !== '1') {
+            return Response.json({}, { status: 403, headers: { 'cache-control': 'no-store' } })
+          }
+          let input
+          try {
+            const raw = await request.text()
+            if (Buffer.byteLength(raw, 'utf8') > 16384) throw Error()
+            input = JSON.parse(raw)
+            const originHeader = request.headers.get('origin') || undefined
+            const result = await control(input, originHeader)
+            return Response.json(result, { headers: { 'cache-control': 'no-store' } })
+          } catch (err) {
+            return Response.json(
+              { error: mapControlError(err, input?.op) },
+              { status: 400, headers: { 'cache-control': 'no-store' } },
+            )
+          }
+        },
+      })
     }
     function mountWebControl(webServer, getConnection) {
       return webServer.register({
@@ -503,24 +581,18 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
             input = JSON.parse((await readBody(req, 16384)).toString())
             res.end(JSON.stringify(await control(input, parent)))
           } catch (err) {
-            const errors = new Map([
-              ['fill', 'form'],
-              ['start', 'slug'],
-              ['stop', 'diff'],
-              ['verify', 'gateway'],
-              ['open', 'open'],
-            ])
             res.writeHead(400)
-            res.end(
-              JSON.stringify({
-                error: err instanceof ControlError ? err.message : errors.get(input?.op) || 'failed',
-              }),
-            )
+            res.end(JSON.stringify({ error: mapControlError(err, input?.op) }))
           }
         },
       })
     }
     if (typeof ctx.inject === 'function') {
+      const connFork = ctx.inject(['connection'], (connCtx) => {
+        const unregister = mountConnectionControl(connCtx.connection)
+        connCtx.effect(() => () => { unregister?.() }, 'tingyun.connectionControl')
+      })
+      disposeConnection = () => connFork?.dispose?.()
       const fork = ctx.inject(['webServer'], (webCtx) => {
         const unregister = mountWebControl(
           webCtx.webServer,
@@ -529,8 +601,9 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
         webCtx.effect(() => () => { unregister?.() }, 'tingyun.webControl')
       })
       disposeWeb = () => fork?.dispose?.()
-    } else if (ctx.webServer) {
-      disposeWeb = mountWebControl(ctx.webServer, () => ctx.connection)
+    } else {
+      if (ctx.connection) disposeConnection = mountConnectionControl(ctx.connection)
+      if (ctx.webServer) disposeWeb = mountWebControl(ctx.webServer, () => ctx.connection)
     }
     return { control, close }
   } catch (err) {

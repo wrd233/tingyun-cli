@@ -133,6 +133,41 @@ async function listenLoopback(handler) {
   }
 }
 
+function classifyProxyError(err) {
+  const code = err?.cause?.code || err?.code || ''
+  if (
+    /CERT|TLS|SSL/i.test(code) ||
+    /certificate|self[- ]signed|unable to verify/i.test(String(err?.cause?.message || err?.message || ''))
+  ) {
+    return {
+      title: 'HTTPS 证书未被本机信任',
+      hint: '当前内网地址的 HTTPS 证书未在 Node 信任链中。请导入内网根证书（NODE_EXTRA_CA_CERTS），或在右上角「设置」中改用受信任地址。',
+    }
+  }
+  if (err?.name === 'TimeoutError' || /TIMEOUT|ETIMEDOUT/i.test(code)) {
+    return {
+      title: '连接听云服务超时',
+      hint: '请检查内网/VPN 连接是否通畅，然后点击上方「刷新」重试。',
+    }
+  }
+  return {
+    title: '无法连接到听云服务',
+    hint: '请确认内网可达及右上角「设置」中的地址是否正确，确认后点击「刷新」重试。',
+  }
+}
+
+function errorPageHtml(info) {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+  :root{color-scheme:light dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#f8fafc;color:#0f172a}
+  .card{max-width:360px;width:100%;padding:20px 22px;border-radius:12px;border:1px solid rgba(15,23,42,.1);background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.06)}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#b45309;background:rgba(245,158,11,.14);padding:3px 9px;border-radius:999px;margin-bottom:10px}
+  h1{margin:0 0 8px;font-size:15px;font-weight:600;line-height:1.4}
+  p{margin:0;font-size:13px;line-height:1.6;color:#475569}
+  @media(prefers-color-scheme:dark){body{background:#111318;color:#f1f5f9}.card{background:#191c24;border-color:rgba(255,255,255,.1);box-shadow:none}p{color:#94a3b8}.badge{color:#fbbf24;background:rgba(251,191,36,.14)}}
+  </style></head><body><main class="card"><div class="badge">连接中断 · 502</div><h1>${info.title}</h1><p>${info.hint}</p></main></body></html>`
+}
+
 // A random localhost subdomain isolates cookies and scripts from the dsh origin.
 export async function openProxy(host, parent) {
   const base = (await host.read()).base
@@ -141,7 +176,14 @@ export async function openProxy(host, parent) {
     fillUntil = 0,
     closing
   const { port, servers } = await listenLoopback((req, res) =>
-    serve(req, res).catch(() => {
+    serve(req, res).catch((err) => {
+      if (res.headersSent) return res.end()
+      const accept = String(req.headers.accept || '')
+      if (req.method === 'GET' && accept.includes('text/html')) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.writeHead(502)
+        return res.end(errorPageHtml(classifyProxyError(err)))
+      }
       res.writeHead(502)
       res.end()
     }),

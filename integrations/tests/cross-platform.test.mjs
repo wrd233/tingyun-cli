@@ -428,6 +428,74 @@ test('packaged Desktop App host without exposed peer node_modules falls back to 
   }
 })
 
+test('Desktop App connection.fetch control route auto-opens default origin without requiring credentials', async t => {
+  const routes = []
+  let savedRecord
+  let openedParent
+  const prevAuto = process.env.TY_AUTO_GATEWAY
+  const prevPort = process.env.TY_PORT
+  const prevNoDefault = process.env.TY_NO_DEFAULT_BASE
+  process.env.TY_AUTO_GATEWAY = '0'
+  process.env.TY_PORT = String(await freePort())
+  delete process.env.TY_NO_DEFAULT_BASE
+  t.after(() => {
+    if (prevAuto === undefined) delete process.env.TY_AUTO_GATEWAY; else process.env.TY_AUTO_GATEWAY = prevAuto
+    if (prevPort === undefined) delete process.env.TY_PORT; else process.env.TY_PORT = prevPort
+    if (prevNoDefault === undefined) delete process.env.TY_NO_DEFAULT_BASE; else process.env.TY_NO_DEFAULT_BASE = prevNoDefault
+  })
+  const { startHost, DEFAULT_BASE, CONTROL_API_PATH } = await import('../dsh-plugin-tingyun/index.js')
+  const host = await startHost({
+    credentials: {
+      readRecord: async () => savedRecord,
+      modifyRecord: async (_k, fn) => { savedRecord = await fn(savedRecord) },
+    },
+    tools: { register: () => {} },
+    authorization: { registerFlow: () => {} },
+    connection: {
+      fetch: {
+        register: (route) => { routes.push(route); return () => {} },
+      },
+    },
+  }, {
+    surfaceFactory: async (_h, parent) => {
+      openedParent = parent
+      return { origin: 'http://fake.localhost:12345', fill: async () => {}, close: async () => {} }
+    },
+  })
+  try {
+    assert.equal(routes.length, 1)
+    assert.equal(routes[0].path, CONTROL_API_PATH)
+    const denied = await routes[0].fetch(new Request('http://127.0.0.1/api/tingyun/control', {
+      method: 'POST', body: JSON.stringify({ op: 'status' }),
+    }))
+    assert.equal(denied.status, 403)
+    const openedRes = await routes[0].fetch(new Request('http://127.0.0.1/api/tingyun/control', {
+      method: 'POST',
+      headers: { 'x-ty-control': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'open', parent: 'app://dsh-desktop' }),
+    }))
+    assert.equal(openedRes.status, 200)
+    const opened = await openedRes.json()
+    assert.equal(opened.configured, true)
+    assert.equal(opened.base, DEFAULT_BASE)
+    assert.equal(opened.hasCredentials, false)
+    assert.equal(opened.origin, 'http://fake.localhost:12345')
+    assert.equal(openedParent, 'app://dsh-desktop')
+    // Configuring a custom origin with empty account/password is allowed.
+    const cfgRes = await routes[0].fetch(new Request('http://127.0.0.1/api/tingyun/control', {
+      method: 'POST',
+      headers: { 'x-ty-control': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'configure', base: 'https://10.190.11.88:8080', account: '', password: '' }),
+    }))
+    assert.equal(cfgRes.status, 200)
+    const cfg = await cfgRes.json()
+    assert.equal(cfg.base, 'https://10.190.11.88:8080')
+    assert.equal(cfg.hasCredentials, false)
+  } finally {
+    await host.close()
+  }
+})
+
 test('stageDistTree strips dev scripts and passes DSH official plugin-detail & plugin-market validators', async t => {
   const distDir = join(temp, 'dist-tree')
   const staged = stageDistTree(distDir)

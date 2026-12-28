@@ -190,6 +190,7 @@ let host, browser, other, phase = 'setup', logs = ''
 function fixtureEnv(extra = {}) {
   const names = ['DSH_HOME','DSH_TELEMETRY_DISABLED','TY_HOME','TY_PYTHON','TY_DSH_BIN','TY_REPO','TY_MODE',
     'TY_PORT','TY_BIND','TY_PROFILE','TY_WEB_PORT','TY_AUTO_GATEWAY','TY_PROVIDER_TRANSPORT','TY_PLAYWRIGHT','TY_BROWSER_EXECUTABLE',
+    'TY_NO_DEFAULT_BASE','TY_DEFAULT_BASE',
     'TINGYUN_DATA_ROOT','PYTHONPATH','PYTHONDONTWRITEBYTECODE','SSH_CONNECTION','XDG_CACHE_HOME','XDG_CONFIG_HOME',
     'XDG_DATA_HOME','XDG_STATE_HOME','XDG_RUNTIME_DIR','DISPLAY','XAUTHORITY','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS']
   return buildChildEnv(process.env, { ...Object.fromEntries(names.filter(k=>process.env[k] !== undefined).map(k=>[k,process.env[k]])),
@@ -273,6 +274,7 @@ try {
     TINGYUN_DATA_ROOT: join(work, 'runs'),
     TY_DSH_BIN: dsh,
     TY_PYTHON: python,
+    TY_NO_DEFAULT_BASE: '1',
     PYTHONDONTWRITEBYTECODE: '1',
     PYTHONPATH: join(work, 'src'),
   })
@@ -397,15 +399,16 @@ try {
     await page.getByText('● 网关在线').waitFor()
     for (const [name, value] of Object.entries({ base: base + '/path', account, password }))
       await page.locator('input[name=' + name + ']').fill(value)
-    await page.getByText('保存到 dsh 凭据并打开').click()
+    await page.getByText('保存并打开').click()
     await page.getByText(/地址必须仅填 Origin/).waitFor()
     for (const [name, value] of Object.entries({ base, account, password }))
       await page.locator('input[name=' + name + ']').fill(value)
-    await page.getByText('保存到 dsh 凭据并打开').click()
+    await page.getByText('保存并打开').click()
     frame = page.frameLocator('iframe[title=听云]')
     await frame.locator('form').first().waitFor()
-    page.once('dialog', (d) => d.accept('offline'))
     await page.getByText('🔴 开始录制').click()
+    await page.locator('input[name=slug]').fill('offline')
+    await page.locator('form.ty-rec-bar button[type=submit]').click()
     await page.getByText('⏹ 停止录制').waitFor()
     for (const [label, target] of [['Open detail', '/detail?id=1'], ['Detail link', '/detail2'], ['Form detail', '/detail3?id=3']]) {
       await frame.getByText(label).click()
