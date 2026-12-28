@@ -1,7 +1,9 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { lstat, mkdir, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { buildChildEnv, findPython } from './platform.js'
 
 const privateKey =
   /authorization|cookie|password|passwd|pwd|token|secret|credential|session|account|user(name|id)?$|login|apikey|authcode|ticket|signature|accesskey|refreshkey/i
@@ -101,9 +103,10 @@ function params(values) {
 }
 
 export class Capture {
-  constructor(repo, python = 'python3') {
+  constructor(repo, python, capturesRoot = join(repo, 'research', 'sources', 'captures')) {
     this.python = python
-    this.repo = repo
+    this.repo = resolve(repo)
+    this.capturesRoot = resolve(capturesRoot)
   }
   async start(slug, secrets) {
     if (
@@ -113,9 +116,10 @@ export class Capture {
       clean(slug, secrets) !== slug
     )
       throw Error()
-    const root = join(this.repo, 'research/sources/captures')
+    const root = this.capturesRoot
     const folder = join(root, new Date().toISOString().replace(/[:.]/g, '-') + '-' + slug)
     await mkdir(root, { recursive: true, mode: 0o700 })
+    if (!(await lstat(root)).isDirectory()) throw Error('Unsafe capture directory')
     await mkdir(folder, { mode: 0o700 })
     this.active = { folder, seq: 0, count: 0, pending: new Set(), routes: [], page: '/', failed: false }
     this.route(this.page || '/', secrets)
@@ -216,11 +220,12 @@ export class Capture {
       if (a.failed) throw Error()
       await writeFile(join(a.folder, 'routes.json'), JSON.stringify(a.routes, null, 2), { mode: 0o600 })
       const { stdout } = await promisify(execFile)(
-        this.python,
-        ['-m', 'tingyun_cli.capture_diff', a.folder],
+        this.python || await findPython(),
+        ['-B', '-m', 'tingyun_cli.capture_diff', a.folder, '--contracts',
+          join(this.repo, 'research', 'protocol', 'endpoint-contracts.yaml')],
         {
           cwd: this.repo,
-          env: { PATH: process.env.PATH, PYTHONPATH: join(this.repo, 'src') },
+          env: buildChildEnv(process.env, { PYTHONPATH: join(this.repo, 'src') }),
           timeout: 30000,
         },
       )
@@ -230,10 +235,21 @@ export class Capture {
         unknown,
         drift,
         writes,
-        path: relative(this.repo, join(a.folder, 'capture-diff.md')),
+        path: reportPath(this.repo, join(a.folder, 'capture-diff.md')),
       }
     } finally {
       this.active = null
     }
   }
+}
+
+// Keep the source-tree contract. Outside the tree, show a usable path, not
+// ../../ through a package manager's node_modules. relative() can cross drives.
+function reportPath(repo, file) {
+  for (const [parent, prefix] of [[repo, ''], [homedir(), '~/']]) {
+    const path = relative(parent, file)
+    if (path && path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path))
+      return prefix + path.replaceAll('\\', '/')
+  }
+  return file.replaceAll('\\', '/')
 }

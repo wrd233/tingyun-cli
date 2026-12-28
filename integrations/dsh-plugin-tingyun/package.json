@@ -15,7 +15,9 @@
     "proxy.js",
     "capture.js",
     "managed.js",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "platform.js",
+    "backend/"
   ],
   "engines": {
     "node": ">=22.15",
@@ -33,6 +35,8 @@
     }
   },
   "scripts": {
-    "build": "for file in index runtime client proxy capture managed; do node --check $file.js || exit 1; done"
+    "build": "node scripts/build.mjs",
+    "pack": "node scripts/pack.mjs",
+    "prepack": "node scripts/pack.mjs --require-staging"
   }
 }

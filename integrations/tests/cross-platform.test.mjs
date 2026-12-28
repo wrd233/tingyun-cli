@@ -1,0 +1,339 @@
+import test, { after } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash, randomBytes } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import net from 'node:net'
+import { tmpdir } from 'node:os'
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
+import { gunzipSync } from 'node:zlib'
+import { atomicWritePrivate, buildChildEnv, findPython, resolveCommand, securePath } from '../dsh-plugin-tingyun/platform.js'
+import { packPlugin } from '../dsh-plugin-tingyun/scripts/pack.mjs'
+
+const repo = resolve(import.meta.dirname, '../..')
+const temp = await mkdtemp(join(tmpdir(), 'ty-node-check-'))
+const home = join(temp, 'private')
+const win = process.platform === 'win32'
+const run = promisify(execFile)
+// node --test gives this file its own process; never inherit a real profile.
+for (const key of Object.keys(process.env))
+  if (/^(?:TY_|TINGYUN_|DSH_)/i.test(key)) delete process.env[key]
+Object.assign(process.env, { TY_HOME: home, TY_PROVIDER_TRANSPORT: 'tcp', DSH_HOME: join(temp, 'dsh') })
+after(() => rm(temp, { recursive: true, force: true }))
+const { startCredentialProvider } = await import('../dsh-plugin-tingyun/index.js')
+const { ensurePrivateHome, gatewayKey, providerFilePath, providerReady } = await import('../dsh-plugin-tingyun/runtime.js')
+await ensurePrivateHome()
+const meta = async file => JSON.parse(await readFile(file, 'utf8'))
+const marker = () => randomBytes(12).toString('hex')
+async function freePort() {
+  const server = net.createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address()
+  await new Promise(done => server.close(done))
+  return port
+}
+function request(port, line) {
+  return new Promise((done, fail) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port })
+    const chunks = []
+    socket.setTimeout(3000, () => { socket.destroy(); fail(Error('local provider did not terminate response')) })
+    socket.once('connect', () => socket.end(line))
+    socket.on('data', chunk => chunks.push(chunk))
+    socket.on('error', err => { if (err.code !== 'ECONNRESET') fail(err) })
+    socket.on('close', () => done(Buffer.concat(chunks).toString()))
+  })
+}
+const frame = data => JSON.stringify(data) + '\n'
+
+test('loopback provider: authenticated current/refresh; rejects mismatched and oversized frames without touching credentials', async t => {
+  const reads = []
+  const mock = { base: 'https://fixture.invalid', account: marker(), token: marker(), password: marker() }
+  const provider = await startCredentialProvider(op => { reads.push(op); return { ...mock, token: mock.token + op } })
+  t.after(() => provider.close())
+  const desc = await meta(provider.file)
+  assert.deepEqual([desc.version, desc.transport, desc.host, desc.pid], [1, 'loopback-tcp', '127.0.0.1', process.pid])
+  assert.ok(Number.isInteger(desc.port) && desc.port > 0 && desc.port < 65536)
+  assert.ok(/^[a-f0-9]{64}$/.test(desc.secret))
+  assert.equal(provider.file, providerFilePath(''))
+  if (!win) assert.equal((await lstat(provider.file)).mode & 0o777, 0o600)
+  for (const op of ['current', 'refresh']) {
+    const out = JSON.parse(await request(desc.port, frame({ secret: desc.secret, op })))
+    assert.deepEqual(Object.keys(out).sort(), ['account', 'base', 'token'])
+    assert.ok(out.base === mock.base && out.account === mock.account && out.token === mock.token + op)
+  }
+  assert.deepEqual(reads, ['current', 'refresh'])
+  for (const data of [
+    { op: 'current', secret: 'invalid' }, { op: 'refresh', secret: 'x'.repeat(64) },
+    { op: 'current', secret: desc.secret, pad: ' '.repeat(257) },
+  ]) assert.ok((await request(desc.port, frame(data))).length === 0, 'invalid request returned bytes')
+  assert.deepEqual(reads, ['current', 'refresh'])
+  await provider.close()
+  assert.ok(!existsSync(provider.file))
+})
+
+test('default provider in use: alternate web-port descriptor is independent; closing it does not remove the first', async t => {
+  const first = await startCredentialProvider(() => ({ account: 'fixture-one' }), { port: '' })
+  t.after(() => first.close())
+  const webPort = await freePort()
+  const second = await startCredentialProvider(() => ({ account: 'fixture-two' }), { port: '', webPort })
+  t.after(() => second.close())
+  const a = await meta(first.file), b = await meta(second.file)
+  assert.equal(basename(first.file), 'provider.json')
+  assert.equal(basename(second.file), 'provider-' + webPort + '.json')
+  assert.equal(second.providerPort, String(webPort))
+  assert.notEqual(a.port, b.port)
+  assert.ok(a.secret !== b.secret)
+  assert.ok(!(await request(a.port, frame({ op: 'current', secret: b.secret }))).length)
+  assert.equal(JSON.parse(await request(b.port, frame({ op: 'current', secret: b.secret }))).account, 'fixture-two')
+  await assert.rejects(() => startCredentialProvider(() => ({}), { port: '', webPort }))
+  await second.close()
+  assert.ok(!existsSync(second.file))
+  assert.ok((await meta(first.file)).secret === a.secret)
+  assert.equal(JSON.parse(await request(a.port, frame({ op: 'current', secret: a.secret }))).account, 'fixture-one')
+})
+
+test('stale descriptor can be reclaimed, and an old handle cannot unlink a replacement', async t => {
+  const file = providerFilePath('21731')
+  const stale = { version: 1, transport: 'loopback-tcp', host: '127.0.0.1', port: await freePort(),
+    pid: process.pid, secret: randomBytes(32).toString('hex') }
+  await atomicWritePrivate(file, frame(stale))
+  t.after(() => rm(file, { force: true }))
+  const provider = await startCredentialProvider(() => ({}), { port: '21731' })
+  t.after(() => provider.close())
+  const owner = await meta(file)
+  assert.ok(owner.secret !== stale.secret)
+  const replacement = { ...owner, secret: randomBytes(32).toString('hex') }
+  await atomicWritePrivate(file, frame(replacement))
+  await provider.close()
+  assert.ok((await meta(file)).secret === replacement.secret)
+})
+
+test('readiness checks the selected live endpoint without fetching credentials or trusting a different profile', async t => {
+  let reads = 0
+  const known = '21732', other = '21733'
+  const server = await startCredentialProvider(() => { reads++; return {} }, { port: known })
+  t.after(async () => { delete process.env.TY_PROVIDER_PORT; await server.close() })
+  process.env.TY_PROVIDER_PORT = known
+  assert.equal(await providerReady(other), true)
+  process.env.TY_PROVIDER_PORT = other
+  assert.equal(await providerReady(known), false)
+  assert.equal(reads, 0, 'starting the UI must not read a session')
+  await server.close()
+  assert.equal(await providerReady(known), false)
+})
+
+test('read-only permission checks never repair an unsafe path or follow a link', async () => {
+  const target = join(temp, 'permission-probe')
+  await mkdir(target, { mode: 0o700 })
+  await securePath(target, { directory: true, created: true })
+  await securePath(target, { directory: true, verifyOnly: true })
+  if (!win) {
+    await chmod(target, 0o750)
+    await assert.rejects(securePath(target, { directory: true, verifyOnly: true }))
+    assert.equal((await lstat(target)).mode & 0o777, 0o750)
+  }
+  const link = join(temp, 'permission-alias')
+  await symlink(target, link, win ? 'junction' : 'dir')
+  await assert.rejects(securePath(link, { directory: true, verifyOnly: true }))
+})
+
+test('securePath rejects symlinks/directory junctions and never changes their destination', async () => {
+  const real = join(temp, 'real-dir'), link = join(temp, 'indirect')
+  await mkdir(real, { mode: 0o750 })
+  const before = await lstat(real)
+  await symlink(real, link, win ? 'junction' : 'dir')
+  await assert.rejects(securePath(link, { directory: true }))
+  assert.equal((await lstat(real)).mode, before.mode)
+  await assert.rejects(securePath(real))
+})
+
+test('child environment: Windows system paths survive, duplicates fold, explicit and inherited credentials never pass', () => {
+  const canary = marker()
+  const windows = { Path: 'first', SystemRoot: 'win', ComSpec: 'shell', TEMP: 'tmp', UserProfile: 'profile',
+    LOCALAPPDATA: 'local', APPDATA: 'roam', PATHEXT: '.EXE', notNeeded: 'discard', Tingyun_Authorization: canary }
+  const explicit = { PATH: 'second', TY_PORT: '3131', PYTHONUTF8: '0', Tingyun_Base_Url: canary }
+  const child = buildChildEnv(windows, explicit, 'win32')
+  const keys = Object.keys(child).map(name => name.toUpperCase())
+  for (const name of ['PATH', 'SYSTEMROOT', 'COMSPEC', 'TEMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'PATHEXT'])
+    assert.equal(keys.filter(key => key === name).length, 1, name)
+  assert.equal(child.PATH, 'second')
+  assert.equal(child.PYTHONUTF8, '1')
+  assert.ok(!keys.includes('NOTNEEDED') && !Object.values(child).includes(canary))
+  const posix = buildChildEnv({ HOME: '/virtual', PATH: '/bin', APPDATA: 'ignore', TINGYUN_BASE_URL: canary },
+    { TINGYUN_AUTHORIZATION: canary }, 'linux')
+  assert.deepEqual(Object.keys(posix).sort(), ['HOME', 'PATH', 'PYTHONUTF8'])
+})
+
+test('findPython real interpreter is absolute and >=3.9; invalid explicit programs cannot displace verified Python', async () => {
+  const python = await findPython()
+  assert.ok(isAbsolute(python))
+  const { stdout } = await run(python, ['-B', '-c', 'import sys; print(sys.version_info >= (3,9))'])
+  assert.equal(stdout.trim(), 'True')
+  const stub = join(temp, win ? 'python-store-stub.cmd' : 'python-store-stub')
+  await writeFile(stub, win ? '@echo relative-interpreter\r\n' : '#!/usr/bin/env node\nconsole.log("relative-interpreter")\n', {mode:0o700})
+  for (const invalid of [stub, process.execPath, join(temp, 'missing-interpreter')])
+    assert.equal(await findPython({ explicit: invalid, configured: python }), python)
+  const venv = join(temp,'project virtual environment')
+  await run(python,['-B','-m','venv','--without-pip',venv],{timeout:30000})
+  const selected = await findPython({explicit:join(venv,...(win ? ['Scripts','python.exe'] : ['bin','python']))})
+  const command = resolveCommand(selected,['-B','-c','import sys; print(sys.prefix)'])
+  const prefix = await run(command.command,command.args,{...command.options,timeout:10000})
+  assert.equal(await realpath(prefix.stdout.trim()),await realpath(venv),'executing a Python alias must preserve its venv')
+})
+
+async function digestTree(root) {
+  const tree = new Map()
+  async function walk(dir) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const p = join(dir, entry.name)
+      const name = relative(root, p).split(sep).join('/')
+      tree.set(name, entry.isDirectory() ? 'dir' : createHash('sha256').update(await readFile(p)).digest('hex'))
+      if (entry.isDirectory()) await walk(p)
+    }
+  }
+  await walk(root)
+  return [...tree].sort(([a],[b]) => a.localeCompare(b))
+}
+// A second reader examines the actual npm bytes. Extract regular files only,
+// below a newly created private directory, never an OS tar or a source symlink.
+async function extract(archive, out) {
+  const raw = gunzipSync(await readFile(archive), { maxOutputLength: 32 * 1024 * 1024 })
+  const present = new Map()
+  let p = 0
+  for (; p + 512 <= raw.length; ) {
+    const header = raw.subarray(p, p + 512)
+    if (header.every(byte => byte === 0)) break
+    const str = (a,b) => header.toString('utf8', a, b).split('\0')[0]
+    const name = str(0,100), prefix = str(345,500), size = Number.parseInt(str(124,136), 8)
+    assert.ok(!prefix && name.startsWith('package/') && [0,48].includes(header[156]))
+    const path = name.slice(8), parts = path.split('/')
+    assert.ok(parts.every(part => /^[A-Za-z0-9_.-]+$/.test(part) && part !== '..' && part !== '.'))
+    assert.ok(!present.has(path) && Number.isSafeInteger(size) && size >= 0 && p + 512 + size <= raw.length)
+    const bytes = raw.subarray(p + 512, p + 512 + size)
+    const dest = join(out, ...parts)
+    await mkdir(dirname(dest), { recursive: true, mode: 0o700 })
+    await writeFile(dest, bytes, { flag: 'wx', mode: 0o600 })
+    present.set(path, bytes)
+    p += 512 + Math.ceil(size / 512) * 512
+  }
+  assert.ok(p + 1024 <= raw.length && raw.subarray(p).every(byte => byte === 0))
+  return present
+}
+const listed = ['endpoint-contracts.yaml', 'workflows.yaml', 'gaps-and-conflicts.md', 'tingyun-capability-protocol.md']
+test('real npm archive: exact productive backend, no runtime debris; standalone install writes only to private home', async t => {
+  const out = join(temp, 'pack output'), installed = join(temp, 'detached','npm','node_modules','dsh-plugin-tingyun')
+  await mkdir(out)
+  await writeFile(join(out, 'dsh-plugin-tingyun-0.0.1.tgz'), 'previous package fixture')
+  await writeFile(join(out, 'unrelated.tgz'), 'must survive')
+  const workingStage = join(repo,'integrations','dsh-plugin-tingyun','backend')
+  assert.ok(!existsSync(workingStage), 'untracked staging backend in checkout before packing')
+  const canary = marker()
+  await writeFile(join(home,'pack-secret-fixture'),canary,{mode:0o600})
+  process.env.TINGYUN_AUTHORIZATION=canary
+  let archive
+  try { archive = packPlugin(out) } finally { delete process.env.TINGYUN_AUTHORIZATION }
+  assert.ok(!existsSync(workingStage), 'packer left backend in checkout')
+  assert.ok(!existsSync(join(out, 'dsh-plugin-tingyun-0.0.1.tgz')))
+  assert.ok(existsSync(join(out, 'unrelated.tgz')))
+  assert.equal(archive.sha256, createHash('sha256').update(await readFile(archive.path)).digest('hex'))
+  const files = await extract(archive.path, installed)
+  for (const bytes of files.values()) assert.ok(!bytes.includes(canary), 'synthetic secret entered package')
+  const sourceFiles = []
+  async function list(dir) {
+    for (const entry of await readdir(dir, {withFileTypes:true})) {
+      const file = join(dir, entry.name)
+      if (entry.name.startsWith('.') || ['tests','test','fixtures','__pycache__'].includes(entry.name)) continue
+      if (entry.isDirectory()) await list(file)
+      else if (/\.py$/.test(entry.name) && !entry.name.startsWith('test_')) sourceFiles.push(relative(repo, file).split(sep).join('/'))
+    }
+  }
+  await list(join(repo, 'src', 'tingyun_cli'))
+  sourceFiles.push(...(await readdir(join(repo,'schemas'))).filter(name=>name.endsWith('.schema.json')).map(name=>'schemas/'+name),
+    ...listed.map(name => 'research/protocol/' + name))
+  assert.deepEqual([...files.keys()].filter(name=>name.startsWith('backend/')).sort(), sourceFiles.map(f=>'backend/'+f).sort())
+  for (const f of sourceFiles) assert.ok(files.get('backend/'+f).equals(await readFile(join(repo,f))), f)
+  assert.deepEqual([...files.keys()].filter(name=>!name.startsWith('backend/')).sort(),
+    'capture.js client.js cordis.patch.yml index.js managed.js package.json platform.js proxy.js runtime.js'.split(' ').sort())
+  assert.ok(!existsSync(join(installed, '.git')) && !existsSync(join(home, 'runtime.json')))
+  const before = await digestTree(installed)
+  const load = name => import(pathToFileURL(join(installed,name)).href)
+  const { runtimePaths, startGateway } = await load('runtime.js')
+  const paths = await runtimePaths()
+  assert.ok(paths.bundled)
+  assert.equal(paths.repo, join(installed, 'backend'))
+  assert.ok(isAbsolute(paths.python))
+  for (const [pkg,code] of [['dsh-tools','export const defineTool = x => x'],['dsh-credentials','export const credentialKey = (a,b) => a+":"+b']]) {
+    const p = join(temp,'peer','node_modules','@deepseek-ai',pkg)
+    await mkdir(p,{recursive:true})
+    await writeFile(join(p,'package.json'), JSON.stringify({type:'module',main:'index.js'}))
+    await writeFile(join(p,'index.js'), code)
+  }
+  process.env.TY_DSH_BIN = join(temp,'peer','fake-host.cjs')
+  await writeFile(process.env.TY_DSH_BIN, '// test host supplies two peer bindings, not an installed dsh\n')
+  process.env.TY_PORT = String(await freePort())
+  process.env.TY_AUTO_GATEWAY = '0'
+  const { startHost } = await load('index.js')
+  const host = await startHost({credentials:{readRecord:async()=>undefined},
+    tools:{register:()=>()=>{}}, authorization:{registerFlow:()=>{}}, webServer:{register:()=>()=>{}}})
+  try {
+    assert.equal((await host.control({op:'start',slug:'test-record'})).recording,true)
+    const created = await readdir(join(home,'captures'))
+    assert.equal(created.length,1)
+    assert.ok(created[0].endsWith('-test-record'))
+    assert.equal((await host.control({op:'stop'})).recording,false)
+    assert.ok(existsSync(join(home,'captures',created[0],'routes.json')))
+  } finally { await host.close() }
+  delete process.env.TY_AUTO_GATEWAY
+  // On every OS, actually launch a tiny child and let it write through the
+  // received DATA_ROOT. This tests host/child routing independent of Dot1's Python work.
+  const fixture = join(temp,'child-environment','src','tingyun_cli')
+  await mkdir(fixture,{recursive:true})
+  await writeFile(join(fixture,'gateway.py'), [
+    'import json, os, hmac, hashlib, http.server, pathlib',
+    'base=pathlib.Path(os.environ["TY_HOME"])',
+    'data=pathlib.Path(os.environ["TINGYUN_DATA_ROOT"])',
+    '(data/"isolated-write.txt").write_text("fixture", encoding="utf8")',
+    'class Health(http.server.BaseHTTPRequestHandler):',
+    ' def do_GET(self):',
+    '  key=(base/"gateway.key").read_bytes().strip()',
+    '  proof=hmac.new(key,self.headers["X-Ty-Nonce"].encode(),hashlib.sha256).hexdigest()',
+    '  self.send_response(200); self.end_headers(); self.wfile.write(json.dumps({"proof":proof}).encode())',
+    ' def log_message(self,*args): pass',
+    'http.server.HTTPServer(("127.0.0.1",int(os.environ["TY_PORT"])), Health).serve_forever()',
+  ].join('\n'))
+  const harness = await startGateway({...paths,repo:resolve(fixture,'../..')})
+  try { assert.ok(await harness.online()); assert.equal(await readFile(join(home,'runs','isolated-write.txt'),'utf8'),'fixture') }
+  finally { await harness.close() }
+  if (!win) {
+    const service = await startGateway(paths)
+    try { assert.ok(await service.online()) } finally { await service.close() }
+    t.diagnostic('Actual bundled POSIX gateway started, authenticated health probe, then stopped')
+  }
+  assert.deepEqual(await digestTree(installed),before)
+  assert.ok(!existsSync(join(home,'runtime.json')))
+})
+
+test('doctor succeeds with isolated version-only dsh fixture, never prints gateway/provider keys or upstream credentials', async () => {
+  const bin = join(temp,'diagnostic-tools')
+  await mkdir(bin)
+  const js = join(bin, win ? 'dsh-fixture.cjs' : 'dsh')
+  await writeFile(js, '#!/usr/bin/env node\nif (process.argv[2] !== "--version") process.exit(7); console.log("0.2.1-rc.2")\n', {mode:0o700})
+  if (win) await writeFile(join(bin,'dsh.cmd'),'@node "%~dp0dsh-fixture.cjs" %*\r\n')
+  const canary = marker(), extra = { PATH: bin+delimiter+process.env.PATH, TY_HOME: home, DSH_HOME: join(temp,'doctor-dsh') }
+  const env = {...buildChildEnv(process.env,extra), TINGYUN_AUTHORIZATION:canary, TINGYUN_BASE_URL:'https://'+canary+'.invalid'}
+  const key = await gatewayKey(true)
+  const provider = await startCredentialProvider(()=>({}), {port:''})
+  try {
+    const {secret} = await meta(provider.file)
+    const result = await run(process.execPath,[join(repo,'integrations','local.mjs'),'doctor'],{env,timeout:30000,windowsHide:true})
+    const combined = result.stdout + result.stderr
+    for (const text of [key,canary,secret]) assert.ok(!combined.includes(text))
+    assert.match(combined, /Python：[^\n]+ · Python 3\.\d+\.\d+/)
+    for (const label of ['Node','npm','dsh','0.2.1-rc.2']) assert.ok(combined.includes(label),label)
+  } finally { await provider.close() }
+})
