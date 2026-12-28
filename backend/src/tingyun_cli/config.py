@@ -20,6 +20,7 @@ class Config:
 
     token_provider: Optional[TokenProvider] = None
     auth_recovery: Optional[AuthRecovery] = None
+    insecure_tls: bool = False
 
     private_values: tuple = field(default=(), repr=False)
 

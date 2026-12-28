@@ -1,4 +1,6 @@
 import http from 'node:http'
+import https from 'node:https'
+import { isIPv4 } from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { credentialSource } from './capture.js'
@@ -133,24 +135,73 @@ async function listenLoopback(handler) {
   }
 }
 
+function isPrivateHttps(url) {
+  if (url.protocol !== 'https:' || !isIPv4(url.hostname)) return false
+  const [a, b] = url.hostname.split('.').map(Number)
+  return a === 127 || a === 10 || (a === 192 && b === 168) ||
+    (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127)
+}
+
+function requestUpstream(url, { method, headers, body, insecureTls }) {
+  return new Promise((resolve, reject) => {
+    const mod = url.protocol === 'https:' ? https : http
+    const opts = {
+      method,
+      headers,
+      timeout: 30000,
+      ...(url.protocol === 'https:' && insecureTls && isPrivateHttps(url) ? { rejectUnauthorized: false } : {}),
+    }
+    const req = mod.request(url, opts, (res) => {
+      const chunks = []
+      res.on('data', (c) => chunks.push(c))
+      res.on('end', () => {
+        const setCookie = res.headers['set-cookie']
+        resolve({
+          status: res.statusCode || 502,
+          type: String(res.headers['content-type'] || ''),
+          location: typeof res.headers.location === 'string' ? res.headers.location : '',
+          cookies: Array.isArray(setCookie) ? setCookie : (setCookie ? [setCookie] : []),
+          data: Buffer.concat(chunks),
+        })
+      })
+      res.on('error', reject)
+    })
+    req.on('timeout', () => req.destroy(Object.assign(Error('timeout'), { name: 'TimeoutError' })))
+    req.on('error', reject)
+    if (body && body.length) req.write(body)
+    req.end()
+  })
+}
+
 function classifyProxyError(err) {
   const code = err?.cause?.code || err?.code || ''
+  const msg = String(err?.cause?.message || err?.message || '')
+  if (/ERR_SSL_WRONG_VERSION_NUMBER|EPROTO/i.test(code) || /wrong version number|packet length too long/i.test(msg)) {
+    return {
+      kind: 'wrong_protocol',
+      title: '目标端口可能使用 HTTP 而非 HTTPS',
+      hint: 'TLS 握手收到非加密响应。请点击上方提示条或「设置」，将地址协议切换为 http:// 后重试。',
+    }
+  }
   if (
     /CERT|TLS|SSL/i.test(code) ||
-    /certificate|self[- ]signed|unable to verify/i.test(String(err?.cause?.message || err?.message || ''))
+    /certificate|self[- ]signed|unable to verify/i.test(msg)
   ) {
     return {
-      title: 'HTTPS 证书未被本机信任',
-      hint: '当前内网地址的 HTTPS 证书未在 Node 信任链中。请导入内网根证书（NODE_EXTRA_CA_CERTS），或在右上角「设置」中改用受信任地址。',
+      kind: 'tls',
+      title: '内网 HTTPS 证书未被本机信任',
+      hint: '当前内网地址使用的是自签名或内部 CA 证书。点击上方「信任此内网证书并重试」即可放行该私有 IP 地址。',
     }
   }
   if (err?.name === 'TimeoutError' || /TIMEOUT|ETIMEDOUT/i.test(code)) {
     return {
+      kind: 'timeout',
       title: '连接听云服务超时',
       hint: '请检查内网/VPN 连接是否通畅，然后点击上方「刷新」重试。',
     }
   }
   return {
+    kind: 'unreachable',
     title: '无法连接到听云服务',
     hint: '请确认内网可达及右上角「设置」中的地址是否正确，确认后点击「刷新」重试。',
   }
@@ -177,12 +228,14 @@ export async function openProxy(host, parent) {
     closing
   const { port, servers } = await listenLoopback((req, res) =>
     serve(req, res).catch((err) => {
+      const info = classifyProxyError(err)
+      host.setProxyError?.(info.kind)
       if (res.headersSent) return res.end()
       const accept = String(req.headers.accept || '')
       if (req.method === 'GET' && accept.includes('text/html')) {
         res.setHeader('Content-Type', 'text/html; charset=utf-8')
         res.writeHead(502)
-        return res.end(errorPageHtml(classifyProxyError(err)))
+        return res.end(errorPageHtml(info))
       }
       res.writeHead(502)
       res.end()
@@ -256,18 +309,18 @@ export async function openProxy(host, parent) {
       type = '',
       text = ''
     try {
-      const upstream = await fetch(url, {
+      const upstream = await requestUpstream(url, {
         method: req.method,
         headers,
         body: bytes.length ? bytes : undefined,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(30000),
+        insecureTls: Boolean(record.insecureTls),
       })
+      host.setProxyError?.(null)
       status = upstream.status
-      type = upstream.headers.get('content-type') || ''
-      let data = Buffer.from(await upstream.arrayBuffer())
+      type = upstream.type
+      let data = upstream.data
       text = data.toString()
-      const cookies = upstream.headers.getSetCookie()
+      const cookies = upstream.cookies
       if (cookies.length) {
         secrets.push(...cookies.map((c) => c.split(';')[0].split('=').slice(1).join('=')))
         res.setHeader(
@@ -275,7 +328,7 @@ export async function openProxy(host, parent) {
           cookies.map((c) => c.replace(/;\s*domain=[^;]*/gi, '')),
         )
       }
-      const location = upstream.headers.get('location')
+      const location = upstream.location
       if (location) {
         const next = new URL(location, url)
         if (next.origin !== base) return deny()
