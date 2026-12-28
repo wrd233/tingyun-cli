@@ -14,9 +14,32 @@ import { openProxy, readBody, sensitive } from './proxy.js'
 import { openManaged } from './managed.js'
 import { registerSystemPrompt } from './prompt.js'
 
+function fallbackDefineTool(options) {
+  const properties = {}
+  const required = []
+  for (const [key, raw] of Object.entries(options.parameters || {})) {
+    const { required: isRequired, ...schema } = raw
+    properties[key] = schema
+    if (isRequired) required.push(key)
+  }
+  return {
+    name: options.name,
+    description: options.description,
+    parameters: { type: 'object', properties, ...(required.length ? { required } : {}) },
+    output: { schema: {}, render: options.output.render },
+    execute: options.execute,
+  }
+}
+
+function fallbackCredentialKey(scope, id) {
+  return scope + '/' + id
+}
+
 // Resolve peers from the running harness, never a second Cordis installation.
 // Windows absolute paths are not ESM URLs; npm's .cmd can point outside the
-// directory where its real CLI resolves peers. Resolve both before import().
+// directory where its real CLI resolves peers. In packaged DSH Desktop Apps
+// where host modules are bundled inside asar/single-file output, fall back to
+// standard raw ToolDefinition JSON Schema + "<scope>/<id>" credential key.
 async function loadPeers() {
   let bin = process.env.TY_DSH_BIN || process.argv[1]
   try {
@@ -26,13 +49,15 @@ async function loadPeers() {
     if ((isWindows && /\.(cmd|bat)$/i.test(bin)) || (!isAbsolute(bin) && !/[\\/]/.test(bin)))
       bin = resolveCommand(bin).path
     bin = realpathSync(bin)
-  } catch { throw Error('Cannot locate dsh host executable') }
-  const runtime = createRequire(bin)
-  const [{ defineTool }, { credentialKey }] = await Promise.all([
-    import(pathToFileURL(runtime.resolve('@deepseek-ai/dsh-tools')).href),
-    import(pathToFileURL(runtime.resolve('@deepseek-ai/dsh-credentials')).href),
-  ])
-  return { defineTool, credentialKey }
+    const runtime = createRequire(bin)
+    const [{ defineTool }, { credentialKey }] = await Promise.all([
+      import(pathToFileURL(runtime.resolve('@deepseek-ai/dsh-tools')).href),
+      import(pathToFileURL(runtime.resolve('@deepseek-ai/dsh-credentials')).href),
+    ])
+    return { defineTool, credentialKey }
+  } catch {
+    return { defineTool: fallbackDefineTool, credentialKey: fallbackCredentialKey }
+  }
 }
 export const name = 'dsh-plugin-tingyun'
 // Require only core services so the bundle also loads in non-Web CLI/TUI profiles.
