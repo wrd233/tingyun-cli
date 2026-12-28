@@ -12,6 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { Capture } from './capture.js'
 import { openProxy, readBody, sensitive } from './proxy.js'
 import { openManaged } from './managed.js'
+import { registerSystemPrompt } from './prompt.js'
 
 // Resolve peers from the running harness, never a second Cordis installation.
 // Windows absolute paths are not ESM URLs; npm's .cmd can point outside the
@@ -34,7 +35,9 @@ async function loadPeers() {
   return { defineTool, credentialKey }
 }
 export const name = 'dsh-plugin-tingyun'
-export const inject = ['tools', 'credentials', 'authorization', 'webServer', 'connection']
+// Require only core services so the bundle also loads in non-Web CLI/TUI profiles.
+// webServer, connection, and systemPrompt attach optionally when present.
+export const inject = ['tools', 'credentials', 'authorization']
 class ControlError extends Error {}
 
 function registerTool(ctx, gateway, defineTool) {
@@ -377,6 +380,7 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
       return { kind: 'grant', payload: { ...record.payload, token } }
     })
   }
+  const currentWebServer = typeof ctx.get === 'function' ? ctx.get('webServer') : ctx.webServer
   // Only these public credential fields ever go to an authenticated gateway.
   const provider = await startCredentialProvider(async (op, signal) => {
     if (op === 'refresh' && silentLogin) {
@@ -386,16 +390,22 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
       if (token) await saveToken(current.base, token)
     }
     return read()
-  }, { webPort: ctx.webServer?.port })
-  let gateway, tool, dispose, closing
+  }, { webPort: currentWebServer?.port })
+  let gateway, tool, disposeWeb, disposePrompt, closing
   function close() {
     return closing ??= (async () => {
-      try { dispose?.() } finally { await Promise.all([provider.close(), gateway?.close(), surface?.close()]) }
+      try {
+        disposeWeb?.()
+        disposePrompt?.()
+      } finally {
+        await Promise.all([provider.close(), gateway?.close(), surface?.close()])
+      }
     })()
   }
   try {
     gateway = await startGateway(paths, provider.providerPort)
     tool = registerTool(ctx, gateway, defineTool)
+    disposePrompt = registerSystemPrompt(ctx)
     ctx.authorization.registerFlow({
       key,
       label: '听云 APM',
@@ -439,49 +449,64 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
         managed: !!surface && !surface.origin,
       }
     }
-    dispose = ctx.webServer.register({
-      kind: 'exact',
-      path: '/__tingyun',
-      async handler(req, res, peer) {
-        res.setHeader('Cache-Control', 'no-store')
-        res.setHeader('Content-Type', 'application/json')
-        const parent = controlOrigin(ctx.webServer.protocol, req.headers.host)
-        const authRejected =
-          typeof ctx.connection?.requestRejection === 'function'
-            ? Boolean(ctx.connection.requestRejection(req))
-            : !peer
-        if (
-          authRejected ||
-          !['127.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1'].includes(req.socket.remoteAddress) ||
-          !parent ||
-          req.method !== 'POST' ||
-          req.headers.origin !== parent ||
-          req.headers['x-ty-control'] !== '1'
-        ) {
-          res.writeHead(403)
-          return res.end('{}')
-        }
-        let input
-        try {
-          input = JSON.parse((await readBody(req, 16384)).toString())
-          res.end(JSON.stringify(await control(input, parent)))
-        } catch (err) {
-          const errors = new Map([
-            ['fill', 'form'],
-            ['start', 'slug'],
-            ['stop', 'diff'],
-            ['verify', 'gateway'],
-            ['open', 'open'],
-          ])
-          res.writeHead(400)
-          res.end(
-            JSON.stringify({
-              error: err instanceof ControlError ? err.message : errors.get(input?.op) || 'failed',
-            }),
-          )
-        }
-      },
-    })
+    function mountWebControl(webServer, getConnection) {
+      return webServer.register({
+        kind: 'exact',
+        path: '/__tingyun',
+        async handler(req, res, peer) {
+          res.setHeader('Cache-Control', 'no-store')
+          res.setHeader('Content-Type', 'application/json')
+          const parent = controlOrigin(webServer.protocol, req.headers.host)
+          const connection = getConnection()
+          const authRejected =
+            typeof connection?.requestRejection === 'function'
+              ? Boolean(connection.requestRejection(req))
+              : !peer
+          if (
+            authRejected ||
+            !['127.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1'].includes(req.socket.remoteAddress) ||
+            !parent ||
+            req.method !== 'POST' ||
+            req.headers.origin !== parent ||
+            req.headers['x-ty-control'] !== '1'
+          ) {
+            res.writeHead(403)
+            return res.end('{}')
+          }
+          let input
+          try {
+            input = JSON.parse((await readBody(req, 16384)).toString())
+            res.end(JSON.stringify(await control(input, parent)))
+          } catch (err) {
+            const errors = new Map([
+              ['fill', 'form'],
+              ['start', 'slug'],
+              ['stop', 'diff'],
+              ['verify', 'gateway'],
+              ['open', 'open'],
+            ])
+            res.writeHead(400)
+            res.end(
+              JSON.stringify({
+                error: err instanceof ControlError ? err.message : errors.get(input?.op) || 'failed',
+              }),
+            )
+          }
+        },
+      })
+    }
+    if (typeof ctx.inject === 'function') {
+      const fork = ctx.inject(['webServer'], (webCtx) => {
+        const unregister = mountWebControl(
+          webCtx.webServer,
+          () => (typeof webCtx.get === 'function' ? webCtx.get('connection') : webCtx.connection),
+        )
+        webCtx.effect(() => () => { unregister?.() }, 'tingyun.webControl')
+      })
+      disposeWeb = () => fork?.dispose?.()
+    } else if (ctx.webServer) {
+      disposeWeb = mountWebControl(ctx.webServer, () => ctx.connection)
+    }
     return { control, close }
   } catch (err) {
     await close()

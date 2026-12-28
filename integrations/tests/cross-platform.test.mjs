@@ -12,7 +12,9 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { gunzipSync } from 'node:zlib'
 import { atomicWritePrivate, buildChildEnv, findPython, resolveCommand, securePath } from '../dsh-plugin-tingyun/platform.js'
-import { packPlugin } from '../dsh-plugin-tingyun/scripts/pack.mjs'
+import { packPlugin, stageDistTree } from '../dsh-plugin-tingyun/scripts/pack.mjs'
+import { writeMarketSite } from '../dsh-plugin-tingyun/scripts/market-index.mjs'
+import { TINGYUN_PROMPT_SECTION } from '../dsh-plugin-tingyun/prompt.js'
 
 const repo = resolve(import.meta.dirname, '../..')
 const temp = await mkdtemp(join(tmpdir(), 'ty-node-check-'))
@@ -258,7 +260,7 @@ test('real npm archive: exact productive backend, no runtime debris; standalone 
   assert.deepEqual([...files.keys()].filter(name=>name.startsWith('backend/')).sort(), sourceFiles.map(f=>'backend/'+f).sort())
   for (const f of sourceFiles) assert.ok(files.get('backend/'+f).equals(await readFile(join(repo,f))), f)
   assert.deepEqual([...files.keys()].filter(name=>!name.startsWith('backend/')).sort(),
-    'capture.js client.js cordis.patch.yml index.js managed.js package.json platform.js proxy.js runtime.js'.split(' ').sort())
+    'capture.js client.js cordis.patch.yml docs/DETAIL.md docs/DETAIL.zh.md icon.svg index.js locale/en.json locale/zh.json managed.js package.json platform.js prompt.js proxy.js runtime.js'.split(' ').sort())
   assert.ok(!existsSync(join(installed, '.git')) && !existsSync(join(home, 'runtime.json')))
   const before = await digestTree(installed)
   const load = name => import(pathToFileURL(join(installed,name)).href)
@@ -334,4 +336,129 @@ test('doctor succeeds with isolated version-only dsh fixture, never prints gatew
     assert.match(combined, /Python：[^\n]+ · Python 3\.\d+\.\d+/)
     for (const label of ['Node','npm','dsh','0.2.1-rc.2']) assert.ok(combined.includes(label),label)
   } finally { await provider.close() }
+})
+
+test('non-Web CLI host loads without webServer and registers/disposes static systemPrompt contract', async t => {
+  const registeredTools = []
+  const registeredFlows = []
+  const sections = []
+  let promptDisposed = false
+  const fakePeer = join(temp, 'cli-peer')
+  for (const [pkg, code] of [
+    ['dsh-tools', 'export const defineTool = x => x'],
+    ['dsh-credentials', 'export const credentialKey = (a, b) => a + ":" + b'],
+  ]) {
+    const p = join(fakePeer, 'node_modules', '@deepseek-ai', pkg)
+    await mkdir(p, { recursive: true })
+    await writeFile(join(p, 'package.json'), JSON.stringify({ type: 'module', main: 'index.js' }))
+    await writeFile(join(p, 'index.js'), code)
+  }
+  const prevDshBin = process.env.TY_DSH_BIN
+  const prevAuto = process.env.TY_AUTO_GATEWAY
+  const prevPort = process.env.TY_PORT
+  process.env.TY_DSH_BIN = join(fakePeer, 'cli-host.cjs')
+  await writeFile(process.env.TY_DSH_BIN, '// fake non-web CLI host\n')
+  process.env.TY_AUTO_GATEWAY = '0'
+  process.env.TY_PORT = String(await freePort())
+  t.after(() => {
+    if (prevDshBin === undefined) delete process.env.TY_DSH_BIN; else process.env.TY_DSH_BIN = prevDshBin
+    if (prevAuto === undefined) delete process.env.TY_AUTO_GATEWAY; else process.env.TY_AUTO_GATEWAY = prevAuto
+    if (prevPort === undefined) delete process.env.TY_PORT; else process.env.TY_PORT = prevPort
+  })
+  const { startHost } = await import('../dsh-plugin-tingyun/index.js')
+  const host = await startHost({
+    credentials: { readRecord: async () => undefined },
+    tools: { register: (tool) => registeredTools.push(tool) },
+    authorization: { registerFlow: (flow) => registeredFlows.push(flow) },
+    systemPrompt: {
+      section: (spec) => {
+        sections.push(spec)
+        return () => { promptDisposed = true }
+      },
+    },
+  })
+  try {
+    assert.equal(registeredTools.length, 1)
+    assert.equal(registeredTools[0].name, 'tingyun_read')
+    assert.equal(registeredFlows.length, 1)
+    assert.equal(sections.length, 1)
+    assert.equal(sections[0].name, TINGYUN_PROMPT_SECTION.name)
+    assert.equal(sections[0].order, 3500)
+    assert.equal(sections[0].interpolate, false)
+    assert.ok(sections[0].retirement.trim().length > 0)
+    assert.ok(sections[0].text.includes('discover') && sections[0].text.includes('AVAILABLE'))
+    assert.equal(promptDisposed, false)
+  } finally {
+    await host.close()
+  }
+  assert.equal(promptDisposed, true)
+})
+
+test('stageDistTree strips dev scripts and passes DSH official plugin-detail & plugin-market validators', async t => {
+  const distDir = join(temp, 'dist-tree')
+  const staged = stageDistTree(distDir)
+  assert.ok(staged.files >= 80)
+  const distPkg = JSON.parse(await readFile(join(distDir, 'package.json'), 'utf8'))
+  assert.equal(distPkg.scripts, undefined, 'git dist tree must omit dev-only prepack scripts')
+  assert.equal(distPkg.icon, './icon.svg')
+  assert.ok(existsSync(join(distDir, 'icon.svg')))
+  assert.ok(existsSync(join(distDir, 'locale', 'zh.json')))
+  assert.ok(existsSync(join(distDir, 'docs', 'DETAIL.zh.md')))
+  assert.ok(existsSync(join(distDir, 'backend', 'src', 'tingyun_cli', 'gateway.py')))
+
+  const siteDir = join(temp, 'market-site')
+  const firstSha = 'a'.repeat(40)
+  const secondSha = 'b'.repeat(40)
+  writeMarketSite(siteDir, {
+    sourceType: 'git',
+    repoUrl: 'https://github.com/wrd233/tingyun-cli',
+    commit: firstSha,
+    version: '1.0.0',
+    publishTimestamp: 1790000000,
+  })
+  const merged = writeMarketSite(siteDir, {
+    sourceType: 'git',
+    repoUrl: 'https://github.com/wrd233/tingyun-cli',
+    commit: secondSha,
+    version: '1.1.0',
+    publishTimestamp: 1790001000,
+  })
+  assert.equal(merged.versions, 2)
+  assert.ok(existsSync(merged.iconPath))
+  const rawIndex = JSON.parse(await readFile(merged.indexPath, 'utf8'))
+  assert.deepEqual(rawIndex.plugins[0].versions.map(v => v.version), ['1.1.0', '1.0.0'])
+
+  const inlineSite = join(temp, 'market-inline')
+  writeMarketSite(inlineSite, {
+    sourceType: 'npm',
+    version: '1.0.0',
+    publishTimestamp: 1790000000,
+    inlineIcon: true,
+  })
+  const inlineIndex = JSON.parse(await readFile(join(inlineSite, 'index.json'), 'utf8'))
+  assert.match(inlineIndex.plugins[0].icon, /^data:image\/svg\+xml;base64,/)
+
+  // When DSH is installed locally, validate directly against DSH's own official validators.
+  let dshPath
+  try { dshPath = resolveCommand('dsh').path } catch {}
+  if (dshPath) {
+    const { createRequire } = await import('node:module')
+    const dshReq = createRequire(dshPath)
+    const { parseMarketIndex } = await import(pathToFileURL(dshReq.resolve('@deepseek-ai/dsh-plugin-market-index')).href)
+    const parsedGit = parseMarketIndex(rawIndex, new URL('https://wrd233.github.io/tingyun-cli/index.json'))
+    assert.equal(parsedGit.plugins[0].name, 'dsh-plugin-tingyun')
+    assert.equal(parsedGit.plugins[0].versions.length, 2)
+    const parsedNpm = parseMarketIndex(inlineIndex, new URL('https://wrd233.github.io/tingyun-cli/index.json'))
+    assert.equal(parsedNpm.plugins[0].versions[0].source.type, 'npm')
+
+    const { languageChain, localFiles, readPackageDocument } = await import(pathToFileURL(dshReq.resolve('@deepseek-ai/dsh-plugin-detail')).href)
+    const files = localFiles(distDir, '1.0.0')
+    const zhDoc = await readPackageDocument(files, '', languageChain('zh-CN'), 256 * 1024, new AbortController().signal)
+    const enDoc = await readPackageDocument(files, '', languageChain('en-US'), 256 * 1024, new AbortController().signal)
+    assert.equal(zhDoc?.path, 'docs/DETAIL.zh.md')
+    assert.equal(enDoc?.path, 'docs/DETAIL.md')
+    assert.ok(zhDoc?.markdown.includes('听云 APM'))
+    assert.ok(enDoc?.markdown.includes('Tingyun APM'))
+    t.diagnostic('Validated against live DSH @deepseek-ai/dsh-plugin-market-index and @deepseek-ai/dsh-plugin-detail')
+  }
 })

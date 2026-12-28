@@ -13,11 +13,32 @@ const plugin = resolve(import.meta.dirname, '..')
 const repo = resolve(plugin, '../..')
 const protocol = ['endpoint-contracts.yaml', 'workflows.yaml', 'gaps-and-conflicts.md', 'tingyun-capability-protocol.md']
 const required = [
+  'prompt.js',
+  'icon.svg',
+  'locale/en.json',
+  'locale/zh.json',
+  'docs/DETAIL.md',
+  'docs/DETAIL.zh.md',
   'backend/src/tingyun_cli/gateway.py',
   'backend/schemas/investigation-manifest.schema.json',
   'backend/research/protocol/endpoint-contracts.yaml',
 ]
-const runtimeFiles = ['index.js', 'runtime.js', 'platform.js', 'client.js', 'proxy.js', 'capture.js', 'managed.js', 'cordis.patch.yml']
+const runtimeFiles = [
+  'index.js',
+  'runtime.js',
+  'platform.js',
+  'client.js',
+  'proxy.js',
+  'capture.js',
+  'managed.js',
+  'prompt.js',
+  'cordis.patch.yml',
+  'icon.svg',
+  'locale/en.json',
+  'locale/zh.json',
+  'docs/DETAIL.md',
+  'docs/DETAIL.zh.md',
+]
 
 function sha(bytes) { return createHash('sha256').update(bytes).digest('hex') }
 
@@ -112,8 +133,33 @@ export function packageMatches(target, expected = packageFiles()) {
       }
       return true
     }
-    return verifyTree('backend')
+    return ['backend', 'locale', 'docs'].every(root => verifyTree(root))
   } catch { return false }
+}
+
+// Stage a clean self-contained directory tree suitable for a Git distribution
+// branch (plugin-dist) or direct inspection. Strips dev-only lifecycle scripts
+// so `pnpm add git+...#<commit>` installs cleanly without running prepack.
+export function stageDistTree(destination, { stripDevScripts = true } = {}) {
+  build()
+  const expected = packageFiles()
+  const out = resolve(destination)
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(out, { recursive: true })
+  let count = 0
+  for (const [name, rawBytes] of expected) {
+    let bytes = rawBytes
+    if (stripDevScripts && name === 'package.json') {
+      const pkg = JSON.parse(rawBytes.toString('utf8'))
+      delete pkg.scripts
+      bytes = Buffer.from(JSON.stringify(pkg, null, 2) + '\n', 'utf8')
+    }
+    const target = join(out, name)
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, bytes, { flag: 'wx' })
+    count++
+  }
+  return { path: out, files: count }
 }
 
 export function packPlugin(destination = plugin) {
@@ -166,9 +212,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     // A bare npm pack from the checkout would omit backend files. Keep
     // that command from yielding a deceptively successful incomplete .tgz.
     if (process.argv[2] === '--require-staging') throw Error('请使用 npm run pack（或仓库 npm run plugin:pack）')
-    if (process.argv.length > 3) throw Error('pack.mjs [输出目录]')
-    const result = packPlugin(process.argv[2])
-    console.log(JSON.stringify(result))
+    if (process.argv[2] === '--dist') {
+      if (!process.argv[3] || process.argv.length > 4) throw Error('pack.mjs --dist <输出目录>')
+      console.log(JSON.stringify(stageDistTree(process.argv[3])))
+    } else {
+      if (process.argv.length > 3) throw Error('pack.mjs [输出目录]')
+      const result = packPlugin(process.argv[2])
+      console.log(JSON.stringify(result))
+    }
   } catch (err) {
     console.error(err.message)
     process.exitCode = 1

@@ -6,6 +6,8 @@
     "start": "node integrations/local.mjs start",
     "plugin:install": "node integrations/local.mjs install",
     "plugin:pack": "node integrations/dsh-plugin-tingyun/scripts/pack.mjs",
+    "plugin:dist": "node integrations/dsh-plugin-tingyun/scripts/pack.mjs --dist",
+    "market:index": "node integrations/dsh-plugin-tingyun/scripts/market-index.mjs",
     "doctor": "node integrations/local.mjs doctor",
     "check:offline": "node integrations/check-offline.mjs"
   }

@@ -1,14 +1,24 @@
-# 听云 APM × dsh 一键启动
+# 听云 APM × dsh 一键启动与插件分发
 
-## 直接安装发布包（不需要 Git 仓库）
+## 方式一：通过 DSH 插件索引一键安装与升级（推荐，多台电脑最丝滑）
 
-将确认来源的 **dsh-plugin-tingyun-1.0.0.tgz** 下载到普通目录。发布包包含 Node Host、Python 后端、运行所需 schemas 和协议定义；无需事先 clone、pip install 本项目，也无插件 npm 运行依赖。不要从未审核的来源安装插件。
+1. 在 DSH 的 **插件 → 实验性插件** 中开启 **自定义插件索引**。
+2. 切到 **发现** 标签页 → **添加索引源**，填入 GitHub Pages 索引地址：
+   `https://wrd233.github.io/tingyun-cli/index.json`
+3. 点击 **「听云 APM」** 卡片 → **安装**（后续发布新版本后，卡片会自动提示「有新版本」并支持一键点击更新）。
+
+> **发布新版只需一步**：修改 `integrations/dsh-plugin-tingyun/package.json` 中的 `version` 并推 `plugin-v<version>` 标签（或在 GitHub Actions 手动运行 `Release DSH Plugin & Market Index`），流水线会自动验证代码、发布自包含 `plugin-dist` 分支、更新 GitHub Pages 插件索引并上传离线 `.tgz` 到 GitHub Release（需在 GitHub 仓库 Settings → Pages 中启用 **GitHub Actions** 作为构建来源）。
+> 也可直接命令行在线安装已发布的 `plugin-dist` 提交：`dsh plugin --profile web add git+https://github.com/wrd233/tingyun-cli.git#<commit>`。
+
+## 方式二：离线直接安装发布包（不需要 Git 仓库）
+
+将确认来源的 **dsh-plugin-tingyun-1.1.0.tgz** 下载到普通目录。发布包包含 Node Host、内置 Agent 调查规范提示词、双语插件元数据与图标、Python 后端、运行所需 schemas 和协议定义；无需事先 clone、pip install 本项目，也无插件 npm 运行依赖。不要从未审核的来源安装插件。
 
 Windows PowerShell / CMD（先安装 Node、dsh 与 Python 官方运行环境，以下三步相同）：
 
 ~~~powershell
 py -3 -c "import sys; assert sys.version_info >= (3,9); print(sys.executable)"
-dsh plugin --profile web add --offline .\dsh-plugin-tingyun-1.0.0.tgz
+dsh plugin --profile web add --offline .\dsh-plugin-tingyun-1.1.0.tgz
 dsh web
 ~~~
 
@@ -16,7 +26,7 @@ macOS / Linux：
 
 ~~~sh
 python3 -c "import sys; assert sys.version_info >= (3,9); print(sys.executable)"
-dsh plugin --profile web add --offline ./dsh-plugin-tingyun-1.0.0.tgz
+dsh plugin --profile web add --offline ./dsh-plugin-tingyun-1.1.0.tgz
 dsh web
 ~~~
 

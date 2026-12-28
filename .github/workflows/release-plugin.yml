@@ -1,0 +1,156 @@
+name: Release DSH Plugin & Market Index
+
+on:
+  push:
+    tags:
+      - 'plugin-v*'
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Create/update GitHub Release with offline .tgz and .sha256'
+        type: boolean
+        default: true
+      publish_pages:
+        description: 'Deploy DSH Plugin Market index.json to GitHub Pages'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-dsh-plugin
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      dist_sha: ${{ steps.dist.outputs.sha }}
+      publish_pages: ${{ inputs.publish_pages != false }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify plugin and cross-platform tests
+        env:
+          PYTHONPATH: src
+          PYTHONUTF8: '1'
+        run: |
+          python -m pip install 'pytest>=8,<9'
+          python -m pytest -q tests/test_gateway_offline.py tests/test_cross_platform_compat.py
+          node integrations/dsh-plugin-tingyun/scripts/build.mjs
+          node --test integrations/tests/cross-platform.test.mjs
+
+      - name: Read plugin version
+        id: meta
+        run: |
+          VERSION=$(node -p "JSON.parse(require('fs').readFileSync('integrations/dsh-plugin-tingyun/package.json','utf8')).version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build verified self-contained .tgz and dist tree
+        run: |
+          mkdir -p release-artifacts
+          node integrations/dsh-plugin-tingyun/scripts/pack.mjs release-artifacts | tee release-artifacts/pack-summary.json
+          node integrations/dsh-plugin-tingyun/scripts/pack.mjs --dist dist-tree
+          (cd release-artifacts && sha256sum "dsh-plugin-tingyun-${{ steps.meta.outputs.version }}.tgz" > "dsh-plugin-tingyun-${{ steps.meta.outputs.version }}.tgz.sha256")
+
+      - name: Publish self-contained plugin-dist branch
+        id: dist
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf dist-worktree
+          if git ls-remote --exit-code --heads origin plugin-dist >/dev/null 2>&1; then
+            git fetch origin plugin-dist
+            git worktree add -B plugin-dist dist-worktree origin/plugin-dist
+          else
+            git worktree add --orphan -b plugin-dist dist-worktree
+          fi
+          find dist-worktree -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          cp -R dist-tree/. dist-worktree/
+          cd dist-worktree
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Release dsh-plugin-tingyun v${{ steps.meta.outputs.version }} (from ${GITHUB_SHA::7})"
+          fi
+          SHA=$(git rev-parse HEAD)
+          git push origin plugin-dist
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Generate DSH Plugin Market index.json
+        if: ${{ inputs.publish_pages != false }}
+        run: |
+          PAGES_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/index.json"
+          mkdir -p market-site
+          EXISTING_ARG=""
+          if curl -fsSL "$PAGES_URL" -o existing-index.json 2>/dev/null; then
+            EXISTING_ARG="--existing existing-index.json"
+          fi
+          node integrations/dsh-plugin-tingyun/scripts/market-index.mjs \
+            --out market-site \
+            --source git \
+            --repo-url "https://github.com/${{ github.repository }}" \
+            --commit "${{ steps.dist.outputs.sha }}" \
+            $EXISTING_ARG
+          touch market-site/.nojekyll
+          cat > market-site/index.html <<'HTML'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>Tingyun APM DSH Plugin Index</title>
+          <main style="font-family:system-ui,sans-serif;max-width:640px;margin:3rem auto;padding:0 1rem;line-height:1.6">
+            <h1>Tingyun APM DSH Plugin Index</h1>
+            <p>Add <a href="./index.json"><code>./index.json</code></a> in DSH under <strong>Plugins &rarr; Experimental &rarr; Custom Plugin Index &rarr; Discover &rarr; Add Index Source</strong>.</p>
+          </main>
+          HTML
+
+      - name: Upload GitHub Pages artifact
+        if: ${{ inputs.publish_pages != false }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: market-site
+
+      - name: Create or update GitHub Release
+        if: ${{ inputs.create_release != false }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="plugin-v${{ steps.meta.outputs.version }}"
+          TGZ="release-artifacts/dsh-plugin-tingyun-${{ steps.meta.outputs.version }}.tgz"
+          SHA_FILE="${TGZ}.sha256"
+          NOTES="Self-contained DSH plugin bundle (\`dsh-plugin-tingyun v${{ steps.meta.outputs.version }}\`).
+
+          - **DSH Plugin Market Index**: \`https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/index.json\`
+          - **Direct Git Install**: \`dsh plugin --profile web add git+https://github.com/${{ github.repository }}.git#${{ steps.dist.outputs.sha }}\`
+          - **Offline Install**: \`dsh plugin --profile web add --offline ./dsh-plugin-tingyun-${{ steps.meta.outputs.version }}.tgz\`
+          - **SHA-256**: \`$(cut -d' ' -f1 "$SHA_FILE")\`"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$TGZ" "$SHA_FILE" --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$TGZ" "$SHA_FILE" --title "dsh-plugin-tingyun v${{ steps.meta.outputs.version }}" --notes "$NOTES"
+          fi
+
+  deploy-pages:
+    if: ${{ needs.build-and-publish.outputs.publish_pages == 'true' }}
+    needs: build-and-publish
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy DSH Plugin Market to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

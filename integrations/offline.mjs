@@ -293,10 +293,13 @@ try {
     const integrationRoot = join(work,'integrations')
     await mkdir(join(integrationRoot,'gateway'),{recursive:true})
     await mkdir(join(integrationRoot,'dsh-plugin-tingyun','scripts'),{recursive:true})
+    await mkdir(join(integrationRoot,'dsh-plugin-tingyun','locale'),{recursive:true})
+    await mkdir(join(integrationRoot,'dsh-plugin-tingyun','docs'),{recursive:true})
     // Stage only real inputs used by the packer/launcher, not shell wrappers,
     // hidden config, developer profiles, previously built archives, or fixtures.
     const needed = ['local.mjs','playwright.mjs','gateway/verify.py',
       ...['package.json','platform.js','index.js','client.js','proxy.js','managed.js','capture.js','runtime.js',
+        'prompt.js','icon.svg','locale/en.json','locale/zh.json','docs/DETAIL.md','docs/DETAIL.zh.md',
         'cordis.patch.yml','scripts/pack.mjs','scripts/build.mjs'].map(name => 'dsh-plugin-tingyun/'+name)]
     for (const file of needed) await copyFile(join(repo,'integrations',file),join(integrationRoot,file))
     await mkdir(home, { mode: 0o700 })
