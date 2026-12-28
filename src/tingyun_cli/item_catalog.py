@@ -64,7 +64,7 @@ def catalog_run(data_root: Path, run_id: str, *, preview_limit: int = 3, offset:
     artifacts: List[Dict[str, Any]] = []
     for declaration in artifact_declarations(manifest):
         evidence_path = declared_artifact_path(run_path, declaration)
-        evidence_ref = str(evidence_path.relative_to(run_path))
+        evidence_ref = evidence_path.relative_to(run_path).as_posix()
         summary: Dict[str, Any] = {
             "name": declaration.get("kind") or evidence_path.stem,
             "status": declaration.get("status", "UNKNOWN"),
@@ -159,7 +159,7 @@ def resolve_item(data_root: Path, typed_ref: str) -> ResolvedItem:
         artifact = read_object(path, "MALFORMED_ARTIFACT")
         for item in artifact_items(artifact):
             if item.get("item_ref") == ref.item_ref:
-                matches.append((item, artifact, str(path.relative_to(run_path))))
+                matches.append((item, artifact, path.relative_to(run_path).as_posix()))
     if not matches:
         raise ItemCatalogError(
             "ITEM_NOT_FOUND", f"Item not found in declared Run artifacts: {ref}"

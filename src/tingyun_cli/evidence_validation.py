@@ -31,7 +31,7 @@ def validate_compiled_dir(compiled_dir: Path) -> Dict[str, Any]:
     validation = documents.get("validation.json", {})
     declared_hashes = validation.get("compiled_hashes") if isinstance(validation.get("compiled_hashes"), dict) else {}
     actual_files = {
-        str(path.relative_to(root))
+        path.relative_to(root).as_posix()
         for path in root.rglob("*")
         if path.is_file() and path.name != "validation.json"
     }

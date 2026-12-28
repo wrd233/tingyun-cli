@@ -3,10 +3,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from . import platform_compat
 
 
 @dataclass(frozen=True)
@@ -37,7 +40,7 @@ class RunStore:
             except json.JSONDecodeError:
                 payload = {}
             pid = payload.get("pid")
-            if pid and self._pid_is_alive(int(pid)):
+            if pid and platform_compat.pid_is_alive(int(pid)):
                 return False
             lock_path.unlink(missing_ok=True)
         try:
@@ -74,9 +77,20 @@ class RunStore:
 
     def write_json(self, path: Path, data: Dict[str, Any]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temp = path.with_suffix(path.suffix + ".tmp")
-        temp.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
-        os.replace(temp, path)
+        # Keep the temporary on the target volume; Windows must close the handle
+        # before replacement. A distinct file per writer avoids shared .tmp races.
+        handle = tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="\n", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        )
+        temp = Path(handle.name)
+        try:
+            with handle:
+                json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
+            platform_compat.atomic_replace_file(temp, path)
+        except BaseException:
+            temp.unlink(missing_ok=True)
+            raise
 
     def read_json(self, path: Path) -> Dict[str, Any]:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -90,7 +104,7 @@ class RunStore:
         destination = self.runs_dir / run.run_id
         if destination.exists():
             raise FileExistsError(f"run already exists: {run.run_id}")
-        os.replace(run.path, destination)
+        platform_compat.atomic_replace_file(run.path, destination)
         # PID/owner metadata is useful only while a Run is inflight.  Remove it
         # after the atomic move so a failed move cannot discard recovery data.
         # Durable command/run type facts live in the manifest and index.
@@ -109,7 +123,7 @@ class RunStore:
                 "requested_action": manifest.get("action"),
                 "reason_code": manifest.get("reason_code"),
                 "live_request_count": manifest.get("live_request_count", 0),
-                "manifest_path": str(manifest_path),
+                "manifest_path": manifest_path.as_posix(),
             })
         return destination
 
@@ -121,7 +135,7 @@ class RunStore:
             meta_path = path / "run-meta.json"
             meta = self.read_json(meta_path) if meta_path.exists() else {}
             pid = meta.get("pid")
-            if pid and self._pid_is_alive(int(pid)):
+            if pid and platform_compat.pid_is_alive(int(pid)):
                 continue
             run = RunHandle(
                 run_id=path.name,
@@ -166,7 +180,7 @@ class RunStore:
         return self.runs_dir / run_id
 
     def _append_index(self, data: Dict[str, Any]) -> None:
-        with self.index_path.open("a", encoding="utf-8") as handle:
+        with self.index_path.open("a", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(data, ensure_ascii=False, sort_keys=True) + "\n")
 
     def _new_run_id(self) -> str:
@@ -186,15 +200,6 @@ class RunStore:
 
     def _now_iso(self) -> str:
         return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-
-    def _pid_is_alive(self, pid: int) -> bool:
-        if pid <= 0:
-            return False
-        try:
-            os.kill(pid, 0)
-        except OSError:
-            return False
-        return True
 
 
 def remove_tree(path: Path) -> None:

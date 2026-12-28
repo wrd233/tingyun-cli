@@ -7,11 +7,12 @@ import os
 import re
 import secrets
 import socket
-import stat
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import BoundedSemaphore, Lock
+from threading import BoundedSemaphore, Lock, current_thread, main_thread
 
+from . import platform_compat as platform
 from .cli import dispatch, parse_args
 from .config import Config
 from .privacy import scrub
@@ -92,68 +93,144 @@ def public_result(value):
     if isinstance(value, dict):
         return {k: public_result(v) for k, v in value.items()
                 if k not in {"manifest_path", "coverage_path", "index_manifest_path", "run_path"}
-                and not (k == "path" and isinstance(v, str) and v.startswith("/"))}
+                and not (k == "path" and isinstance(v, str) and platform.is_absolute_local_path(v))}
     return value
 
 
+def _private_text(path, limit):
+    """Read only the verified regular file, never a substituted link or FIFO."""
+    platform.verify_private_file(path)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags | getattr(os, "O_BINARY", 0)), "rb") as stream:
+        platform.verify_private_file(path)
+        if not os.path.samestat(os.fstat(stream.fileno()), path.lstat()):
+            raise PermissionError("private file changed")
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("invalid private file")
+    try:
+        return data.decode("utf-8")
+    except UnicodeError:
+        raise ValueError("invalid private file") from None
+
+
+def _valid_secret(value):
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) and len(set(value)) >= 10
+
+
 def private_key(home, create=False):
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if home.is_symlink() or home.stat().st_uid != os.getuid() or home.stat().st_mode & 0o077:
-        raise PermissionError("private directory required")
+    platform.ensure_private_dir(home)
     path = home / "gateway.key"
-    if create and not path.exists():
-        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as stream:
-            stream.write(secrets.token_hex(32))
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.getuid():
-        raise PermissionError("private key file required")
-    key = path.read_text().strip()
-    if not re.fullmatch("[0-9a-f]{64}", key) or len(set(key)) < 10:
+    if create:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            # O_EXCL never follows an existing link or truncates an existing key.
+            platform.write_private_file_exclusive(path, secrets.token_hex(32))
+    key = _private_text(path, 4096).strip()
+    if not _valid_secret(key):
         raise ValueError("use generated key")
     return key
 
 
+def _provider_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate provider field")
+    return obj
+
+
+def _provider_endpoint(home, key):
+    # Only an actually absent descriptor permits the legacy transport. lstat
+    # distinguishes a missing path from a dangling symlink or inaccessible file.
+    platform.verify_private_dir(home)
+    selector = os.getenv("TY_PROVIDER_PORT", "")
+    name = "provider-" + selector if re.fullmatch(r"[1-9][0-9]{0,4}", selector) else "provider"
+    path = home / (name + ".json")
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return None, None, home / (name + ".sock")
+    try:
+        desc = json.loads(_private_text(path, 65536), object_pairs_hook=_provider_fields)
+        if not isinstance(desc, dict):
+            raise ValueError
+        version, port, pid, secret = (desc.get(k) for k in ("version", "port", "pid", "secret"))
+        if (type(version) is not int or version != 1 or desc.get("transport") != "loopback-tcp"
+                or desc.get("host") != "127.0.0.1" or type(port) is not int or not 1 <= port <= 65535
+                or type(pid) is not int or pid <= 0 or not _valid_secret(secret) or key in secret):
+            raise ValueError
+    except (ValueError, OSError, RecursionError):
+        raise RuntimeError("invalid or unsafe provider descriptor") from None
+    return port, secret, None
+
+
+def _provider_read(op, port, secret, sock_path):
+    if port is not None:
+        conn = socket.create_connection(("127.0.0.1", port), timeout=25)
+        # op is one of two internal constants and secret is exactly 64 ASCII digits.
+        request = json.dumps({"op": op, "secret": secret}, separators=(",", ":")).encode("ascii")
+    else:
+        if not hasattr(socket, "AF_UNIX"):
+            raise OSError("no credential provider")
+        conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        request = op.encode("ascii")
+    with conn:
+        conn.settimeout(25)
+        if sock_path is not None:
+            conn.connect(str(sock_path))
+        conn.sendall(request + b"\n")
+        with conn.makefile("rb") as stream:
+            line = stream.readline(65536)
+            # TCP freezes a single newline-terminated frame followed by EOF.
+            # Never accept a valid prefix of a larger or multi-frame reply.
+            if not line.endswith(b"\n") or (port is not None and stream.read(1)):
+                raise ValueError("invalid credential provider response")
+    session = json.loads(line.decode("utf-8"), object_pairs_hook=_provider_fields)
+    fields = ("base", "token", "account")
+    if (not isinstance(session, dict)
+            or (port is not None and session and set(session) != set(fields))
+            or any(not isinstance(session[k], str) for k in fields if k in session)):
+        raise ValueError("invalid credential provider response")
+    return session
+
+
 def bridge_config(home, root, key, *, allow_unconfigured=False):
+    port, secret, sock_path = _provider_endpoint(home, key)
+    private = (key, secret) if secret is not None else (key,)
+
     def read(op):
-        with socket.socket(socket.AF_UNIX) as conn:
-            conn.settimeout(25)
-            port = os.getenv("TY_PROVIDER_PORT")
-            if port and not re.fullmatch(r"[1-9][0-9]{0,4}", port):
-                raise ValueError("invalid provider port")
-            conn.connect(str(home / (f"provider-{port}.sock" if port else "provider.sock")))
-            conn.sendall((op + "\n").encode())
-            return json.loads(conn.makefile("rb").readline(65536))
+        session = _provider_read(op, port, secret, sock_path)
+        if any(value in session.get(field, "") for value in private for field in ("base", "token", "account")):
+            raise RuntimeError("separate credentials required")
+        return session
 
     try:
         session = read("current")
-    except (OSError, ValueError):
-        if allow_unconfigured:
-            return Config("", root, token_provider=lambda: None, private_values=(key,))
-        raise RuntimeError("credential provider unavailable")
-    if not isinstance(session, dict):
-        session = {}
+    except (OSError, ValueError, RecursionError):
+        if allow_unconfigured and sock_path is not None:
+            return Config("", root, token_provider=lambda: None, private_values=private)
+        raise RuntimeError("credential provider unavailable") from None
     base = session.get("base") or ""
-    token = session.get("token") or ""
-    if key in token:
-        raise ValueError("separate credentials required")
     if not base:
         if allow_unconfigured:
-            return Config("", root, token_provider=lambda: None, private_values=(key,))
+            return Config("", root, token_provider=lambda: None, private_values=private)
         raise RuntimeError("upstream not configured")
 
     def recover():
         try:
             fresh = read("refresh")
-            if (isinstance(fresh, dict) and fresh.get("base") == base and fresh.get("token")
-                    and key not in fresh["token"] and session.get("token") != fresh["token"]):
+            if (fresh.get("base") == base and fresh.get("token")
+                    and fresh.get("account", session.get("account")) == session.get("account")
+                    and session.get("token") != fresh["token"]):
                 session.update(fresh)
                 return True
-        except (KeyError, ValueError, OSError):
+        except (ValueError, OSError, RecursionError, RuntimeError):
             pass
         return False
 
     return Config(base, root, token_provider=lambda: session.get("token"), auth_recovery=recover,
-                  private_values=(key, session.get("token"), session.get("account")))
+                  private_values=(*private, session.get("token"), session.get("account")))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -257,14 +334,17 @@ class Gateway(ThreadingHTTPServer):
 
 
 def main():
-    os.umask(0o077)
+    platform.apply_private_umask()
     parser = argparse.ArgumentParser()
+    parser.add_argument("command", nargs="?", choices=("init", "start"))
     parser.add_argument("--standalone", action="store_true")
     parser.add_argument("--init", action="store_true")
     opts = parser.parse_args()
-    home = Path(os.getenv("TY_HOME", Path.home() / ".ty-gateway"))
+    if opts.command == "start" and opts.init:
+        parser.error("start cannot be combined with --init")
+    home = platform.default_gateway_home()
     key = private_key(home, create=True)
-    if opts.init:
+    if opts.init or opts.command == "init":
         return
     host = os.getenv("TY_BIND", "127.0.0.1")
     ip = ipaddress.IPv4Address(host)
@@ -281,7 +361,20 @@ def main():
             home, root, key, allow_unconfigured=command in LOCAL_COMMANDS
         )
     with Gateway((host, int(os.getenv("TY_PORT", "18761"))), key, factory) as server:
-        server.serve_forever()
+        # Raising on the main thread exits serve_forever without calling
+        # shutdown() from that same thread (which would deadlock).
+        def stop(_signum, _frame):
+            raise KeyboardInterrupt
+
+        install_handler = current_thread() is main_thread()
+        previous = signal.signal(signal.SIGTERM, stop) if install_handler else None
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            if install_handler:
+                signal.signal(signal.SIGTERM, previous)
 
 
 if __name__ == "__main__":

@@ -57,12 +57,14 @@ def changes(endpoint, req, res):
 
 
 def report(folder, contracts):
-    endpoints = {(e["method"], e["path"]): e for e in json.loads(contracts.read_text())["endpoints"]}
+    definitions = json.loads(contracts.read_text(encoding="utf-8"))["endpoints"]
+    endpoints = {(e["method"], e["path"]): e for e in definitions}
     unknown, drift = defaultdict(set), defaultdict(set)
     writes, links, seen = set(), set(), {}
     for file in sorted(folder.glob("LIVE-*-request.json"), key=lambda f: int(f.name.split("-")[1])):
-        req = json.loads(file.read_text())
-        res = json.loads(file.with_name(file.name.replace("-request", "-response")).read_text())
+        req = json.loads(file.read_text(encoding="utf-8"))
+        response_file = file.with_name(file.name.replace("-request", "-response"))
+        res = json.loads(response_file.read_text(encoding="utf-8"))
         # Group by the complete origin-relative path, including unfamiliar API namespaces.
         path = req["path"]
         if not path.startswith("/") or path.startswith("//") or "?" in path or "#" in path:
@@ -97,13 +99,17 @@ def report(folder, contracts):
             lines.append("- `" + re.sub(r"[\x00-\x1f`]", "_", name + detail) + "`")
         if not group:
             lines.append("无")
-    (folder / "capture-diff.md").write_text("\n".join(lines) + "\n", encoding="utf8")
+    with (folder / "capture-diff.md").open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write("\n".join(lines) + "\n")
     return {"unknown": len(unknown), "drift": len(drift), "writes": len(writes)}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--contracts", type=Path, default=Path("research/protocol/endpoint-contracts.yaml"))
+    parser.add_argument(
+        "--contracts", type=Path,
+        default=Path(__file__).resolve().parents[2] / "research" / "protocol" / "endpoint-contracts.yaml",
+    )
     args = parser.parse_args()
     print(json.dumps(report(args.folder, args.contracts)))
