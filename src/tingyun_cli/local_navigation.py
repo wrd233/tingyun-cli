@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
-from . import __version__
+from . import __version__, platform_compat
 from .config import Config
 from .item_catalog import (
     ItemCatalogError,
@@ -136,8 +136,8 @@ def show_run(data_root: Path, run_id: str, *, item_preview: int = 3, offset: int
                 manifest.get("requested_time_context") or manifest.get("time_context")
             ),
             "live_request_count": manifest.get("live_request_count", 0),
-            "manifest_path": str(manifest_path),
-            "coverage_path": str(coverage_path) if coverage_path else None,
+            "manifest_path": manifest_path.as_posix(),
+            "coverage_path": coverage_path.as_posix() if coverage_path else None,
         },
         "runtime_version": __version__,
         "transition_contract_version": TRANSITION_CONTRACT_VERSION,
@@ -259,10 +259,11 @@ def _recent_entry(data_root: Path, entry: Mapping[str, Any], warnings: List[Dict
         "source": _compact({"run_id": entry.get("source_run_id"), "item_ref": entry.get("source_item_ref")}),
         "action": entry.get("requested_action"),
         "live_request_count": entry.get("live_request_count", 0),
-        "manifest_path": str(actual_manifest_path),
+        "manifest_path": actual_manifest_path.as_posix(),
         "available": run_path.is_dir(),
     }
-    if indexed_manifest_path and str(indexed_manifest_path) != str(actual_manifest_path):
+    # Older Windows indexes used native separators. Both spellings identify this path.
+    if indexed_manifest_path and str(indexed_manifest_path) not in (str(actual_manifest_path), actual_manifest_path.as_posix()):
         result["index_manifest_path"] = indexed_manifest_path
         warnings.append({"reason_code": "INDEX_PATH_MISMATCH", "run_id": run_id})
     manifest_path = run_path / "manifest.json"
@@ -408,13 +409,7 @@ def _inflight_is_stale(path: Path) -> bool:
         pid = int(meta.get("pid", 0))
     except (LocalNavigationError, TypeError, ValueError):
         return True
-    if pid <= 0:
-        return True
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return True
-    return False
+    return not platform_compat.pid_is_alive(pid)
 
 
 def _parse_utc_timestamp(value: Any, *, reason_code: str) -> datetime:

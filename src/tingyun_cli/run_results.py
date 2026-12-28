@@ -207,7 +207,7 @@ def _receipt(command: str, status: str, run_id: str, manifest_path: Path, artifa
         "command": command,
         "status": status,
         "run_id": run_id,
-        "manifest_path": str(manifest_path),
+        "manifest_path": manifest_path.as_posix(),
         "artifact_summary": [
             {
                 "name": filename.removesuffix(".json"),

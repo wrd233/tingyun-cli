@@ -38,16 +38,18 @@ def test_commands_and_private_projection():
 
 
 def test_reject_insecure_key(tmp_path):
-    key = private_key(tmp_path, True)
-    assert len(key) == 64 and private_key(tmp_path) == key
-    file = tmp_path / "gateway.key"
-    file.chmod(0o644)
-    with pytest.raises(PermissionError):
-        private_key(tmp_path)
-    file.chmod(0o600)
-    file.write_text("a" * 64)
+    home = tmp_path / "private-home"
+    key = private_key(home, True)
+    assert len(key) == 64 and private_key(home) == key
+    file = home / "gateway.key"
+    if os.name != "nt":
+        file.chmod(0o644)
+        with pytest.raises(PermissionError):
+            private_key(home)
+        file.chmod(0o600)
+    file.write_text("a" * 64, encoding="utf-8")
     with pytest.raises(ValueError):
-        private_key(tmp_path)
+        private_key(home)
 
 
 def test_scrub_reflected_and_nested_credentials():
@@ -106,20 +108,22 @@ def test_dynamic_auth_transport(tmp_path, mode, monkeypatch):
                 assert result.auth_recovered and result.attempt_count == 2
             else:
                 assert calls == [old] and result.outcome == "FAILED"
-            raw = "".join(p.read_text() for p in run.path.rglob("*.json"))
+            raw = "".join(p.read_text(encoding="utf-8") for p in run.path.rglob("*.json"))
             assert old not in raw and new not in raw
         finally:
             server.shutdown()
             worker.join()
 
 
-def test_gateway_unconfigured_status_and_503_on_acquire():
+def test_gateway_unconfigured_status_and_503_on_acquire(monkeypatch):
     import http.client
     import socket
     import tempfile
     from pathlib import Path
 
-    with tempfile.TemporaryDirectory(prefix="tygw-", dir="/tmp") as td:
+    monkeypatch.delenv("TY_PROVIDER_PORT", raising=False)
+    # Keep the legacy Unix socket under its platform pathname-length limit.
+    with tempfile.TemporaryDirectory(prefix="tygw-", dir=None if os.name == "nt" else "/tmp") as td:
         base_dir = Path(td)
         home = base_dir / "h"
         runs = base_dir / "r"
@@ -158,26 +162,27 @@ def test_gateway_unconfigured_status_and_503_on_acquire():
                 assert data == {"error": "service unavailable"}
 
                 # 2) provider.sock responds with empty session (dsh running, Tingyun not configured yet).
-                sock_path = home / "provider.sock"
-                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as srv:
-                    srv.bind(str(sock_path))
-                    srv.listen(4)
+                if os.name != "nt" and hasattr(socket, "AF_UNIX"):
+                    sock_path = home / "provider.sock"
+                    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as srv:
+                        srv.bind(str(sock_path))
+                        srv.listen(4)
 
-                    def serve_once(count):
-                        for _ in range(count):
-                            conn, _ = srv.accept()
-                            with conn:
-                                conn.recv(64)
-                                conn.sendall(b"{}\n")
+                        def serve_once(count):
+                            for _ in range(count):
+                                conn, _ = srv.accept()
+                                with conn:
+                                    conn.recv(64)
+                                    conn.sendall(b"{}\n")
 
-                    t = Thread(target=serve_once, args=(2,), daemon=True)
-                    t.start()
-                    code, data = post(server.server_port, {"command": "status"})
-                    assert code == 200
-                    assert data["base_url"] == "NOT_CONFIGURED"
-                    code, data = post(server.server_port, {"command": "discover"})
-                    assert code == 503
-                    t.join(timeout=5)
+                        t = Thread(target=serve_once, args=(2,), daemon=True)
+                        t.start()
+                        code, data = post(server.server_port, {"command": "status"})
+                        assert code == 200
+                        assert data["base_url"] == "NOT_CONFIGURED"
+                        code, data = post(server.server_port, {"command": "discover"})
+                        assert code == 503
+                        t.join(timeout=5)
             finally:
                 server.shutdown()
                 worker.join()
