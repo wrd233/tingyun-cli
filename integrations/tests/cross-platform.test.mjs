@@ -394,6 +394,40 @@ test('non-Web CLI host loads without webServer and registers/disposes static sys
   assert.equal(promptDisposed, true)
 })
 
+test('packaged Desktop App host without exposed peer node_modules falls back to standard ToolDefinition', async t => {
+  const registeredTools = []
+  const registeredFlows = []
+  const prevDshBin = process.env.TY_DSH_BIN
+  const prevAuto = process.env.TY_AUTO_GATEWAY
+  const prevPort = process.env.TY_PORT
+  const desktopHost = join(temp, 'packaged-desktop-host.cjs')
+  await writeFile(desktopHost, '// bundled Desktop App host with no sibling @deepseek-ai/dsh-tools\n')
+  process.env.TY_DSH_BIN = desktopHost
+  process.env.TY_AUTO_GATEWAY = '0'
+  process.env.TY_PORT = String(await freePort())
+  t.after(() => {
+    if (prevDshBin === undefined) delete process.env.TY_DSH_BIN; else process.env.TY_DSH_BIN = prevDshBin
+    if (prevAuto === undefined) delete process.env.TY_AUTO_GATEWAY; else process.env.TY_AUTO_GATEWAY = prevAuto
+    if (prevPort === undefined) delete process.env.TY_PORT; else process.env.TY_PORT = prevPort
+  })
+  const { startHost } = await import('../dsh-plugin-tingyun/index.js')
+  const host = await startHost({
+    credentials: { readRecord: async () => undefined },
+    tools: { register: (tool) => registeredTools.push(tool) },
+    authorization: { registerFlow: (flow) => registeredFlows.push(flow) },
+  })
+  try {
+    assert.equal(registeredTools.length, 1)
+    assert.equal(registeredTools[0].name, 'tingyun_read')
+    assert.equal(registeredTools[0].parameters.type, 'object')
+    assert.deepEqual(registeredTools[0].parameters.required, ['command'])
+    assert.deepEqual(registeredTools[0].output.schema, {})
+    assert.equal(registeredFlows[0].key, 'dsh-plugin-tingyun/web')
+  } finally {
+    await host.close()
+  }
+})
+
 test('stageDistTree strips dev scripts and passes DSH official plugin-detail & plugin-market validators', async t => {
   const distDir = join(temp, 'dist-tree')
   const staged = stageDistTree(distDir)
