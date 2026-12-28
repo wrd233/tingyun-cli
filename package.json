@@ -1,0 +1,53 @@
+{
+  "name": "dsh-plugin-tingyun",
+  "version": "1.1.0",
+  "description": "Read-only Tingyun APM investigation tool, browser login capture, and cross-platform local gateway for DSH.",
+  "author": "wrd233",
+  "license": "MIT",
+  "homepage": "https://github.com/wrd233/tingyun-cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wrd233/tingyun-cli.git",
+    "directory": "integrations/dsh-plugin-tingyun"
+  },
+  "icon": "./icon.svg",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "runtime.js",
+    "client.js",
+    "proxy.js",
+    "capture.js",
+    "managed.js",
+    "prompt.js",
+    "cordis.patch.yml",
+    "platform.js",
+    "icon.svg",
+    "locale/*.json",
+    "docs/",
+    "backend/"
+  ],
+  "engines": {
+    "node": ">=22.15",
+    "dsh": ">=0.2.1-rc.2 <0.4.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

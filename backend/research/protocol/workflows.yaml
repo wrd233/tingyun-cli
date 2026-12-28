@@ -1,0 +1,1108 @@
+{
+  "runtime_integration_2026_07_10": {
+    "core_collect": {
+      "expected_logical_request_count": 3,
+      "capabilities": ["read_business_topology", "read_performance_timeseries.response", "list_request_overview_candidates"]
+    },
+    "advanced_source": {
+      "execution": "one fixed serial READ recipe per SOURCE Run",
+      "capabilities": [
+        "read_performance_timeseries.error",
+        "read_performance_timeseries.throughput",
+        "list_alarm_events",
+        "read_alarm_event_detail",
+        "read_alarm_metric_series",
+        "list_recent_requests.response",
+        "list_recent_requests.error",
+        "list_recent_requests.throughput",
+        "read_application_overview.instances",
+        "list_external_calls",
+        "list_trace_exceptions"
+      ],
+      "lineage_rule": "responseList trace lineage is scoped to response ranking and is not inherited by errorList or throughtList"
+    },
+    "local_plans": {
+      "execution": "zero HTTP and zero Run",
+      "names": ["slow_transaction", "external_dependency_timeout", "instance_anomaly", "transaction_error", "alarm_to_trace"]
+    }
+  },
+  "runtime_integration_2026_07_11_v1_1": {
+    "status": "Offline-Verified Alarm Investigation Reliability",
+    "execution": "semantic repair, exact selection, and deterministic composition are local-only",
+    "candidate_semantics": "semantic_kind plus exact wire requestType; no composite splitting",
+    "trace_target_rule": "HTTP success is insufficient; source_run_id plus source_item_ref is checked independently",
+    "composition": "explicit Investigation Manifest plus immutable Runs; zero HTTP and zero Run",
+    "excluded_access": ["WRITE", "UNKNOWN"],
+    "qualification": "does not add or promote an endpoint and does not claim DubboProvider TX,IF direct Trace proof"
+  },
+  "capture_integration_2026_07_15": {
+    "source": "private Raw Capture inspected locally; no Raw evidence committed and no Live request executed",
+    "evidence_model": ["OBSERVED", "VALUE_MATCHED", "LIVE_VERIFIED", "CROSS_RUN_VERIFIED", "UNRESOLVED"],
+    "paths": [
+      {
+        "id": "alarm_event_center_read",
+        "status": "LIVE_VERIFIED_RESEARCH_ONLY",
+        "steps": [
+          "POST /nalarm-api/query/initView",
+          "POST /nalarm-api/query/event/count",
+          "POST /nalarm-api/query/event/chartOfStatus",
+          "POST /nalarm-api/query/event/chartOfDataSource",
+          "POST /nalarm-api/query/event/pageList"
+        ],
+        "rules": ["pageList is the event-center list, not an alias of event/traceList", "bounded pagination and searchText are explicit", "no Runtime promotion in this pass"]
+      },
+      {
+        "id": "alarm_to_transaction_context",
+        "status": "VALUE_MATCHED",
+        "steps": ["list_alarm_events", "read_alarm_event_detail", "resolve_action_context", "list_transactions"],
+        "lineage": "alarm target.value and parentGroup values -> new-tab transaction URL -> action/get path and actionItemList request",
+        "rules": ["verified only for $$transaction alarm targets", "ordinary transaction-page cold start is a separate open gap", "an EMPTY actionItemList response does not invalidate the identity lineage"]
+      },
+      {
+        "id": "alarm_to_metric_series",
+        "status": "LIVE_VERIFIED",
+        "steps": ["read_alarm_event_detail", "read_alarm_metric_series"],
+        "lineage": "metrics[].metric/codeIndex + target.key + alarmEventItems + policy context -> metric/chart request",
+        "rules": ["metric semantics and units remain endpoint/sample scoped"]
+      },
+      {
+        "id": "trace_search_list_to_detail",
+        "status": "LIVE_VERIFIED",
+        "steps": ["search_trace_candidates", "get_trace_detail", "get_trace_call_tree"],
+        "lineage": "trace_current_overview content[].id -> detail.traceId; detail.actionGuid and data.id -> callTree",
+        "rules": ["this path bypasses Candidate-direct actionType resolution", "DubboProvider direct TX/IF remains unresolved"]
+      },
+      {
+        "id": "transaction_error_to_trace",
+        "status": "VALUE_MATCHED",
+        "steps": ["analyze_transaction_errors", "get_trace_detail", "get_trace_call_tree", "list_trace_exceptions", "get_trace_stack"],
+        "lineage": "exceptionStatistics content[].traceGuid -> detail.traceGuid; detail/tree identity -> exceptions and stackTraces",
+        "rules": ["aggregate lists without trace identity are discovery only", "server-side export task creation is WRITE and excluded"]
+      },
+      {
+        "id": "trace_node_exception_stack",
+        "status": "LIVE_VERIFIED",
+        "steps": ["get_trace_detail", "get_trace_call_tree", "list_trace_exceptions", "get_trace_stack"],
+        "lineage": "treeId + traceId + bizSystemId + queryTimestamp remain bound to one trace-node context",
+        "rules": ["exceptions/stackTraces are node-scoped", "no automatic node fan-out", "Runtime trace-exceptions requires an exact trace-node item"]
+      }
+    ]
+  },
+  "runtime_integration_2026_07_15_v1_2": {
+    "status": "Selective exact-node Stack promotion plus local Research and System Model foundations",
+    "promoted_capability": "get_trace_stack",
+    "runtime_surface": "ADVANCED_READ_ONLY",
+    "identity_rule": "source_run_id + source_item_ref must resolve to an exact trace_tree_node carrying treeId + traceId + bizSystemId + queryTimestamp",
+    "request_budget": 1,
+    "excluded_forms": ["plain Trace input", "treeId guessing", "automatic node fan-out", "generic endpoint execution"],
+    "withheld_capabilities": {
+      "search_trace_candidates": "verified protocol path lacks a safe Runtime Evidence seed and committed minimal search fixture",
+      "analyze_transaction_errors": "representative exception Trace identity exists, but generic error selection remains unresolved"
+    },
+    "local_foundations": ["deterministic Research View/Health/Diff", "Evidence-backed Living System Model v0 compile/validate/diff"]
+  },
+  "capabilities": [
+    {"id": "db_list", "title": "数据库组件", "verification": "VERIFIED", "uses": ["ep_post_server_api_database_componentname_list"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "db_sql_list", "title": "数据库调用动作与 SQL 排行", "verification": "VERIFIED", "uses": ["ep_post_server_api_component_database_actionlist", "ep_post_server_api_database_analysis"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "db_sql_traces", "title": "数据库动作样本", "verification": "VERIFIED", "uses": ["ep_post_server_api_component_database_actiontracelist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "db_operations", "title": "操作类型统计", "verification": "VERIFIED", "uses": ["ep_post_server_api_database_operate_analysislist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "db_errors", "title": "数据库异常", "verification": "VERIFIED", "uses": ["ep_post_server_api_component_database_errorlist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "db_connection_pool", "title": "连接池清单与趋势", "verification": "VERIFIED", "uses": ["ep_post_server_api_connection_list", "ep_post_server_api_connection_database_chart", "ep_post_server_api_connection_chart"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "deploy_hosts", "title": "部署主机", "verification": "VERIFIED", "uses": ["ep_post_server_api_config_deploy_hosts"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "host_processes", "title": "部署进程与运行指标", "verification": "VERIFIED", "uses": ["ep_post_server_api_config_deploy_processinstances", "ep_post_sys_api_host_process_getprocesspage"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "process_chart", "title": "Linux 进程图表", "verification": "VERIFIED", "uses": ["ep_post_sys_api_host_linux_druid_processcpu", "ep_post_sys_api_host_linux_druid_processmemory", "ep_post_sys_api_host_linux_druid_processmemoryratio", "ep_post_sys_api_host_linux_druid_processdiskio", "ep_post_sys_api_host_linux_druid_processopenfile", "ep_post_sys_api_host_linux_druid_processopenfileratio", "ep_post_sys_api_host_linux_druid_processswap", "ep_post_sys_api_host_linux_druid_processnum", "ep_post_sys_api_host_linux_druid_processmajorpagefault"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "global_topo", "title": "横向与纵向拓扑", "verification": "VERIFIED", "uses": ["ep_post_nalarm_api_topo_cross", "ep_post_nalarm_api_topo_vertical"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "global_problems", "title": "平台问题请求与失败观测（仅验证业务码 1005）", "verification": "VERIFIED", "uses": ["ep_post_nalarm_api_problem_list"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "app_settings", "title": "应用采样和异常栈配置", "verification": "VERIFIED", "uses": ["ep_post_server_api_data_business_queryapplicationsetting"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "log_overview", "title": "应用日志概览（仅验证空列表）", "verification": "VERIFIED", "uses": ["ep_post_sys_api_log_getlogcontentoverviewlist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
+    {"id": "app_components", "title": "应用组件清单", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A27/47/68 · one identity-bound POST READ"},
+    {"id": "app_callers", "title": "应用上游", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A15 · one identity-bound POST READ"},
+    {"id": "app_callees", "title": "应用下游", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A13 · one identity-bound POST READ"},
+    {"id": "app_problems", "title": "平台疑似问题", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A8 · one identity-bound POST READ"},
+    {"id": "app_problem_detail", "title": "平台疑似问题详情（仅观察到空列表）", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A28/48/67 · one identity-bound POST READ"},
+    {"id": "error_impact_detail", "title": "错误影响分布", "uses": ["ep_post_server_api_error_smart_errorandexception_detail"], "verification": "VERIFIED", "semantic": "B203/230/256 · one identity-bound POST READ"},
+    {"id": "error_messages", "title": "异常消息", "uses": ["ep_post_server_api_error_smart_exceptionmessages_list"], "verification": "VERIFIED", "semantic": "B206 · one identity-bound POST READ"},
+    {"id": "error_trend", "title": "异常次数趋势", "uses": ["ep_post_server_api_error_smart_exceptiontrend_chart"], "verification": "VERIFIED", "semantic": "B204 · one identity-bound POST READ"},
+    {"id": "external_response_chart", "title": "外调响应与吞吐", "uses": ["ep_post_server_api_application_ext_charts_response_throught"], "verification": "VERIFIED", "semantic": "A72 · one identity-bound POST READ"},
+    {"id": "external_time_percentage", "title": "外调耗时占比", "uses": ["ep_post_server_api_component_chart_time_consuming_percentage"], "verification": "VERIFIED", "semantic": "A74 · one identity-bound POST READ"},
+    {"id": "interface_list", "title": "服务接口清单", "uses": ["ep_post_server_api_webaction_list_interfacelist"], "verification": "VERIFIED", "semantic": "A100 · one identity-bound POST READ"},
+    {"id": "action_decompose", "title": "事务或接口组件分解", "uses": ["ep_post_server_api_component_performancedecompose_list"], "verification": "VERIFIED", "semantic": "A106 · one identity-bound POST READ"},
+    {"id": "action_response_quantile", "title": "响应分位序列", "uses": ["ep_post_server_api_webaction_charts_response_quantlie"], "verification": "VERIFIED", "semantic": "A107 · one identity-bound POST READ"},
+    {"id": "biz_overview", "title": "业务系统总览", "uses": ["ep_post_server_api_application_business_overview_by_bizsystemid"], "verification": "VERIFIED", "semantic": "B28 · one identity-bound POST READ"},
+    {"id": "app_events", "title": "应用事件", "uses": ["ep_post_server_api_graph_event"], "verification": "VERIFIED", "semantic": "A19/39 · one identity-bound POST READ"},
+    {
+      "id": "list_business_systems",
+      "title": "业务系统发现",
+      "inputs": [
+        "time_context optional for observed topology follow-up"
+      ],
+      "outputs": [
+        "business_system_id candidates",
+        "business system display metadata"
+      ],
+      "uses": [
+        "ep_post_server_api_application_business_list",
+        "ep_post_server_api_data_business_querybizsystem",
+        "ep_get_server_api_data_business_getbusinesstree"
+      ],
+      "semantic": "枚举业务系统和业务系统树；结构资源目标是可完整枚举，但实际分页结束条件需按 endpoint contract 逐项审计。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_business_topology",
+      "title": "业务系统拓扑读取",
+      "inputs": [
+        "bizSystemId",
+        "time_context"
+      ],
+      "outputs": [
+        "structural nodes",
+        "time-windowed runtime edges",
+        "edge metrics: response, throught, error"
+      ],
+      "uses": [
+        "ep_post_server_api_graph_querybizsystengraph",
+        "ep_post_server_api_graph_querybizdetailgraph",
+        "ep_post_server_api_graph_querygraphhealth",
+        "ep_get_server_api_data_business_appendsubbusinessapplist"
+      ],
+      "semantic": "区分业务系统结构关系与运行调用边；调用边必须保留 time_context。live run 20260707-0400-micro-shape-scope-validation 确认 queryBizDetailGraph 的可执行形态由适配层注入 mergeGraph=\"1\" 与 cascadingDisplay=\"1\" 字符串值；这些字段不是用户能力输入。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_application_overview",
+      "title": "应用概览与实例",
+      "inputs": [
+        "bizSystemId",
+        "applicationId",
+        "time_context"
+      ],
+      "outputs": [
+        "application overview metrics",
+        "instance list",
+        "health/simple trace summary"
+      ],
+      "uses": [
+        "ep_post_server_api_graph_information",
+        "ep_post_server_api_graph_application_receive",
+        "ep_post_server_api_application_app_list",
+        "ep_post_server_api_application_app_list_score",
+        "ep_post_server_api_health_simpletrace"
+      ],
+      "semantic": "应用级元数据、实例和健康摘要能力。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_performance_timeseries",
+      "title": "性能时间序列",
+      "inputs": [
+        "bizSystemId/applicationId/actionId as applicable",
+        "endTime",
+        "timePeriod"
+      ],
+      "outputs": [
+        "business-system response time series",
+        "business-system response percentile series: P50, P80, P95, P99",
+        "throughput",
+        "error rate",
+        "apdex series"
+      ],
+      "uses": [
+        "ep_post_server_api_application_charts_response",
+        "ep_post_server_api_application_charts_throught",
+        "ep_post_server_api_application_charts_error",
+        "ep_post_server_api_application_charts_apdex",
+        "ep_post_server_api_webaction_charts_response_quantlie",
+        "ep_post_server_api_webaction_charts_throught",
+        "ep_post_server_api_webaction_charts_error"
+      ],
+      "semantic": "每个 metric 需保留 scope/semantic/aggregation/unit/time_context/shape，不跨 endpoint 合并统计口径。live run 20260707-0400-micro-shape-scope-validation 确认 application/charts/response 在 business-system scope 下使用 businessType=\"BIZ_SYSTEM\" 可返回响应时间、P50、P80、P95、P99 五组 ms series；该结论不外推到省略 businessType、application scope 或其他 chart endpoint。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "list_request_overview_candidates",
+      "title": "request_overview Candidate Dataset 读取",
+      "inputs": [
+        "bizSystemId from discovered business system",
+        "single explicit time_context",
+        "request_overview JSON request shape"
+      ],
+      "outputs": [
+        "candidate dataset rows",
+        "actionId/applicationId/systemId wire identity",
+        "response/P50/P75/P95/P99/throughput/count/error_rate_percent/slow/exception metrics",
+        "row_count and conservative completeness boundary"
+      ],
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "semantic": "POST /server-api/graph/query/overview?request_overview 是 v1 Primary Stable Candidate Source。真实 Session 中多组同 scope/time List API 与 Export 对照候选集合和行数高度一致；List API 额外保留 actionId/applicationId 等继续调查身份。errorRate 的 normalized runtime 单位是 percent。返回恰好 1000 行只证明观察到边界，不证明 FULL。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "list_recent_requests",
+      "title": "近期 Action / 请求摘要排名",
+      "inputs": [
+        "bizSystemId",
+        "time_context",
+        "ranking dimension from response/throughput/error lists"
+      ],
+      "outputs": [
+        "ranked action/request summary items",
+        "request count / response / throughput / error list envelopes",
+        "topN overview when returned",
+        "action_id from responseList content[] for direct get_trace_detail entry"
+      ],
+      "uses": [
+        "ep_post_server_api_webaction_list_responselist",
+        "ep_post_server_api_webaction_list_throughtlist",
+        "ep_post_server_api_webaction_list_errorlist"
+      ],
+      "semantic": "responseList.content[] 表达窗口内 Action / Request Ranking Summary，而不是单次 request instance；其中 actionId 已 live-verified 可进入 get_trace_detail 并解析到具体 Trace。responseList 只通过正式 Advanced Source response-ranking recipe 进入，不属于 Core。throughtList/errorList 只保留统计清单能力，不能自动继承该 trace 血缘。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "list_transactions",
+      "title": "事务列表",
+      "inputs": [
+        "bizSystemId",
+        "applicationId",
+        "actionId/actionType when scoped",
+        "time_context",
+        "pagination if provided by endpoint contract"
+      ],
+      "outputs": [
+        "transaction/action item summaries",
+        "actionId/actionType/application scoped runtime statistics"
+      ],
+      "uses": [
+        "ep_post_server_api_webaction_list_actionitemlist",
+        "ep_post_server_api_webaction_list_actionlist"
+      ],
+      "semantic": "事务/action item 清单与通用近期统计清单分开。2026-07-15 Capture 对 $$transaction 告警入口证明了 target.value -> 页面 actionId -> action/get path -> actionItemList.actionId 的精确同值链，但该次 actionItemList 返回 EMPTY；普通事务页面冷启动仍无已证明 actionId 来源。actionList 目前为 documented-only，因此整体能力不升级为完全 VERIFIED。",
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "id": "list_service_interfaces",
+      "title": "服务接口列表",
+      "inputs": [
+        "applicationId or webaction application context",
+        "time_context",
+        "pagination when observed or documented"
+      ],
+      "outputs": [
+        "service interface summaries",
+        "interface list / mini-list records when available"
+      ],
+      "uses": [
+        "ep_post_server_api_webaction_app_interface",
+        "ep_post_server_api_webaction_list_interfacelist",
+        "ep_post_server_api_webaction_list_interfaceminilist"
+      ],
+      "semantic": "服务接口使用独立 endpoint 族；当前主要来自官方文档，不能被事务列表替代或误标为真实 Session 完整证明。",
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "id": "list_external_calls",
+      "title": "外部调用列表",
+      "inputs": [
+        "bizSystemId",
+        "applicationId/action context when scoped",
+        "time_context",
+        "direction up/down",
+        "pagination when provided"
+      ],
+      "outputs": [
+        "external URI summaries",
+        "upstream/downstream external call lists"
+      ],
+      "uses": [
+        "ep_post_server_api_application_ext_urilist",
+        "ep_post_server_api_topo_line_external_uplist",
+        "ep_post_server_api_topo_line_external_downlist"
+      ],
+      "semantic": "外部调用有独立 application ext URI 与 topo line up/down 列表，不与事务或组件操作合并。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "list_component_operations",
+      "title": "组件操作列表",
+      "inputs": [
+        "bizSystemId/application/component context",
+        "component type: database / NoSQL / MQ",
+        "time_context",
+        "pagination when provided"
+      ],
+      "outputs": [
+        "database action summaries",
+        "NoSQL component names / graph candidates",
+        "MQ application or consume-product records when available"
+      ],
+      "uses": [
+        "ep_post_server_api_component_database_actionlist",
+        "ep_post_server_api_nosql_componentname_list",
+        "ep_post_server_api_mq_mqapplication_list",
+        "ep_post_server_api_mq_consume_product"
+      ],
+      "semantic": "数据库、NoSQL、MQ 共享组件操作抽象，但证据深度不均；不得把 NoSQL 真实字段套用到 MQ。",
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "id": "list_alarm_events",
+      "title": "告警事件入口",
+      "inputs": [
+        "pageNumber",
+        "pageSize",
+        "timePeriod",
+        "endTime",
+        "eventType",
+        "frequent",
+        "optional ids and idsMode for event-id filtering"
+      ],
+      "outputs": [
+        "alarm event traces",
+        "target labels",
+        "policy and agreement IDs",
+        "parentGroup key/value array for application and business-system identity"
+      ],
+      "uses": [
+        "ep_post_nalarm_api_event_tracelist",
+        "ep_post_nalarm_api_event_trace_countstate",
+        "ep_post_nalarm_api_event_trace_triggerchartstate"
+      ],
+      "semantic": "event/traceList 提供 eventTraceId、target 与 parentGroup 等进入运行对象的候选 ID；ids/idsMode 是已观察到的事件 ID 筛选变体。独立的 query/event/pageList 属于告警事件中心研究入口，不能与 traceList 当作别名。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_alarm_event_detail",
+      "title": "告警详情读取",
+      "inputs": [
+        "event id",
+        "time_context"
+      ],
+      "outputs": [
+        "alarm target",
+        "parent application/business system",
+        "metric options from metrics[]",
+        "actionId only when target.key is $$transaction and downstream consumption is value-matched"
+      ],
+      "uses": [
+        "ep_post_nalarm_api_event_trace",
+        "ep_post_nalarm_api_event_metric_chart"
+      ],
+      "semantic": "详情响应中的 parentGroup 是 key/value 数组，metrics 是可多项数组。2026-07-15 Capture 仅对 $$transaction target 证明 target.value 被页面 URL、action/get 与 actionItemList 精确消费为 actionId；不得推广到其他 targetType。metric/chart 精确消费 metrics[].metric/codeIndex、target.key、完整 alarmEventItems 与策略上下文。event/read 是已读状态 WRITE，不属于本读取能力且禁止 Runtime 执行。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "resolve_action_context",
+      "title": "Action / Runtime 对象身份解析",
+      "inputs": [
+        "observed actionId from deep link or alarm/runtime context",
+        "optional bizSystemId/applicationId from page URL or parentGroup"
+      ],
+      "outputs": [
+        "action id/name/alias",
+        "applicationId binding",
+        "runtime action context for metrics or trace navigation"
+      ],
+      "uses": [
+        "ep_get_server_api_action_get_actionid",
+        "ep_get_server_api_action_alias_actionid",
+        "ep_get_server_api_setting_action_is_followed_actionid",
+        "ep_get_server_api_action_get_12489",
+        "ep_get_server_api_action_alias_12489",
+        "ep_get_server_api_action_get_13354",
+        "ep_get_server_api_action_alias_13354",
+        "ep_get_server_api_action_get_13458",
+        "ep_get_server_api_action_alias_13458",
+        "ep_get_server_api_action_get_13514",
+        "ep_get_server_api_action_alias_13514"
+      ],
+      "semantic": "只表达已观察 action/get 与 action/alias 实例把 deep link、alarm 或页面 actionId 解析为运行对象上下文。$$transaction 告警入口已达到 VALUE_MATCHED；普通事务页面入口仍是 PARTIAL。它对 action name/alias/application binding 仍有独立价值，但不是 response ranking 或 trace-list -> trace/detail 的必需桥梁。",
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "id": "search_trace_candidates",
+      "title": "链路追踪搜索与精确 Trace Candidate 列表",
+      "inputs": [
+        "bounded suggestion key/value filters",
+        "labels/type",
+        "time_context",
+        "bounded overview pagination/filter context"
+      ],
+      "outputs": [
+        "suggestion key/suggestId/type/value",
+        "trace candidate id and traceGuid",
+        "actionGuid/actionId/actionType/actionName",
+        "bizSystemId/applicationId/instanceId",
+        "response time/error/status fields"
+      ],
+      "uses": [
+        "ep_post_server_api_graph_suggestions",
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "semantic": "trace_current_overview.content[].id 被 Trace Detail 请求精确消费为 traceId；traceGuid 是独立字段，不能互换。该路径提供有界只读 candidate dataset，并绕过 Candidate-direct actionType resolver；v1.3 仅开放 trace-search 的固定 overview 查询，使用列表 actionGuid、id 与 timestamp 续接 callTree，不开放通用 suggestions。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "analyze_transaction_errors",
+      "title": "事务错误/异常聚合与代表样本",
+      "inputs": [
+        "bizSystemId/application/action context",
+        "time_context",
+        "bounded pagination and selected error/exception identity"
+      ],
+      "outputs": [
+        "error/exception aggregate records",
+        "representative exception statistics",
+        "traceGuid/actionGuid/action/application/business-system/instance identity when returned"
+      ],
+      "uses": [
+        "ep_post_server_api_error_smart_errorandexception_list",
+        "ep_post_server_api_error_smart_errorandexception_detail",
+        "ep_post_server_api_error_smart_exceptionmessages_list",
+        "ep_post_server_api_error_smart_exceptionstatistics_list"
+      ],
+      "semantic": "聚合 list/detail 只用于发现；只有 exceptionStatistics.content[] 在本次 Capture 中提供并精确衔接 Trace Detail 的 traceGuid 等身份。创建导出任务是 WRITE，明确排除在本能力之外。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "get_trace_detail",
+      "title": "Trace Detail 读取",
+      "inputs": [
+        "bizSystemId",
+        "applicationId when present in observed trace context",
+        "actionType",
+        "action_id from list_recent_requests responseList content[] (live-verified observed request shape)",
+        "action_id from v1 request_overview Candidate with verified actionType mapping",
+        "traceId from trace_current_overview content[].id",
+        "traceGuid or actionGuid",
+        "queryTimestamp when required",
+        "time_context"
+      ],
+      "outputs": [
+        "trace summary",
+        "actionGuid",
+        "traceId",
+        "instanceId",
+        "duration",
+        "headers/data field inventory",
+        "timeline",
+        "trace-local topology",
+        "serviceFlow/requestServiceFlow evidence",
+        "embedded exceptions and embedded stack when present",
+        "actionGuid for get_trace_call_tree",
+        "traceId from response data.id for get_trace_call_tree"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_detail"
+      ],
+      "semantic": "已验证入口包括 v1 request_overview Candidate actionId + verified actionType mapping、list_recent_requests.responseList content[].actionId、trace_current_overview.content[].id 作为 traceId，以及既有 traceGuid identity。v1 runtime 只编码 WEB->WEB、TX->TX、BG->BG、TX,IF->TX；未知 composite withheld。trace-list 路径绕过 direct actionType resolver，不能用来关闭 DubboProvider TX,IF direct resolver gap。detail 输出 actionGuid、response data.id(traceId) 与 timestamp；callTree 再输出 treeNode[].id，二者组合形成节点级 exception/stack 身份。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "get_trace_call_tree",
+      "title": "Trace Call Tree 读取",
+      "inputs": [
+        "traceId from get_trace_detail response data.id",
+        "actionGuid from get_trace_detail response actionGuid",
+        "bizSystemId",
+        "applicationId when present in the observed trace context",
+        "queryTimestamp/time_context from detail or page context"
+      ],
+      "outputs": [
+        "call tree nodes",
+        "nodeMap/actions/applications/bizSystems/instances dictionaries"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_calltree"
+      ],
+      "semantic": "callTree 请求已 live-verified 精确消费 get_trace_detail.response.actionGuid 和 get_trace_detail.response.data.id(traceId)；其他页面上下文字段只按 endpoint contract 中已观察 presence 使用。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "list_trace_exceptions",
+      "title": "Trace Exception 列表",
+      "inputs": [
+        "treeId from exact get_trace_call_tree treeNode[].id",
+        "traceId from get_trace_detail data.id",
+        "bizSystemId",
+        "queryTimestamp from detail/call-tree context",
+        "time_context and lang"
+      ],
+      "outputs": [
+        "exception records",
+        "HTTP/error code evidence when returned"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_detail_exceptions"
+      ],
+      "semantic": "异常列表是 node-scoped supplement：请求精确使用 treeId、traceId、bizSystemId、queryTimestamp、time context 与 lang；不使用 applicationId/actionGuid/actionType 替代节点身份。两个独立 Capture 路径均得到非空 exception item 与非空内嵌 stack。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "get_trace_stack",
+      "title": "Trace Stack 读取",
+      "inputs": [
+        "same treeId and traceId as the selected exception node",
+        "bizSystemId",
+        "queryTimestamp",
+        "time_context and lang"
+      ],
+      "outputs": [
+        "stack trace envelope",
+        "stack frames when non-empty evidence exists"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_detail_stacktraces"
+      ],
+      "semantic": "2026-07-15 Capture 对与 exception 相同的 treeId + traceId 上下文得到非空 string frame 列表；不能从 exception message 构造 stack，也不能把一次节点成功推广为自动遍历所有节点。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "get_trace_agent_context",
+      "title": "Trace Agent Context 读取",
+      "inputs": [
+        "trace/detail context",
+        "instanceId/action context when required"
+      ],
+      "outputs": [
+        "agent version/context envelope",
+        "instance or agent candidate metadata"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_detail_queryagentversioninfo"
+      ],
+      "semantic": "用于补充 instance/agent 版本候选字段；不足以证明完整主机/进程/Agent 拓扑。",
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "id": "search_trace_logs",
+      "title": "Trace 日志搜索",
+      "inputs": [
+        "applicationId",
+        "traceId",
+        "startTime",
+        "endTime",
+        "pagination"
+      ],
+      "outputs": [
+        "log trace page result"
+      ],
+      "uses": [
+        "ep_post_server_api_data_logtrace_searchlogtrace"
+      ],
+      "semantic": "可证明 envelope 和空结果；本批证据未证明非空日志 item 字段。",
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "id": "manage_business_settings",
+      "title": "配置管理读写闭环证据",
+      "inputs": [
+        "bizSystemId or global setting id",
+        "setting payload"
+      ],
+      "outputs": [
+        "read setting",
+        "write response",
+        "readback candidate"
+      ],
+      "uses": [
+        "ep_post_server_api_data_business_querybizsystemsetting",
+        "ep_post_server_api_data_business_updatebizsystemsetting",
+        "ep_post_server_api_data_business_queryglobalsetting",
+        "ep_post_server_api_data_business_updateglobalsetting"
+      ],
+      "semantic": "保存真实观察到的配置写请求与前置读取；不实现执行器，不做 live write。",
+      "verification": "PARTIALLY_VERIFIED"
+    },
+    {
+      "id": "manage_alarm_rules",
+      "title": "告警规则 CRUD 证据",
+      "inputs": [
+        "policyId",
+        "policy payload",
+        "target filters"
+      ],
+      "outputs": [
+        "page list",
+        "init data",
+        "save/enable/disable/delete responses"
+      ],
+      "uses": [
+        "ep_post_nalarm_api_config_setting_pagelist",
+        "ep_post_nalarm_api_config_setting_initview",
+        "ep_post_nalarm_api_config_setting_save",
+        "ep_post_nalarm_api_config_setting_enable",
+        "ep_post_nalarm_api_config_setting_disable",
+        "ep_post_nalarm_api_config_setting_delete"
+      ],
+      "semantic": "真实 Session 观察到告警规则 CRUD；payload/ID/回读证据进入 endpoint contracts，执行安全框架留到未来。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "manage_anomaly_detection_policy",
+      "title": "异常检测策略更新证据",
+      "inputs": [
+        "targetType/hostType/code/value filters",
+        "alarmPolicyList"
+      ],
+      "outputs": [
+        "template policies",
+        "update result"
+      ],
+      "uses": [
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_100",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_200",
+        "ep_post_nalarm_api_config_setting_update_policys"
+      ],
+      "semantic": "真实观察到读取、修改、回读/恢复候选链路；不做回放验收。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "normalize_candidate_semantics",
+      "title": "Candidate 语义与 actionType 解析",
+      "inputs": ["Candidate Evidence Envelope", "semantic_kind", "wire requestType"],
+      "outputs": ["conservative semantic kind", "resolved or unresolved Trace action type", "strict available_actions"],
+      "uses": [],
+      "semantic": "Web、Background、DubboProvider 与 Unknown 保守分类；Web TX,IF 可解析为 TX，DubboProvider TX,IF 在直接 Live proof 前保持 UNRESOLVED_TRACE_ACTION_TYPE。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "match_investigation_candidate",
+      "title": "历史 Candidate 确定性匹配",
+      "inputs": ["exact Collect Run", "Candidate item_ref/name/application/route/requestType constraints"],
+      "outputs": ["EXACT/STRONG/WEAK/NOT_FOUND", "match basis", "execution eligibility"],
+      "uses": [],
+      "semantic": "名称只用于发现；执行身份始终是 exact collect_run_id + item_ref。WEAK 不可自动执行。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "assess_trace_sample",
+      "title": "Trace 样本与聚合指标分离评估",
+      "inputs": ["Candidate aggregate", "target-correct Trace", "optional alarm metric"],
+      "outputs": ["duration position", "ABNORMAL_ALIGNED/NORMAL_CONTRAST/UNKNOWN", "counter-signals"],
+      "uses": [],
+      "semantic": "样本不代表聚合；正常 Trace 与异常 Candidate 可同时保留，不输出根因。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "compile_investigation_evidence",
+      "title": "确定性 Evidence Composition",
+      "inputs": ["Investigation Manifest v1", "immutable Runs"],
+      "outputs": ["source of truth", "Evidence Map", "coverage", "validation", "report readiness", "deep extractions"],
+      "uses": [],
+      "semantic": "验证 Window、Item、Incident、Trace、Call Tree、Source 与 Raw 血缘；只传播已验证 URL；相同输入 byte-stable；不生成报告。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "validate_compiled_evidence",
+      "title": "编译证据验证",
+      "inputs": ["compiled evidence directory"],
+      "outputs": ["PASS or FAIL", "deterministic issue list"],
+      "uses": [],
+      "semantic": "校验核心输出、hash、source-of-truth counts 与非空 Evidence Map；0 HTTP、0 Run。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_jvm_chart",
+      "title": "实例 JVM 图表",
+      "inputs": ["bizSystemId", "applicationId", "instanceId", "chart (heap|gc|threads|session)", "time_context"],
+      "outputs": ["platform chart key", "series name", "time points", "deterministic min/max/avg/point_count summary"],
+      "uses": ["ep_post_server_api_instance_jvm_chart"],
+      "semantic": "Capture 2026-07-05 观察到 Heap Used/Committed/Max、Threads Count、GC Count,Time、Session 四类请求；GC 请求不带 metricCategory，Threads 带 NULL。只挂载精确 instance item，禁止按名称猜实例。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_application_info",
+      "title": "应用元信息",
+      "inputs": ["applicationId"],
+      "outputs": ["language", "technology", "techDesc", "bizSystemName", "applicationName"],
+      "uses": ["ep_post_server_api_graph_information"],
+      "semantic": "graph/information?metric=application_info 稳定返回应用语言/技术栈/展示名；56 次观察、响应结构一致。不把该接口当实例列表。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_agent_version",
+      "title": "实例探针版本",
+      "inputs": ["instanceId"],
+      "outputs": ["agentVersion", "oneAgentVersion", "stackSnapshotEnabled", "os", "hostIp", "hostName", "idc", "instanceName"],
+      "uses": ["ep_post_server_api_action_trace_detail_queryagentversioninfo"],
+      "semantic": "queryAgentVersionInfo 以 instanceId 单参数返回 Java Agent / OneAgent 版本与运行环境；56 次观察、5 个 session，字段稳定。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_instance_cpu_chart",
+      "title": "实例 CPU 图表",
+      "inputs": ["bizSystemId", "applicationId", "instanceId", "time_context"],
+      "outputs": ["CPU使用率 series", "time points", "deterministic min/max/avg/point_count summary"],
+      "uses": ["ep_post_server_api_instance_cpu_chart"],
+      "semantic": "instance/cpu/chart 与 jvm-chart 同身份形状，name 固定为平台内部标识 Tyapm3ad6e1fc；单位 %。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_health_windows",
+      "title": "应用健康状态窗口",
+      "inputs": ["bizSystemId", "applicationId", "time_context"],
+      "outputs": ["begin/end/actualBeginTime", "eventLevel", "eventType", "event_level_counts"],
+      "uses": ["ep_post_server_api_health_simpletrace"],
+      "semantic": "health/simpleTrace 返回健康状态时间窗口而非代表性 Trace；代表性 Trace 入口仍由 recent-requests + investigate 承担。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_trace_sql",
+      "title": "Trace 节点 SQL 读取",
+      "inputs": ["treeId", "traceId", "bizSystemId", "queryTimestamp", "time_context"],
+      "outputs": ["sql text with platform parameter placeholders"],
+      "uses": ["ep_post_server_api_action_trace_detail_tracesqlinfo"],
+      "semantic": "traceSqlInfo 仅接受 exact trace_tree_node；观察响应只含 data.sql，不含耗时与数据源字段；参数以 ? 占位。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_trace_snapshot",
+      "title": "Trace 快照上下文",
+      "inputs": ["traceId", "bizSystemId", "optional queryTimestamp", "time_context"],
+      "outputs": ["真实 URL", "action/application/instance", "responseTime/duration/exclusiveTime", "thread 与 async span", "errorNames", "params"],
+      "uses": ["ep_post_server_api_action_trace_detail_snapshottimeinfo"],
+      "semantic": "snapshotTimeInfo 提供 Trace 的请求上下文与真实 URL（一等证据）；不是 JVM 快照。字段 tranceId 为平台原始命名。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_alarm_rules",
+      "title": "告警规则清单",
+      "inputs": [],
+      "outputs": ["rule id/name/product", "target parent and target type", "duration/waitTime", "metrics", "status"],
+      "uses": ["ep_post_nalarm_api_config_setting_pagelist"],
+      "semantic": "pageList 一次返回全部非模板告警规则；pageSize=100 单请求覆盖（实测 80 条）。不含阈值/通知人明细。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_alarm_config_catalog",
+      "title": "告警可配目标目录",
+      "inputs": [],
+      "outputs": ["targetCode", "groupCode/groupName per target", "product"],
+      "uses": ["ep_post_nalarm_api_config_setting_initview"],
+      "semantic": "initView 返回全部可监控目标类型及其分组维度（版本/实例/城市/运营商/VIP 等）。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_request_info",
+      "title": "事务上下文信息",
+      "inputs": ["applicationId", "actionId", "requestType", "time_context"],
+      "outputs": ["actionName", "actionDisplayName", "bizSystemName", "labelDtoList"],
+      "uses": ["ep_post_server_api_graph_information"],
+      "semantic": "graph/information 的 request_info 变体（查询参数 request_info）返回事务级上下文；与 application_info 同端点不同变体。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_action_chart",
+      "title": "事务图表",
+      "inputs": ["applicationId", "actionId", "requestType", "chart variant", "time_context"],
+      "outputs": ["series", "points", "min/max/avg summary"],
+      "uses": ["ep_post_server_api_graph_query_diagram"],
+      "semantic": "query/diagram 的 request_trace_type/response_time_breakdown/throughput_diagram 变体（9 个协议变体中的 3 个已证明）；response_time_breakdown 提供响应时间构成。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_apdex_series",
+      "title": "业务系统 Apdex 序列",
+      "inputs": ["bizSystemId", "time_context"],
+      "outputs": ["Apdex series", "min/max/avg summary"],
+      "uses": ["ep_post_server_api_application_charts_apdex"],
+      "semantic": "application/charts/apdex 与 response/error/throught 同形状，补全性能系列。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_external_traces",
+      "title": "外部组件 Trace 列表",
+      "inputs": ["bizSystemId", "applicationId", "componentType", "componentSubtype", "componentName", "optional opName", "time_context"],
+      "outputs": ["external trace rows", "instanceId", "actionType", "timestamp"],
+      "uses": ["ep_post_server_api_external_trace"],
+      "semantic": "External/trace 按外部组件列出调用 Trace，衔接 external-calls 与 investigate。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_error_smart_actions",
+      "title": "智能错误-事务列表",
+      "inputs": ["bizSystemId", "optional bizSystemName/applicationId", "time_context"],
+      "outputs": ["action error aggregates", "count/errorCount/slowCount"],
+      "uses": ["ep_post_server_api_error_smart_action_list"],
+      "semantic": "error/smart/action/list 提供错误事务聚合（错误率/慢调用计数），是错误聚合→Trace 的桥。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_error_smart_exceptions",
+      "title": "智能错误-异常聚合",
+      "inputs": ["bizSystemId", "optional bizSystemName/applicationId", "time_context"],
+      "outputs": ["error/exception aggregates", "traceCount", "begin/end time"],
+      "uses": ["ep_post_server_api_error_smart_errorandexception_list"],
+      "semantic": "error/smart/errorAndException/list 提供错误与异常聚合窗口（traceCount/userCount）。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_apm_profiles",
+      "title": "内存/CPU 分析配置",
+      "inputs": [],
+      "outputs": ["profile settings object"],
+      "uses": ["ep_post_server_api_apm_profile_search"],
+      "semantic": "apm/profile/search 返回内存/CPU 分析入口的当前配置；不启动任何分析。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_instance_agent_check",
+      "title": "实例探针在位检查",
+      "inputs": ["applicationId"],
+      "outputs": ["agent_present boolean"],
+      "uses": ["ep_post_server_api_data_instance_istingyunagent"],
+      "semantic": "isTingYunAgent 按 applicationId 返回探针在位状态（message true/false）。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_health_level_statistics",
+      "title": "健康等级统计",
+      "inputs": ["bizSystemId", "time_context"],
+      "outputs": ["bizSystem/application/instance normal/warn/criteria counts"],
+      "uses": ["ep_post_server_api_health_healthlevelstatistics"],
+      "semantic": "healthLevelStatistics 汇总业务系统/应用/实例的健康等级计数，补 health-windows。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_alarm_summary",
+      "title": "告警态势统计",
+      "inputs": ["chart (trigger|count)", "time_context", "event_type"],
+      "outputs": ["trigger series or status counts 1/2/3"],
+      "uses": ["ep_post_nalarm_api_event_trace_triggerchartstate", "ep_post_nalarm_api_event_trace_countstate"],
+      "semantic": "triggerChartState/countState 提供告警触发趋势与按状态计数。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_trace_logs",
+      "title": "Trace 关联日志",
+      "inputs": ["traceId", "optional applicationId", "time_context"],
+      "outputs": ["log rows with timestamp and content"],
+      "uses": ["ep_post_server_api_data_logtrace_searchlogtrace"],
+      "semantic": "searchLogTrace 按 traceId 检索关联应用日志；内容为原始日志行，敏感信息按证据策略处理。",
+      "verification": "VERIFIED"
+    },
+    {
+      "id": "read_error_traces",
+      "title": "错误 Trace 列表读取",
+      "inputs": ["bizSystemId", "applicationId", "errorName", "time_context"],
+      "outputs": ["error trace rows", "traceGuid", "timestampTrace", "actionId", "instanceId", "error_url"],
+      "uses": ["ep_post_server_api_errortrace"],
+      "semantic": "errorTrace 按错误签名（errorName）列出具体错误 Trace；traceGuid+timestampTrace 是定位 Trace Detail 的精确入口。",
+      "verification": "VERIFIED"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "scan_business_system",
+      "title": "确定性业务系统扫描",
+      "verification": "PARTIALLY_VERIFIED",
+      "inputs": [
+        "business system starting context",
+        "single explicit time_context"
+      ],
+      "steps": [
+        {
+          "capability": "list_business_systems",
+          "required": true
+        },
+        {
+          "capability": "read_business_topology",
+          "required": true
+        },
+        {
+          "capability": "read_application_overview",
+          "required": true
+        },
+        {
+          "capability": "read_performance_timeseries",
+          "required": true
+        },
+        {
+          "capability": "list_request_overview_candidates",
+          "required": true
+        },
+        {
+          "capability": "list_recent_requests",
+          "required": true
+        },
+        {
+          "capability": "list_transactions",
+          "required": false
+        },
+        {
+          "capability": "list_service_interfaces",
+          "required": false
+        },
+        {
+          "capability": "list_external_calls",
+          "required": true
+        },
+        {
+          "capability": "list_component_operations",
+          "required": false
+        }
+      ],
+      "rules": [
+        "只在已获得 application_id 时读取应用能力",
+        "只在分页响应提供下一页或 total/page 条件时继续翻页",
+        "发现真实 dependency type 才读取对应 dependency 能力",
+        "服务接口和组件操作作为可选扩展读取；未验证能力只记录 gap，不补链路",
+        "list_transactions/actionItemList 仅在已有验证来源的 actionId 时执行；$$transaction 告警入口已有 VALUE_MATCHED 来源，普通事务页面冷启动仍跳过并记录 gap_transaction_page_actionitem_cold_start。",
+        "Candidate Dataset 固定使用 request_overview List API；Export/Download 只作为研究验证或未来 file-native source，不作为 Runtime fallback。",
+        "Core runtime 不执行 responseList；只有显式 Advanced Source response-ranking recipe 可执行该 READ path，errorList/throughtList 不继承 Trace lineage。"
+      ]
+    },
+    {
+      "id": "alarm_to_trace",
+      "title": "告警到 Trace 深挖",
+      "verification": "PARTIALLY_VERIFIED",
+      "inputs": [
+        "alarm list filter",
+        "selected alarm event",
+        "trace/deep-link evidence when available"
+      ],
+      "steps": [
+        {
+          "capability": "list_alarm_events",
+          "required": true
+        },
+        {
+          "capability": "read_alarm_event_detail",
+          "required": true
+        },
+        {
+          "capability": "resolve_action_context",
+          "required": true
+        },
+        {
+          "capability": "list_transactions",
+          "required": false
+        },
+        {
+          "capability": "analyze_transaction_errors",
+          "required": false
+        },
+        {
+          "capability": "get_trace_detail",
+          "required": true
+        },
+        {
+          "capability": "get_trace_call_tree",
+          "required": true
+        },
+        {
+          "capability": "list_trace_exceptions",
+          "required": false
+        },
+        {
+          "capability": "search_trace_logs",
+          "required": false
+        }
+      ],
+      "rules": [
+        "告警 target.value 不默认等价 actionId；本次仅对 $$transaction target 由页面 URL、action/get 与 actionItemList 精确同值证明",
+        "actionItemList 的 EMPTY 结果不否定已证明的身份链，但也不证明普通事务页面冷启动",
+        "跨页面 deep link、Action 身份解析与 Trace API 验证分开记录",
+        "没有已验证来源的 Trace Detail entry identity 时不得构造 detail 请求；已验证入口包括 responseList.actionId、trace-list content[].id 与 exceptionStatistics.traceGuid。",
+        "日志搜索只是 optional enrichment，空结果不影响告警到 Trace 核心链判断"
+      ]
+    },
+    {
+      "id": "trace_investigation",
+      "title": "已知 Trace 深挖",
+      "verification": "VERIFIED",
+      "inputs": [
+        "action_id from list_recent_requests responseList content[]",
+        "traceId from trace_current_overview content[].id",
+        "traceGuid/actionGuid",
+        "bizSystemId",
+        "applicationId when present in observed trace context",
+        "queryTimestamp",
+        "time_context"
+      ],
+      "steps": [
+        {
+          "capability": "get_trace_detail",
+          "required": true
+        },
+        {
+          "capability": "get_trace_call_tree",
+          "required": true
+        },
+        {
+          "capability": "list_trace_exceptions",
+          "required": false
+        },
+        {
+          "capability": "get_trace_stack",
+          "required": false
+        },
+        {
+          "capability": "get_trace_agent_context",
+          "required": false
+        },
+        {
+          "capability": "search_trace_logs",
+          "required": false
+        }
+      ],
+      "rules": [
+        "v1 request_overview Candidate 使用 exact verified actionType resolver 进入 get_trace_detail；responseList.content[].actionId 与 trace_current_overview.content[].id 也可作为 live-verified 入口；无需先通过 resolve_action_context",
+        "detail/callTree 的参数链必须来自同一 trace evidence；exceptions/stack 还必须绑定 exact treeId + traceId + queryTimestamp 节点身份",
+        "actionGuid.value == traceGuid.value 只记录为本次 live sample 观察，不建立语义等价、fallback 或自动互换规则",
+        "exceptions、stack、agent context、log search 是 optional enrichment；缺少异常节点时不自动 fan-out 或猜 treeId",
+        "空日志结果只证明 envelope，不证明 item 字段"
+      ]
+    },
+    {
+      "id": "trace_search_to_detail",
+      "title": "链路追踪搜索列表到 Trace 深挖",
+      "verification": "VERIFIED",
+      "inputs": [
+        "bounded search filters",
+        "single time_context",
+        "explicit selected trace_current_overview item"
+      ],
+      "steps": [
+        {"capability": "search_trace_candidates", "required": true},
+        {"capability": "get_trace_detail", "required": true},
+        {"capability": "get_trace_call_tree", "required": true},
+        {"capability": "list_trace_exceptions", "required": false},
+        {"capability": "get_trace_stack", "required": false}
+      ],
+      "rules": [
+        "只把 selected content[].id 作为 detail.traceId；不得以 traceGuid 代替",
+        "该路径绕过 direct actionType resolver，因此不能关闭 DubboProvider TX,IF direct resolver gap",
+        "异常与堆栈只对显式选中的 exact tree node 执行，不遍历所有节点"
+      ]
+    },
+    {
+      "id": "alarm_driven_investigation_reliability",
+      "title": "Alarm Seed 到确定性 Evidence Map",
+      "verification": "PARTIALLY_VERIFIED",
+      "inputs": ["external Alarm Seed", "exact historical time context", "explicit Investigation Manifest"],
+      "steps": [
+        {"capability": "list_alarm_events", "required": false},
+        {"capability": "list_request_overview_candidates", "required": true},
+        {"capability": "normalize_candidate_semantics", "required": true},
+        {"capability": "match_investigation_candidate", "required": true},
+        {"capability": "get_trace_detail", "required": false},
+        {"capability": "assess_trace_sample", "required": false},
+        {"capability": "get_trace_call_tree", "required": false},
+        {"capability": "compile_investigation_evidence", "required": true},
+        {"capability": "validate_compiled_evidence", "required": true}
+      ],
+      "rules": [
+        "Window 来自 bound Collect Run，不复制或近似时间范围",
+        "Candidate、Trace、Call Tree 和 Source 只按显式身份连接，不按名称连接",
+        "错目标 Trace 保留审计但不得进入 Incident Evidence Map",
+        "DubboProvider TX,IF 从 parent transaction first 调查，不猜 direct actionType",
+        "仅传播 LIVE_OBSERVED 或 DERIVED_FROM_VERIFIED_ROUTE URL",
+        "编译与验证不执行 Live 请求、不创建 Run、不生成报告"
+      ]
+    }
+  ]
+}

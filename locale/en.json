@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tingyun APM",
+    "description": "Read-only Tingyun APM investigation tool, browser login capture, and local credential gateway.",
+    "detail": "docs/DETAIL.md"
+  }
+}
