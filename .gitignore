@@ -10,3 +10,9 @@ __pycache__/
 /integrations/dsh-plugin-tingyun/node_modules/
 gateway.key
 provider.sock
+/integrations/dsh-plugin-tingyun/backend/
+/integrations/dsh-plugin-tingyun/*.tgz.*.tmp
+provider.json
+provider-*.json
+provider-*.sock
+runtime.json

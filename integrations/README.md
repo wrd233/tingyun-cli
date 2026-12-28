@@ -1,43 +1,100 @@
 # 听云 APM × dsh 一键启动
 
-在仓库根目录执行，无需预装插件或加载 env.example。
+## 直接安装发布包（不需要 Git 仓库）
 
-```bash
-integrations/start-local
-```
+将确认来源的 **dsh-plugin-tingyun-1.0.0.tgz** 下载到普通目录。发布包包含 Node Host、Python 后端、运行所需 schemas 和协议定义；无需事先 clone、pip install 本项目，也无插件 npm 运行依赖。不要从未审核的来源安装插件。
 
-首次启动自动检查 Python 3.9+、Node、dsh，用 npm 离线打包并安装到 web profile。后续启动逐文件比较插件，有更新才重装。dsh 0.3.x 需要 Node `^24.22.3 || >=26.13.1`，插件兼容范围为 `>=0.2.1-rc.2 <0.4.0`。同一端口上的旧实例需先退出，其他端口的 Web 实例可以保留。
+Windows PowerShell / CMD（先安装 Node、dsh 与 Python 官方运行环境，以下三步相同）：
 
-默认打开本机 Web（127.0.0.1:18762），命令网关监听 127.0.0.1:18761。终端仅显示 Web 根地址，首次认证请用 dsh 自动打开的页面。Ctrl+C 关闭本次启动的进程。插件通过 /healthz 随机挑战核对密钥，复用通过验证的外部网关，退出时保留它。旧版网关需先更新并重启。设置 `TY_AUTO_GATEWAY=0` 可禁止自启。
-
-### 多个 dsh 共用 web profile
-
-其他工作区的 dsh 也可能通过热加载启用听云插件。联合启动器自启网关时使用私有的 `provider-<Web端口>.sock`，只把端口编号传给网关子进程。直接启动保留 `provider.sock` 兼容路径。已有网关须先通过密钥挑战才能复用，复用时保留该网关原有凭据源。不同账号或环境请分别设置 TY_HOME、TY_PORT、TY_WEB_PORT 和 TINGYUN_DATA_ROOT。
-
-只有网关挑战通过且未认证的 `POST /__tingyun` 返回 401 或 403，启动器才报告就绪。405 表示控制路由不可用。检查启动器打印的分类错误，可用 `lsof -nU | grep provider` 确认持有者。不要手动删除活跃套接字。启动器隐藏原始异常、认证地址及请求头。
-
-### 在任意目录运行
-
-也可以只安装或强制更新一次，随后在受信任的业务目录直接启动。直接运行时 Web 端口由 dsh 决定。
-
-```bash
-integrations/dsh-plugin-tingyun/install web
-cd /tmp
+~~~powershell
+py -3 -c "import sys; assert sys.version_info >= (3,9); print(sys.executable)"
+dsh plugin --profile web add --offline .\dsh-plugin-tingyun-1.0.0.tgz
 dsh web
-```
+~~~
 
-安装器使用 dsh plugin remove 和 add --offline 更新目标插件，保留当前 tgz 供 profile 使用。仓库及 Python 绝对路径写入私有 `~/.ty-gateway/runtime.json`（0600），其中禁止存凭据。仓库路径依次取 TY_REPO、私有配置、插件相对路径。移动仓库后重新安装。可用 TY_PROFILE、TY_PORT、TY_WEB_PORT 覆盖联合启动配置。卸载用 `dsh plugin --profile web remove dsh-plugin-tingyun`，凭据需单独管理。
+macOS / Linux：
 
-独立网关可用 `integrations/gateway/gateway start`。加 `--standalone` 使用外部安全配置的 TINGYUN_BASE_URL 和 TINGYUN_AUTHORIZATION。默认 Run 在仓库的 .tingyun-runs/，更换账号或上游时为每个环境指定独立的 TINGYUN_DATA_ROOT 绝对目录。请用只读账号，关闭终端跟踪、浏览器网络导出及隧道请求记录。
+~~~sh
+python3 -c "import sys; assert sys.version_info >= (3,9); print(sys.executable)"
+dsh plugin --profile web add --offline ./dsh-plugin-tingyun-1.0.0.tgz
+dsh web
+~~~
+
+打开右侧栏「听云 APM」，按下文登录。更新时先用 dsh plugin --profile web remove dsh-plugin-tingyun 移除旧包，再安装新的已核验发布包。卸载不会自动删除本地凭据、运行证据或密钥。
+
+插件支持 dsh >=0.2.1-rc.2 <0.4.0、Node >=22.15；dsh 0.3.x 需要 Node ^24.22.3 或 >=26.13.1。Python 探测依次尝试 TY_PYTHON、保存路径、Windows py -3、python3、python；也可用 TY_PYTHON 显式设置已安装解释器的绝对路径。不要将 Microsoft Store 的 Python 占位链接当作解释器。
+
+**兼容性范围：** 当前 Node 跨平台分支可验证自包含包和 Linux 后端。Windows 的纯 TCP 凭据通道需要同时集成 Python 网关的跨平台改动，使用合并后的源码重新打包。本分支固定基线的 Python 网关仍依赖 Unix socket / POSIX 权限；不能将通过的 Windows 路径模拟当作 Windows 真机端到端通过。
+
+## 从源码开发与离线验证（跨平台 Node 入口）
+
+在仓库根执行，下列命令不需要 Bash：
+
+~~~sh
+npm run doctor
+npm run plugin:pack
+npm run plugin:install
+npm start
+npm run check:offline
+~~~
+
+开发者需要 npm；pytest 用于开发验证，可在独立 Python 环境提前安装。doctor 仅诊断运行版本、Python、dsh、私有目录和可选浏览器环境，不创建网关密钥。check:offline 运行 Python/协议/链接/Node 测试和打包检查；缺失的可选 Playwright 或 dsh 端到端环境明示 ENVIRONMENT_SKIPPED，真实测试失败不会掩饰为跳过。
+
+发布包生成在 integrations/dsh-plugin-tingyun/，输出文件数、压缩大小及 SHA-256，需把相应 tgz 与校验值一同交付。pack.mjs 在临时目录仅复制白名单源码和协议资源，核验实际压缩归档的每个成员与字节，结束后清理自己的临时目录；禁止直接 npm pack 产生不含后端的残缺包。不包含凭据、env 文件、用户配置、现网抓包、运行证据和测试目录。
+
+可以直接使用既有兼容入口：
+
+~~~sh
+integrations/start-local
+integrations/dsh-plugin-tingyun/install web
+integrations/check-offline
+~~~
+
+Windows 对应入口：
+
+~~~cmd
+integrations\start-local.cmd
+integrations\dsh-plugin-tingyun\install.cmd web
+~~~
+
+统一的直接调用入口还支持：
+
+~~~sh
+node integrations/local.mjs start --managed
+node integrations/local.mjs install web
+node integrations/local.mjs pack
+node integrations/local.mjs doctor
+node integrations/local.mjs gateway init
+node integrations/local.mjs gateway start
+node integrations/local.mjs gateway check
+~~~
+
+首次从源码启动自动打包安装，后续逐文件比较插件及其后端资源，仅在变化时重装。默认 Web 监听 127.0.0.1:18762，命令网关监听 127.0.0.1:18761。终端仅显示 Web 根地址，首次认证请用 dsh 自动打开的页面。Ctrl+C 关闭本次启动的子进程。插件通过 /healthz 随机挑战核对密钥，只复用经过验证的外部网关，退出时保留它。设置 TY_AUTO_GATEWAY=0 可禁止自启。
+
+### 私有目录与多个 dsh 共用 web profile
+
+TY_HOME 默认取用户主目录下的 .ty-gateway；POSIX 使用 0700 目录和 0600 文件，Windows 启动前验证仅当前用户及受信系统主体能访问的 ACL，拒绝不安全的共享目录。不要把该目录设为用户根目录、系统目录或多人共享路径。runtime.json 仅保存路径设置，不保存口令或令牌。
+
+凭据通道使用随机回环 TCP 端口和私有 provider.json 描述文件。多个 Web 实例冲突时使用 provider-<Web端口>.json。macOS/Linux 可兼容旧 Python 网关的 provider.sock；Windows 不使用 Unix socket。用 TY_PROVIDER_TRANSPORT=tcp 可要求合并后的纯 TCP 链路。描述文件含仅供本机认证的秘密，不应分享或手工编辑，不要删除活跃实例的通道。它与远程命令网关的 gateway.key 是不同的凭据。
+
+启动器只有在凭据端点、网关身份挑战和未认证的 POST /__tingyun（401 或 403）均正常后才报告就绪；405 表示控制路由不可用。原始异常、认证地址、请求头不会写到启动日志。默认端口冲突时先退出自己的旧实例，或指定不同 TY_PORT、TY_WEB_PORT、TY_HOME 和 TINGYUN_DATA_ROOT，避免不同账号混用运行证据。
+
+### 路径与运行数据
+
+开发时 runtime.json 维护源码仓库和已验证 Python 路径，保留其他合法配置。后端依次选择 TY_REPO 显式目录、私有配置仍有效的 repo、源码相对目录、发布包自带 backend。移动/删除旧仓库后，不再因已失效的路径而妨碍发布包启动。直接运行 dsh 时允许在任意可信业务目录工作，不需要 cd 到本项目。
+
+源码模式默认 Run 在仓库 .tingyun-runs/、录制在 research/sources/captures/；发布包模式默认 Run 在 TY_HOME/runs、录制在 TY_HOME/captures，不向进程当前工作目录或 node_modules 写入产物。更换账号或上游时设置独立、绝对的 TINGYUN_DATA_ROOT。不要将凭据或业务证据加入 Git。
+
+独立命令网关及客户端验证使用上方 gateway 子命令。旧的 macOS/Linux integrations/gateway/gateway 仍可直接使用。只有该显式旧 Python 入口的 --standalone 支持外部配置 TINGYUN_BASE_URL 和 TINGYUN_AUTHORIZATION；Node 启动器有意不继承这两个字段，不通过命令行传递它们。请使用只读账号，禁用终端跟踪、浏览器网络导出及隧道请求记录。
 
 ### 配置和登录
 
 1. 在 dsh Web 右侧栏打开新标签页，选「听云 APM」。在「设置」里输入受信的地址源（协议、主机、可选端口，不带路径和查询参数）、账号与密码，优先 HTTPS。确认目标后保存。也可使用注册的「听云 APM」授权流。
 2. 在内嵌页面点「自动填账密」，检查表单后手动登录。复杂表单可手填。首次业务请求成功后状态应显示「已捕获 Token」。点「验证工具」可用 tingyun_read status 确认凭据配置。用一次明确的 discover 验证其可用性。
-3. 遇到前端写死绝对域名、Cookie 策略限制、WebSocket 或外部单点登录时，先停止录制，再退出联合脚本。已安装 Playwright 与 Chrome 时使用下列方式重启，独立 Chromium 窗口会代替 iframe。只识别配置源的 API。
+3. 遇到前端写死绝对域名、Cookie 策略限制、WebSocket 或外部单点登录时，先停止录制，再退出联合脚本。已安装 Playwright 与 Chrome（Windows 也可用 Edge）时使用下列方式重启，独立 Chromium 窗口会代替 iframe。只识别配置源的 API。
 
 ```bash
-integrations/start-local --managed
+node integrations/local.mjs start --managed
 # 未自动找到时设置 TY_PLAYWRIGHT 指向 Playwright 包绝对路径
 ```
 
@@ -48,7 +105,7 @@ integrations/start-local --managed
 - 优先 EasyTier / Tailscale。两台设备加入同一受控网络，ACL 和防火墙仅允许测试机访问命令端口。停止上面的脚本，用 `integrations/start-local --bind 100.80.1.2` 重启，将示例替换为本机的虚拟网卡 IPv4。客户端使用 `TY_URL=http://100.80.1.2:18761`。仅在已加密的隧道内使用 HTTP。不要绑定所有网卡。
 - 也可保持默认回环，用 `ssh -N -L 18761:127.0.0.1:18761 user@虚拟网卡地址`，客户端地址用本地回环。
 - 获批后才使用临时 HTTPS 穿透。安装 cloudflared 后用 `integrations/start-local --tunnel cloudflared`，终端输出临时 HTTPS 域名，作为客户端 TY_URL。仅映射 127.0.0.1 的命令网关，与非回环 --bind 互斥。Ctrl+C 先停隧道。第三方终止 TLS 可能看见鉴权与业务数据。无法确认安全策略时只用虚拟网络。禁止映射 dsh Web、网页代理或凭据源。
-- 首次运行用系统随机源生成 256 位密钥，位置为 `~/.ty-gateway/gateway.key`。目录 0700，文件 0600。通过获准的加密文件传输单独交给客户端，勿复制整个目录。测试后先关闭隧道，再停止网关、撤销旧密钥并重新执行 `integrations/gateway/gateway init` 生成新文件。已有文件不会被自动覆盖。
+- 首次运行用系统随机源生成 256 位密钥，位置为当前 TY_HOME 下的 gateway.key（默认用户主目录 .ty-gateway）。POSIX 目录 0700、文件 0600；Windows 使用私有 ACL。通过获准的加密文件传输单独交给客户端，勿复制整个目录。测试后先关闭隧道，再停止网关、撤销旧密钥并重新执行 `integrations/gateway/gateway init` 生成新文件。已有文件不会被自动覆盖。
 
 ### 另一台电脑验证
 
@@ -82,7 +139,7 @@ TY_REF='替换为上一步明确选中的run-id/item-ref' python3 integrations/g
 
 在登录页先点「🔴 开始录制」，场景名填 `login-instances`，登录后只打开一个已确认应用的实例列表，再点「⏹ 停止录制」。已登录时可在下一次正常登录前开始。录制跳过登录交换本身、静态资源和常见心跳，保留脱敏业务请求响应对与相对页面路由。对比 `/server-api/application/instance/select` 的参数、HTTP 与业务状态，重点看 applicationId、bizSystemId、时间窗及 data.content。2026-12-24 此接口实测 3/3 HTTP 200，旧 graph/information 的 500 已单独归档，勿自动重放失败请求。
 
-录制时侧栏实时显示请求数，停止后显示总条数、按方法和路径去重的新接口、结构变化、疑似 WRITE 数和报告路径。结果在 `research/sources/captures/<timestamp>-login-instances/`。查看 routes.json、LIVE 系列文件和 capture-diff.md。单独复算用 `PYTHONPATH=src python3 -m tingyun_cli.capture_diff <录制目录>`。Diff 汇总未收录接口、结构差异、疑似写入与先前响应字段同值线索。可选字段、重复值和未知 POST 需人工复核。不会自动修改协议或白名单。非 JSON 响应仅记占位符。目录仍可能含内部业务数据，不要直接分享。
+录制时侧栏实时显示请求数，停止后显示总条数、按方法和路径去重的新接口、结构变化、疑似 WRITE 数和报告路径。源码模式结果在 research/sources/captures/<timestamp>-login-instances/；发布包模式在 TY_HOME/captures 下。查看 routes.json、LIVE 系列文件和 capture-diff.md。单独复算用 `PYTHONPATH=src python3 -m tingyun_cli.capture_diff <录制目录>`。Diff 汇总未收录接口、结构差异、疑似写入与先前响应字段同值线索。可选字段、重复值和未知 POST 需人工复核。不会自动修改协议或白名单。非 JSON 响应仅记占位符。目录仍可能含内部业务数据，不要直接分享。
 
 ## 命令和维护
 
@@ -100,4 +157,4 @@ TY_REF='替换为上一步明确选中的run-id/item-ref' python3 integrations/g
 | investigate | from、action，取当前可执行的 investigate_trace 或 inspect_call_tree |
 | source | recipe、time_context，按 [Source 合同](../docs/reference/source-commands.md) 传 from、event_type、chart、ranking 或 error_name。alarm-events、trace-search、external-traces 接受 page 1–20，后两者支持 page_size 1–50。其他筛选项按合同使用下划线字段名，每次一页 |
 
-工具的取消信号中止客户端等待，已经开始的网关请求可能仍会完成并保留不可变 Run。网关单进程串行处理，适合小范围受控测试。dsh 通过当前用户私有 Unix socket 供应最新凭据，网关不接收远程改密。真实静默续期尚无协议依据。插件仅预留 `startHost(ctx, {silentLogin})` 回调，输入当前记录和 AbortSignal，返回完整认证值。默认在 401 后重新读取宿主，只有令牌已变化才重试。禁止将录制内容直接执行为登录模板。
+工具的取消信号中止客户端等待，已经开始的网关请求可能仍会完成并保留不可变 Run。网关单进程串行处理，适合小范围受控测试。dsh 通过当前用户私有回环 TCP 端点（POSIX 保留兼容 Unix socket）供应最新凭据，网关不接收远程改密。真实静默续期尚无协议依据。插件仅预留 `startHost(ctx, {silentLogin})` 回调，输入当前记录和 AbortSignal，返回完整认证值。默认在 401 后重新读取宿主，只有令牌已变化才重试。禁止将录制内容直接执行为登录模板。

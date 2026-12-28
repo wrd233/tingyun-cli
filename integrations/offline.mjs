@@ -1,12 +1,12 @@
 // Offline harness. All upstream URLs are allocated here on IPv4 loopback.
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import net from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { playwrightPath } from './playwright.mjs'
 import { existsSync, realpathSync } from 'node:fs'
-import { cp, stat, mkdtemp, readFile, writeFile, mkdir, symlink, readdir, rm } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { cp, stat, mkdtemp, readFile, writeFile, mkdir, copyFile, readdir, rm } from 'node:fs/promises'
+import { basename, delimiter, isAbsolute, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { once } from 'node:events'
 import { promisify } from 'node:util'
@@ -14,9 +14,38 @@ import { execFile, spawn, execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { setTimeout as wait } from 'node:timers/promises'
 
+import { atomicWritePrivate, buildChildEnv, findPython, isWindows, resolveCommand, securePath, stopChild } from './dsh-plugin-tingyun/platform.js'
+
 const real = process.argv.includes('--profile')
 const managed = process.argv.includes('--managed')
 const repo = resolve(import.meta.dirname, '..')
+const mode = real ? 'profile' : managed ? 'managed' : 'proxy'
+if (process.argv.slice(2).some(arg => !['--profile','--managed'].includes(arg)) || (real && managed))
+  throw Error('offline.mjs [--managed | --profile]')
+const requireHere = createRequire(import.meta.url)
+let browserModule, dsh
+try { browserModule = playwrightPath() } catch {
+  if (process.env.TY_PLAYWRIGHT) throw Error('Configured TY_PLAYWRIGHT could not be resolved')
+  console.log('ENVIRONMENT_SKIPPED ' + mode + ': Playwright unavailable')
+  process.exit(0)
+}
+try { dsh = resolveCommand(process.env.TY_DSH_BIN || 'dsh').path } catch (err) {
+  if (err.code !== 'ENOENT') throw err
+  if (process.env.TY_DSH_BIN) throw Error('Configured TY_DSH_BIN is not an executable')
+  if (!real) {
+    // The synthetic host still calls the actual dsh functions, not stubs.
+    try {
+      requireHere.resolve('@deepseek-ai/dsh-tools')
+      requireHere.resolve('@deepseek-ai/dsh-credentials')
+      dsh = import.meta.filename
+    } catch {}
+  }
+  if (!dsh) {
+    console.log('ENVIRONMENT_SKIPPED ' + mode + ': ' + (real ? 'dsh executable unavailable' : 'dsh executable and real dsh peer packages unavailable'))
+    process.exit(0)
+  }
+}
+const python = await findPython()
 const work = await mkdtemp(join(tmpdir(), 'ty-e2e-'))
 const home = join(work, 'key')
 const account = randomBytes(12).toString('hex'),
@@ -37,7 +66,7 @@ const bind = async (server) => {
 async function port() {
   const s = http.createServer()
   const p = await bind(s)
-  s.close()
+  await new Promise(done => s.close(done))
   return String(p)
 }
 let token,
@@ -157,17 +186,47 @@ const fake = http.createServer(async (req, res) => {
 })
 const base = 'http://127.0.0.1:' + (await bind(fake))
 const procs = []
-let host,
-  browser,
-  logs = ''
-function launch(cmd, args, cwd = work) {
-  const child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+let host, browser, other, phase = 'setup', logs = ''
+function fixtureEnv(extra = {}) {
+  const names = ['DSH_HOME','DSH_TELEMETRY_DISABLED','TY_HOME','TY_PYTHON','TY_DSH_BIN','TY_REPO','TY_MODE',
+    'TY_PORT','TY_BIND','TY_PROFILE','TY_WEB_PORT','TY_AUTO_GATEWAY','TY_PROVIDER_TRANSPORT','TY_PLAYWRIGHT','TY_BROWSER_EXECUTABLE',
+    'TINGYUN_DATA_ROOT','PYTHONPATH','PYTHONDONTWRITEBYTECODE','SSH_CONNECTION','XDG_CACHE_HOME','XDG_CONFIG_HOME',
+    'XDG_DATA_HOME','XDG_STATE_HOME','XDG_RUNTIME_DIR','DISPLAY','XAUTHORITY','WAYLAND_DISPLAY','DBUS_SESSION_BUS_ADDRESS']
+  return buildChildEnv(process.env, { ...Object.fromEntries(names.filter(k=>process.env[k] !== undefined).map(k=>[k,process.env[k]])),
+    npm_config_offline:'true', npm_config_update_notifier:'false', ...extra })
+}
+function launch(cmd, args, cwd = work, controlled = false) {
+  const resolved = resolveCommand(cmd, args)
+  const ipc = isWindows && controlled && resolved.command === process.execPath
+  // Windows does not deliver POSIX signals via ChildProcess.kill. For Node CLIs
+  // alone, a private pipe delivers the same SIGINT/SIGTERM event to their real
+  // cleanup handler. This is not a claim about a physical Windows console.
+  const params = ipc ? ['--import', pathToFileURL(join(work, 'ctrl-event.mjs')).href, ...resolved.args] : resolved.args
+  const child = spawn(resolved.command, params, { ...resolved.options, cwd, env:fixtureEnv(), windowsHide: true,
+    stdio: ipc ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'] })
   procs.push(child)
   for (const stream of [child.stdout, child.stderr])
     stream.on('data', (chunk) => {
       logs += chunk
     })
   return child
+}
+function interrupt(child, signal) {
+  if (isWindows && child.connected) child.send(signal)
+  else if (isWindows) return stopChild(child, 5000)
+  else child.kill(signal)
+}
+async function providerAt(file) {
+  const desc = JSON.parse(await readFile(file, 'utf8'))
+  assert.deepEqual([desc.version,desc.transport,desc.host],[1,'loopback-tcp','127.0.0.1'])
+  assert.ok(Number.isInteger(desc.port) && desc.port > 0 && desc.port < 65536)
+  assert.ok(typeof desc.secret === 'string' && /^[a-z0-9]{64}$/.test(desc.secret))
+  if (!secrets.includes(desc.secret)) secrets.push(desc.secret)
+  await securePath(file)
+  return desc
+}
+function alive(pid) {
+  try { process.kill(pid, 0); return true } catch (err) { if (err.code === 'ESRCH') return false; throw err }
 }
 async function until(fn) {
   for (let i = 0; i < 240; i++) {
@@ -189,11 +248,21 @@ function check(text) {
 }
 
 try {
-  const { chromium } = createRequire(import.meta.url)(playwrightPath())
-  await mkdir(join(work, 'research'))
-  await symlink(join(repo, 'research/protocol'), join(work, 'research/protocol'))
-  await symlink(join(repo, 'src'), join(work, 'src'))
+  const { chromium } = requireHere(browserModule)
+  const protocol = ['endpoint-contracts.yaml','workflows.yaml','gaps-and-conflicts.md','tingyun-capability-protocol.md']
+  await mkdir(join(work, 'research','protocol'), { recursive: true })
+  for (const file of protocol) await copyFile(join(repo,'research','protocol',file), join(work,'research','protocol',file))
+  await cp(join(repo,'schemas'), join(work,'schemas'), { recursive:true })
+  await cp(join(repo,'src'), join(work,'src'), { recursive:true,
+    filter:path => basename(path) !== '__pycache__' && !path.endsWith('.pyc') })
+  if (isWindows) await writeFile(join(work,'ctrl-event.mjs'),
+    "if(process.send){process.on('message',s=>{if(['SIGINT','SIGTERM'].includes(s)){process.disconnect();process.emit(s)}});process.channel.unref()}\n")
+  const userHome = join(work,'synthetic-user')
+  await mkdir(userHome, { mode:0o700 })
   Object.assign(process.env, {
+    HOME:userHome, ...(isWindows ? {USERPROFILE:userHome,APPDATA:join(userHome,'roaming'),LOCALAPPDATA:join(userHome,'local')} : {}),
+    XDG_CACHE_HOME:join(userHome,'cache'), XDG_CONFIG_HOME:join(userHome,'config'),
+    XDG_DATA_HOME:join(userHome,'data'), XDG_STATE_HOME:join(userHome,'state'), TY_PLAYWRIGHT:browserModule,
     DSH_TELEMETRY_DISABLED: '1',
     DSH_HOME: join(work, 'profile'),
     TY_HOME: home,
@@ -202,10 +271,12 @@ try {
     TY_BIND: '127.0.0.1',
     TY_PORT: await port(),
     TINGYUN_DATA_ROOT: join(work, 'runs'),
-    TY_DSH_BIN: execFileSync('which', ['dsh'], { encoding: 'utf8' }).trim(),
-    PYTHONPATH: join(repo, 'src'),
+    TY_DSH_BIN: dsh,
+    TY_PYTHON: python,
+    PYTHONDONTWRITEBYTECODE: '1',
+    PYTHONPATH: join(work, 'src'),
   })
-  for (const k of ['TINGYUN_AUTHORIZATION', 'TINGYUN_BASE_URL', 'DSH_WEB_URL', 'DEBUG', 'TY_AUTO_GATEWAY'])
+  for (const k of ['TINGYUN_AUTHORIZATION','TINGYUN_BASE_URL','DSH_WEB_URL','DEBUG','TY_AUTO_GATEWAY','TY_PROVIDER_PORT','TY_WEB_PORT','TY_URL'])
     delete process.env[k]
   const gateway = 'http://127.0.0.1:' + process.env.TY_PORT
   const online = () =>
@@ -216,19 +287,29 @@ try {
   let web, external
   if (real) {
     delete process.env.TY_REPO
-    delete process.env.TY_DSH_BIN
     delete process.env.PYTHONPATH
     const project = join(work, 'project')
     await mkdir(project)
-    await cp(join(repo, 'integrations'), join(work, 'integrations'), {
-      recursive: true,
-      filter: (path) => !path.endsWith('.tgz') && !path.endsWith('node_modules'),
-    })
+    const integrationRoot = join(work,'integrations')
+    await mkdir(join(integrationRoot,'gateway'),{recursive:true})
+    await mkdir(join(integrationRoot,'dsh-plugin-tingyun','scripts'),{recursive:true})
+    // Stage only real inputs used by the packer/launcher, not shell wrappers,
+    // hidden config, developer profiles, previously built archives, or fixtures.
+    const needed = ['local.mjs','playwright.mjs','gateway/verify.py',
+      ...['package.json','platform.js','index.js','client.js','proxy.js','managed.js','capture.js','runtime.js',
+        'cordis.patch.yml','scripts/pack.mjs','scripts/build.mjs'].map(name => 'dsh-plugin-tingyun/'+name)]
+    for (const file of needed) await copyFile(join(repo,'integrations',file),join(integrationRoot,file))
     await mkdir(home, { mode: 0o700 })
-    await writeFile(join(home, 'runtime.json'), JSON.stringify({ extra: 123 }), { mode: 0o600 })
-    const install = join(work, 'integrations/dsh-plugin-tingyun/install')
+    await securePath(home, { directory: true, strictCustom: true, created: true })
+    await atomicWritePrivate(join(home,'runtime.json'), JSON.stringify({ extra: 123 }))
+    phase = 'real archive/profile install'
+    const plugin = join(work,'integrations','dsh-plugin-tingyun')
+    const { packPlugin } = await import(pathToFileURL(join(plugin,'scripts','pack.mjs')).href)
+    const packaged = packPlugin(join(work, 'detached-archives'))
+    assert.ok(packaged.bytes > 0 && packaged.files > 0 && /^[0-9a-f]{64}$/.test(packaged.sha256))
+    const install = join(work,'integrations','local.mjs')
     for (let i = 0; i < 2; i++) {
-      check(execFileSync(install, ['web'], { cwd: project, stdio: 'pipe', encoding: 'utf8' }))
+      check(execFileSync(process.execPath, [install, 'install', 'web'], { cwd: project, env:fixtureEnv(), stdio: 'pipe', encoding: 'utf8' }))
     }
     assert.equal(
       (await readdir(join(work, 'integrations/dsh-plugin-tingyun'))).filter((f) => f.endsWith('.tgz')).length,
@@ -237,19 +318,23 @@ try {
     const config = JSON.parse(await readFile(join(home, 'runtime.json'), 'utf8'))
     assert.equal(config.repo, realpathSync(work))
     assert.equal(config.extra, 123)
-    assert.ok(config.python.startsWith('/'))
+    assert.ok(isAbsolute(config.python))
     assert.ok(!existsSync(join(home, 'gateway.key')))
-    web = launch('dsh', ['web', '--host', '127.0.0.1', '--port', new URL(url).port, '--no-open'], project)
+    phase = 'isolated real dsh web startup'
+    web = launch(dsh, ['web', '--host', '127.0.0.1', '--port', new URL(url).port, '--no-open'], project, true)
     await until(() => logs.match(/dsh web: http[^\s]+/))
   } else {
     if (managed) process.env.TY_AUTO_GATEWAY = '0'
-    external = launch('python3', ['-m', 'tingyun_cli.gateway'])
+    external = launch(python, ['-B', '-m', 'tingyun_cli.gateway'])
   }
+  phase = 'isolated Python gateway startup'
   await until(online)
   const key = (await readFile(join(home, 'gateway.key'), 'utf8')).trim()
   secrets.push(key)
-  for (const file of ['', 'gateway.key', ...(real ? ['runtime.json'] : [])])
-    assert.equal((await stat(join(home, file))).mode & 0o777, file ? 0o600 : 0o700)
+  for (const file of ['', 'gateway.key', ...(real ? ['runtime.json'] : [])]) {
+    if (isWindows) await securePath(join(home,file),{ directory: !file })
+    else assert.equal((await stat(join(home, file))).mode & 0o777, file ? 0o600 : 0o700)
+  }
   const send = (data, auth = key, path = '/v1/command') =>
     fetch(gateway + path, {
       method: 'POST',
@@ -265,7 +350,10 @@ try {
     { command: 'item show', from: '../x' },
   ])
     assert.equal((await send(bad)).status, 400)
-  browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking'] })
+  phase = 'isolated Chromium'
+  browser = await chromium.launch({ ...(process.env.TY_BROWSER_EXECUTABLE ? { executablePath: process.env.TY_BROWSER_EXECUTABLE } : { channel:'chrome' }),
+    args:['--disable-background-networking'], env:fixtureEnv() })
+  phase = 'dsh provider / browser control'
   const page = await browser.newPage()
   page.setDefaultTimeout(12000)
   await page.route('**/*', (r) =>
@@ -393,6 +481,10 @@ try {
   await frame.getByText('done').waitFor()
   if (managed) await wait(300)
   await stop()
+  const primaryFile = join(home,'provider.json')
+  const primary = await providerAt(primaryFile)
+  assert.ok(Number.isInteger(primary.pid) && primary.pid > 0)
+  if (!real) assert.equal(primary.pid, process.pid, 'synthetic host provider owner')
   assert.ok(receivedCookie)
   const call = async (command, args = {}) => {
     const res = await send({ command, ...args })
@@ -435,8 +527,8 @@ try {
   await acquire('global-topo', { from: topo })
   await acquire('app-settings', { from: candidate })
   await call('run recent')
-  const smoke = await promisify(execFile)(join(repo, 'integrations/gateway/gateway'), ['check'], {
-    env: { ...process.env, TY_URL: gateway, TY_QUERY: 'orders', TY_REF: from },
+  const smoke = await promisify(execFile)(process.execPath, [join(repo,'integrations','local.mjs'),'gateway','check'], {
+    env: fixtureEnv({ TY_URL: gateway, TY_QUERY: 'orders', TY_REF: from }),
   })
   check(smoke.stdout + smoke.stderr)
   assert.ok(smoke.stdout.includes('collect 200 SUCCESS'))
@@ -464,15 +556,15 @@ try {
     assert.ok(record.payload.token === token)
     check(JSON.stringify(data))
     const dest = join(work, 'export')
-    const exported = await promisify(execFile)('python3', [
-      '-m',
+    const exported = await promisify(execFile)(python, [
+      '-B', '-m',
       'tingyun_cli',
       'sanitized-export',
       '--run-id',
       data.run_id,
       '--output',
       dest,
-    ])
+    ], { env:fixtureEnv() })
     check(exported.stdout + exported.stderr)
     await scan(dest)
   }
@@ -497,48 +589,53 @@ try {
   if (real) {
     await browser.close()
     const exited = once(web, 'exit')
-    web.kill('SIGTERM')
+    await interrupt(web,'SIGTERM')
     await Promise.race([
       exited,
       wait(10000, undefined, { ref: false }).then(() => {
         throw Error('dsh shutdown timeout')
       }),
     ])
-    await until(async () => !(await online()) && !existsSync(join(home, 'provider.sock')))
+    await until(async () => !(await online()) && !existsSync(primaryFile) && (isWindows || !existsSync(join(home,'provider.sock'))))
     // Exercise launcher refresh and shutdown without creating a public tunnel.
-    const local = join(work, 'integrations/start-local')
+    phase = 'managed launcher multi-profile ownership and shutdown'
+    const local = join(work,'integrations','local.mjs')
     const client = 'integrations/dsh-plugin-tingyun/client.js'
     const updated = (await readFile(join(work, client), 'utf8')) + '\n// refresh fixture\n'
     await writeFile(join(work, client), updated)
     const bin = join(work, 'bin')
     await mkdir(bin)
-    await writeFile(
-      join(bin, 'cloudflared'),
-      `#!/bin/sh
-[ "$1" = "--version" ] && exit 0
-[ "$*" = "tunnel --url ${gateway}" ] || exit 1
-trap 'touch "${work}/tunnel-stopped"; exit 0' TERM
-echo 'https://offline-test.trycloudflare.com' >&2
-while true; do sleep 0.1; done
-`,
-      { mode: 0o700 },
-    )
+    const marker = join(work,'tunnel-started.json')
+    const fakeScript = join(bin,isWindows ? 'cloudflared.cjs' : 'cloudflared')
+    await writeFile(fakeScript, [
+      '#!/usr/bin/env node',
+      "const fs = require('node:fs')",
+      "if(process.argv[2] === '--version') process.exit(0)",
+      "if(JSON.stringify(process.argv.slice(2)) !== JSON.stringify(['tunnel','--url'," + JSON.stringify(gateway) + "])) process.exit(1)",
+      "fs.writeFileSync(" + JSON.stringify(marker) + ",JSON.stringify({pid:process.pid}))",
+      "console.error('https://offline-test.trycloudflare.com')",
+      "setInterval(()=>{},30000)",
+    ].join('\n')+'\n', {mode:0o700})
+    if (isWindows) await writeFile(join(bin,'cloudflared.cmd'),'@node "%~dp0cloudflared.cjs" %*\r\n')
     Object.assign(process.env, {
-      PATH: bin + ':' + process.env.PATH,
-      TY_WEB_PORT: await port(),
-      SSH_CONNECTION: 'offline',
-      TY_PROFILE: 'web',
+      PATH: bin + delimiter + process.env.PATH, TY_WEB_PORT: await port(), SSH_CONNECTION:'offline', TY_PROFILE:'web',
     })
-    assert.throws(() => execFileSync(local, ['--bind', '0.0.0.0'], { stdio: 'pipe' }))
-    // Simulate a second dsh process keeping the shared profile socket open.
-    const other = net.createServer((socket) => socket.destroy()).unref()
-    other.listen(join(home, 'provider.sock'))
-    await once(other, 'listening')
-    const owned = join(home, 'provider-' + process.env.TY_WEB_PORT + '.sock')
-    const launcher = launch(local, ['--tunnel', 'cloudflared', '--managed'])
+    assert.ok(resolveCommand('cloudflared').path.startsWith(realpathSync(bin)), 'only the synthetic local tunnel is permitted')
+    assert.throws(() => execFileSync(process.execPath,[local,'start','--bind','0.0.0.0'],{env:fixtureEnv(),stdio:'pipe'}))
+    // A real second loopback provider owns the default descriptor. The launcher
+    // must use its numbered namespace and must not tear the first one down.
+    const { startCredentialProvider } = await import('./dsh-plugin-tingyun/index.js')
+    other = await startCredentialProvider(()=>({account:'isolated-other'}),{port:''})
+    const existing = await providerAt(other.file)
+    const owned = join(home, 'provider-' + process.env.TY_WEB_PORT + '.json')
+    const launcher = launch(process.execPath,[local,'start','--tunnel','cloudflared','--managed'], work, true)
     await until(() => logs.includes('https://offline-test.trycloudflare.com'))
     assert.ok(await online())
-    assert.ok(existsSync(owned))
+    const ours = await providerAt(owned)
+    assert.notEqual(ours.port,existing.port)
+    assert.ok(ours.secret !== existing.secret)
+    const tunnelPid = JSON.parse(await readFile(marker,'utf8')).pid
+    assert.ok(alive(tunnelPid))
     const status = await send({ command: 'status' })
     assert.equal(status.status, 200)
     assert.equal((await status.json()).auth, 'CONFIGURED')
@@ -548,20 +645,20 @@ while true; do sleep 0.1; done
         'utf8',
       )) === updated,
     )
-    launcher.kill('SIGINT')
-    await until(() => launcher.exitCode !== null)
-    assert.equal(launcher.exitCode, 0)
-    assert.ok(existsSync(join(work, 'tunnel-stopped')))
+    await interrupt(launcher,'SIGINT')
+    await until(() => launcher.exitCode !== null || launcher.signalCode)
+    assert.equal(launcher.exitCode,0)
+    await until(() => !alive(tunnelPid))
     assert.ok(!existsSync(owned))
-    assert.ok(existsSync(join(home, 'provider.sock')))
-    other.close()
-    await once(other, 'close')
-    assert.ok(!existsSync(join(home, 'provider.sock')))
+    assert.ok((await providerAt(primaryFile)).secret === existing.secret)
+    await other.close()
+    other = null
+    assert.ok(!existsSync(primaryFile) && (isWindows || !existsSync(join(home,'provider.sock'))))
     assert.ok(!(await online()))
   } else {
     await host.close()
     host = null
-    assert.ok(!existsSync(join(home, 'provider.sock')))
+    assert.ok(!existsSync(primaryFile) && (isWindows || !existsSync(join(home, 'provider.sock'))))
     assert.equal(external.exitCode, null)
     assert.ok(await online())
   }
@@ -577,7 +674,7 @@ while true; do sleep 0.1; done
 } catch (err) {
   // Never include raw Playwright call logs, environment, launch URLs or assertion operands.
   console.error(
-    err.name,
+    'FAIL ' + mode + ' · ' + phase, err.code || err.name,
     err.stack
       .split('\n')
       .filter((l) => l.includes('offline.mjs:'))
@@ -588,11 +685,8 @@ while true; do sleep 0.1; done
 } finally {
   await browser?.close()
   await host?.close()
-  for (const p of procs)
-    if (p.exitCode === null && !p.signalCode) {
-      p.kill()
-      await Promise.race([once(p, 'exit'), wait(2000).then(() => p.kill('SIGKILL'))])
-    }
+  await other?.close()
+  for (const p of procs) await stopChild(p)
   fake.close()
   fake.closeAllConnections()
   await rm(work, { recursive: true, force: true })

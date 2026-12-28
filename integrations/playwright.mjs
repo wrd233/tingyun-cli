@@ -1,22 +1,8 @@
 import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { resolvePlaywright } from './dsh-plugin-tingyun/managed.js'
 
+// The CLI and an installed .tgz use the same APPDATA / LOCALAPPDATA / user-home
+// search. Start normal Node package resolution from this entry point.
 export function playwrightPath() {
-  const require = createRequire(import.meta.url)
-  for (const path of process.env.TY_PLAYWRIGHT
-    ? [process.env.TY_PLAYWRIGHT]
-    : [
-        'playwright',
-        join(homedir(), '.ty-browser/node_modules/playwright'),
-        join(
-          homedir(),
-          '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright',
-        ),
-      ]) {
-    try {
-      return require.resolve(path)
-    } catch {}
-  }
-  throw Error('请安装 Playwright 或设置 TY_PLAYWRIGHT')
+  return resolvePlaywright(createRequire(import.meta.url))
 }

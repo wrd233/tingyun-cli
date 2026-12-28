@@ -101,21 +101,52 @@ function observe(upstream) {
   })
 }
 
+// A *.localhost origin can resolve to either loopback, including on Windows.
+// Never bind a wildcard: the same private origin must work on both families.
+function closeListeners(servers) {
+  return Promise.all(servers.map((server) => new Promise((done) => {
+    server.close(done)
+    server.closeAllConnections()
+  })))
+}
+
+async function listenLoopback(handler) {
+  const bind = async (host, port) => {
+    const server = http.createServer(handler)
+    server.listen({ host, port, exclusive: true, ipv6Only: host === '::1' })
+    await once(server, 'listening')
+    return server
+  }
+  for (let attempt = 1; ; attempt++) {
+    const ipv4 = await bind('127.0.0.1', 0)
+    const port = ipv4.address().port
+    try {
+      return { port, servers: [ipv4, await bind('::1', port)] }
+    } catch (err) {
+      // IPv6 is disabled/unavailable. Keep the IPv4 listener only in that case.
+      if (['EAFNOSUPPORT', 'EADDRNOTAVAIL', 'EPROTONOSUPPORT'].includes(err.code))
+        return { port, servers: [ipv4] }
+      await closeListeners([ipv4])
+      // The port may already serve something else on ::1. Don't publish it.
+      if (err.code !== 'EADDRINUSE' || attempt >= 5) throw err
+    }
+  }
+}
+
 // A random localhost subdomain isolates cookies and scripts from the dsh origin.
 export async function openProxy(host, parent) {
+  const base = (await host.read()).base
   const domain = randomBytes(20).toString('hex') + '.localhost'
   let origin,
-    fillUntil = 0
-  const server = http.createServer((req, res) =>
+    fillUntil = 0,
+    closing
+  const { port, servers } = await listenLoopback((req, res) =>
     serve(req, res).catch(() => {
       res.writeHead(502)
       res.end()
     }),
   )
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  origin = 'http://' + domain + ':' + server.address().port
-  const base = (await host.read()).base
+  origin = 'http://' + domain + ':' + port
 
   async function serve(req, res) {
     res.setHeader('Cache-Control', 'no-store')
@@ -129,7 +160,7 @@ export async function openProxy(host, parent) {
       res.end()
     }
     if (
-      req.headers.host !== new URL(origin).host ||
+      !origin || req.headers.host !== new URL(origin).host ||
       !/^\/(?!\/)/.test(req.url) ||
       !['GET', 'POST', 'HEAD', 'PUT', 'DELETE', 'PATCH'].includes(req.method)
     )
@@ -240,8 +271,7 @@ export async function openProxy(host, parent) {
       fillUntil = Date.now() + 5000
     },
     close() {
-      server.close()
-      server.closeAllConnections()
+      return closing ??= closeListeners(servers)
     },
   }
 }

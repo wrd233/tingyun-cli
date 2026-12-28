@@ -1,0 +1,12 @@
+{
+  "name": "tingyun-cli-integration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node integrations/local.mjs start",
+    "plugin:install": "node integrations/local.mjs install",
+    "plugin:pack": "node integrations/dsh-plugin-tingyun/scripts/pack.mjs",
+    "doctor": "node integrations/local.mjs doctor",
+    "check:offline": "node integrations/check-offline.mjs"
+  }
+}

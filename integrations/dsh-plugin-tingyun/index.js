@@ -1,24 +1,43 @@
 import { createRequire } from 'node:module'
 import { realpathSync } from 'node:fs'
-import { lstat, chmod, unlink } from 'node:fs/promises'
-import { home, runtimePaths, startGateway } from './runtime.js'
-import { join } from 'node:path'
+import { chmod, lstat, mkdtemp, readdir, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { home, ensurePrivateHome, providerFilePath, runtimePaths, startGateway } from './runtime.js'
+import { atomicWritePrivate, isWindows, resolveCommand, securePath } from './platform.js'
+import { join, isAbsolute } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import net from 'node:net'
 import { once } from 'node:events'
+import { setTimeout as wait } from 'node:timers/promises'
 import { Capture } from './capture.js'
 import { openProxy, readBody, sensitive } from './proxy.js'
 import { openManaged } from './managed.js'
 
 // Resolve peers from the running harness, never a second Cordis installation.
-const runtime = createRequire(realpathSync(process.env.TY_DSH_BIN || process.argv[1]))
-const { defineTool } = await import(runtime.resolve('@deepseek-ai/dsh-tools'))
-const { credentialKey } = await import(runtime.resolve('@deepseek-ai/dsh-credentials'))
+// Windows absolute paths are not ESM URLs; npm's .cmd can point outside the
+// directory where its real CLI resolves peers. Resolve both before import().
+async function loadPeers() {
+  let bin = process.env.TY_DSH_BIN || process.argv[1]
+  try {
+    if (!bin) bin = resolveCommand('dsh').path
+    if (isWindows) bin = bin.replace(/^"(.+)"$/, '$1')
+    if (bin.startsWith('file:')) bin = fileURLToPath(bin)
+    if ((isWindows && /\.(cmd|bat)$/i.test(bin)) || (!isAbsolute(bin) && !/[\\/]/.test(bin)))
+      bin = resolveCommand(bin).path
+    bin = realpathSync(bin)
+  } catch { throw Error('Cannot locate dsh host executable') }
+  const runtime = createRequire(bin)
+  const [{ defineTool }, { credentialKey }] = await Promise.all([
+    import(pathToFileURL(runtime.resolve('@deepseek-ai/dsh-tools')).href),
+    import(pathToFileURL(runtime.resolve('@deepseek-ai/dsh-credentials')).href),
+  ])
+  return { defineTool, credentialKey }
+}
 export const name = 'dsh-plugin-tingyun'
 export const inject = ['tools', 'credentials', 'authorization', 'webServer', 'connection']
-const key = credentialKey(name, 'web')
 class ControlError extends Error {}
 
-function registerTool(ctx, gateway) {
+function registerTool(ctx, gateway, defineTool) {
   const parameters = {
     command: {
       type: 'string',
@@ -121,41 +140,223 @@ function validate({ base, account, password }) {
   return { base: u.origin, account, password, token: '' }
 }
 
-async function prepareProviderSocket(sockPath) {
-  let stat
+const LABEL = /^[1-9][0-9]{0,4}$/
+const isLabel = (value) => LABEL.test(String(value ?? ''))
+const privateFile = (file) => securePath(file)
+const missing = (err) => err?.code === 'ENOENT'
+const ignoreMissing = (err) => { if (!missing(err)) throw err }
+
+// The test for a free endpoint and the later rename must be one transaction
+// across processes. A non-empty directory can never be overwritten by rename.
+// Each contender places its unique owner marker *before* publishing the dir:
+// a late cleanup of a dead PID cannot unlink a different live owner's marker.
+async function removeClaim(dir, owner) {
+  if (owner) await unlink(join(dir, owner)).catch(ignoreMissing)
+  await rmdir(dir).catch(err => {
+    if (!['ENOENT', 'EEXIST', 'ENOTEMPTY'].includes(err.code)) throw err
+  })
+}
+
+async function withProviderLock(action) {
+  const lock = join(home, '.provider.lock')
+  const stage = await mkdtemp(join(home, '.claim-'))
+  const owner = process.pid + '-' + randomBytes(16).toString('hex')
+  let acquired = false
   try {
-    stat = await lstat(sockPath)
-  } catch (err) {
-    if (err?.code === 'ENOENT') return true
-    throw err
+    await writeFile(join(stage, owner), '', { flag: 'wx', mode: 0o600 })
+    const deadline = Date.now() + 30000
+    for (;;) {
+      try { await rename(stage, lock); acquired = true; break } catch (err) {
+        if (!['EEXIST', 'ENOTEMPTY', 'EPERM', 'EACCES'].includes(err.code)) throw err
+      }
+      if (Date.now() >= deadline) throw Error('Provider endpoint is busy')
+      try {
+        if (!(await lstat(lock)).isDirectory()) throw Error('Unsafe provider lock')
+        const owners = await readdir(lock)
+        if (owners.length === 0) await removeClaim(lock)
+        else {
+          const match = /^([1-9][0-9]{0,9})-[a-f0-9]{32}$/.exec(owners[0])
+          if (owners.length !== 1 || !match) throw Error('Unsafe provider lock')
+          try { process.kill(Number(match[1]), 0) } catch (err) {
+            if (err.code === 'ESRCH') await removeClaim(lock, owners[0])
+            else if (err.code !== 'EPERM') throw err
+          }
+        }
+      } catch (err) { ignoreMissing(err) }
+      await wait(20)
+    }
+    return await action()
+  } finally {
+    await removeClaim(acquired ? lock : stage, owner)
   }
-  if (!stat.isSocket()) throw Error('Unsafe provider socket path')
-  const active = await new Promise((resolve) => {
-    const probe = net.createConnection(sockPath)
-    probe.setTimeout(1000)
-    probe.once('connect', () => {
-      probe.destroy()
-      resolve(true)
-    })
-    probe.once('timeout', () => {
-      probe.destroy()
-      resolve(true)
-    })
-    probe.once('error', (err) => {
-      resolve(err?.code !== 'ECONNREFUSED' && err?.code !== 'ENOENT')
-    })
+}
+
+async function descriptor(file) {
+  try {
+    await privateFile(file)
+    if ((await lstat(file)).size > 4096) throw Error()
+    return JSON.parse(await readFile(file, 'utf8'))
+  } catch (err) {
+    if (missing(err)) return undefined
+    throw Error('Unsafe provider descriptor')
+  }
+}
+
+// Probe only a fixed loopback address (never send a secret to a probe).
+// Only a definitive absence permits takeover; timeout => live/unknown.
+function activeListener(address) {
+  return new Promise(resolveActive => {
+    const probe = net.createConnection(address)
+    const finish = active => { probe.destroy(); resolveActive(active) }
+    probe.setTimeout(1000, () => finish(true))
+    probe.once('connect', () => finish(true))
+    probe.once('error', err => finish(!['ECONNREFUSED', 'ENOENT'].includes(err.code)))
   })
-  if (active) return false
-  await unlink(sockPath).catch((err) => {
-    if (err?.code !== 'ENOENT') throw err
-  })
+}
+
+async function hasActiveDescriptor(file) {
+  const item = await descriptor(file)
+  if (item === undefined) return false
+  if (!item || item.version !== 1 || item.transport !== 'loopback-tcp' || item.host !== '127.0.0.1' ||
+    !Number.isInteger(item.port) || item.port < 1 || item.port > 65535 ||
+    !Number.isSafeInteger(item.pid) || item.pid <= 0 || typeof item.secret !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(item.secret)) throw Error('Unsafe provider descriptor')
+  return activeListener({ host: '127.0.0.1', port: item.port })
+}
+
+async function prepareLegacySocket(path) {
+  let info
+  try { info = await lstat(path) } catch (err) { if (missing(err)) return true; throw err }
+  if (!info.isSocket()) throw Error('Unsafe provider socket path')
+  if (await activeListener(path)) return false
+  await unlink(path).catch(ignoreMissing)
   return true
 }
 
+function sameSecret(expected, supplied) {
+  if (typeof supplied !== 'string') return false
+  const bytes = Buffer.from(supplied, 'utf8')
+  return expected.length === bytes.length && timingSafeEqual(expected, bytes)
+}
+
+function providerServer(readSession, secret) {
+  const expected = secret && Buffer.from(secret, 'ascii')
+  const clients = new Set()
+  const server = net.createServer({ allowHalfOpen: true }, socket => {
+    clients.add(socket)
+    const abort = new AbortController()
+    const timer = setTimeout(() => socket.destroy(), 25000).unref()
+    socket.on('error', () => {})
+    socket.once('close', () => { clearTimeout(timer); clients.delete(socket); abort.abort() })
+    let pending = Buffer.alloc(0), dispatched = false
+    const finish = (line) => {
+      if (!socket.destroyed) socket.end(line + '\n', () => socket.destroy())
+    }
+    socket.once('end', () => { if (!dispatched) socket.destroy() })
+    socket.on('data', async chunk => {
+      if (dispatched || pending.length + chunk.length > (expected ? 256 : 16)) return socket.destroy()
+      pending = Buffer.concat([pending, chunk])
+      const lf = pending.indexOf(10)
+      if (lf < 0) return
+      if (lf !== pending.length - 1) return socket.destroy()
+      dispatched = true
+      socket.pause()
+      let op
+      if (expected) {
+        let frame
+        try { frame = JSON.parse(pending.toString('utf8', 0, lf)) } catch { return socket.destroy() }
+        if (!frame || !sameSecret(expected, frame.secret)) return socket.destroy()
+        op = frame.op
+      } else op = pending.toString('utf8', 0, lf).trim()
+      try {
+        if (op !== 'current' && op !== 'refresh') throw Error()
+        const record = await readSession(op, abort.signal)
+        const out = {}
+        for (const field of ['base', 'token', 'account'])
+          if (typeof record?.[field] === 'string') out[field] = record[field]
+        finish(JSON.stringify(out))
+      } catch { finish('{}') }
+    })
+  })
+  return {
+    server,
+    async listen(address) {
+      server.listen(address)
+      await once(server, 'listening')
+    },
+    async close() {
+      const stopped = server.listening ? new Promise(done => server.close(done)) : undefined
+      for (const socket of clients) socket.destroy()
+      await stopped
+    },
+  }
+}
+
+// Host-side IPC entry point. The callback reads the host's credential store;
+// callers discover the random TCP endpoint only through its private descriptor.
+export async function startCredentialProvider(readSession, { port = process.env.TY_PROVIDER_PORT, webPort } = {}) {
+  await ensurePrivateHome()
+  const secret = randomBytes(32).toString('hex')
+  const tcp = providerServer(readSession, secret)
+  const compat = !isWindows && process.env.TY_PROVIDER_TRANSPORT !== 'tcp'
+  let unix, file, providerPort, closing
+  const stopListeners = () => Promise.all([tcp.close(), unix?.close()])
+  try {
+    await tcp.listen({ host: '127.0.0.1', port: 0, exclusive: true })
+    await withProviderLock(async () => {
+      const primary = isLabel(port) ? String(port) : ''
+      const names = [primary]
+      if (!primary && isLabel(webPort)) names.push(String(webPort))
+      for (const label of names) {
+        const candidate = providerFilePath(label)
+        if (await hasActiveDescriptor(candidate)) continue
+        if (compat) {
+          const sock = join(home, label ? 'provider-' + label + '.sock' : 'provider.sock')
+          if (!(await prepareLegacySocket(sock))) continue
+          unix = providerServer(readSession)
+          try { await unix.listen(sock) } catch (err) { if (err.code === 'EADDRINUSE') continue; throw err }
+          await chmod(sock, 0o600)
+        }
+        await atomicWritePrivate(candidate, JSON.stringify({ version: 1, transport: 'loopback-tcp',
+          host: '127.0.0.1', port: tcp.server.address().port, secret, pid: process.pid }) + '\n')
+        file = candidate
+        providerPort = label || undefined
+        return
+      }
+      throw Error('Provider socket already active')
+    })
+  } catch (err) {
+    await stopListeners()
+    throw err
+  }
+  return {
+    providerPort, file,
+    close() {
+      return closing ??= (async () => {
+        // Stop actually serving before withdrawing the announcement. If another
+        // host claimed the stale path in between, leave its descriptor intact.
+        await stopListeners()
+        await withProviderLock(async () => {
+          const current = await descriptor(file)
+          if (current?.secret === secret) await unlink(file).catch(ignoreMissing)
+        })
+      })()
+    },
+  }
+}
+
+function controlOrigin(protocol, host) {
+  if (!['http:', 'https:'].includes(protocol) || typeof host !== 'string' ||
+    !/^(?:localhost|127\.0\.0\.1|\[(?:::1|::ffff:(?:127\.0\.0\.1|7f00:1))\])(?::[0-9]{1,5})?$/i.test(host)) return null
+  try { return new URL(protocol + '//' + host).origin } catch { return null }
+}
+
 export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {}) {
+  const { defineTool, credentialKey } = await loadPeers()
+  const key = credentialKey(name, 'web')
   const paths = await runtimePaths(repo)
   const read = async () => (await ctx.credentials.readRecord(key))?.payload || {}
-  const capture = new Capture(paths.repo, paths.python)
+  const capture = new Capture(paths.repo, paths.python, paths.bundled ? join(home, 'captures') : undefined)
   let surface, summary
   async function configure(input) {
     const payload = validate(input)
@@ -166,71 +367,43 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
     await ctx.credentials.modifyRecord(key, async () => ({ kind: 'grant', payload }))
   }
   async function saveToken(base, token) {
-    if (!token || token.length > 8192 || /[\r\n]/.test(token)) throw Error()
+    if (typeof token !== 'string' || !token || token.length > 8192 || /[\r\n]/.test(token)) throw Error()
     await ctx.credentials.modifyRecord(key, async (record) => {
       if (record?.payload.base !== base) throw Error()
       return { kind: 'grant', payload: { ...record.payload, token } }
     })
   }
-  ctx.authorization.registerFlow({
-    key,
-    label: '听云 APM',
-    methods: [{ id: 'web', label: '网页登录' }],
-    async run(session) {
-      const base = await session.prompt({ kind: 'secret', message: '听云 Origin（含协议和端口）' })
-      const account = await session.prompt({ kind: 'secret', message: '账号' })
-      const password = await session.prompt({ kind: 'secret', message: '密码' })
-      session.signal.throwIfAborted()
-      await configure({ base, account, password })
-    },
-  })
-  // Private provider socket. The gateway never exposes these operations over HTTP.
-  const server = net.createServer((socket) => {
-    socket.on('error', () => {}).setTimeout(25000, () => socket.destroy())
-    let data = ''
-    socket.on('data', async (buf) => {
-      data += buf.toString()
-      if (data.length > 16) return socket.destroy()
-      if (!data.includes('\n')) return
-      socket.pause()
-      try {
-        const op = data.trim()
-        if (!['current', 'refresh'].includes(op)) throw Error()
-        const current = await read()
-        if (op === 'refresh' && silentLogin) {
-          const token = await silentLogin(current, AbortSignal.timeout(20000))
-          if (token) await saveToken(current.base, token)
-        }
-        const { base, token, account } = await read()
-        socket.end(JSON.stringify({ base, token, account }) + '\n')
-      } catch {
-        socket.end('{}\n')
-      }
-    })
-  })
-  let port = process.env.TY_PROVIDER_PORT
-  if (port && !/^[1-9][0-9]{0,4}$/.test(port)) throw Error('Invalid provider port')
-  let sockPath = join(home, port ? `provider-${port}.sock` : 'provider.sock')
-  if (!(await prepareProviderSocket(sockPath))) {
-    // Direct dsh launches and verified external gateways normally use provider.sock.
-    // A second Web host must never unlink the first host's live endpoint.
-    if (port || !ctx.webServer.port) throw Error('Provider socket already active')
-    port = String(ctx.webServer.port)
-    sockPath = join(home, `provider-${port}.sock`)
-    if (!(await prepareProviderSocket(sockPath))) throw Error('Provider socket already active')
-  }
-  server.listen(sockPath)
-  await once(server, 'listening')
-  let gateway, tool, dispose
-  async function close() {
-    dispose?.()
-    server.close()
-    await Promise.all([gateway?.close(), surface?.close()])
+  // Only these public credential fields ever go to an authenticated gateway.
+  const provider = await startCredentialProvider(async (op, signal) => {
+    if (op === 'refresh' && silentLogin) {
+      const current = await read()
+      const token = await silentLogin(current, AbortSignal.any([signal, AbortSignal.timeout(20000)]))
+      signal.throwIfAborted()
+      if (token) await saveToken(current.base, token)
+    }
+    return read()
+  }, { webPort: ctx.webServer?.port })
+  let gateway, tool, dispose, closing
+  function close() {
+    return closing ??= (async () => {
+      try { dispose?.() } finally { await Promise.all([provider.close(), gateway?.close(), surface?.close()]) }
+    })()
   }
   try {
-    await chmod(sockPath, 0o600)
-    gateway = await startGateway(paths, port)
-    tool = registerTool(ctx, gateway)
+    gateway = await startGateway(paths, provider.providerPort)
+    tool = registerTool(ctx, gateway, defineTool)
+    ctx.authorization.registerFlow({
+      key,
+      label: '听云 APM',
+      methods: [{ id: 'web', label: '网页登录' }],
+      async run(session) {
+        const base = await session.prompt({ kind: 'secret', message: '听云 Origin（含协议和端口）' })
+        const account = await session.prompt({ kind: 'secret', message: '账号' })
+        const password = await session.prompt({ kind: 'secret', message: '密码' })
+        session.signal.throwIfAborted()
+        await configure({ base, account, password })
+      },
+    })
     const host = { read, saveToken, capture }
     async function control(input, parent) {
       if (input.op === 'configure') await configure(input)
@@ -268,15 +441,15 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
       async handler(req, res, peer) {
         res.setHeader('Cache-Control', 'no-store')
         res.setHeader('Content-Type', 'application/json')
-        const parent = ctx.webServer.protocol + '//' + req.headers.host
+        const parent = controlOrigin(ctx.webServer.protocol, req.headers.host)
         const authRejected =
           typeof ctx.connection?.requestRejection === 'function'
             ? Boolean(ctx.connection.requestRejection(req))
             : !peer
         if (
           authRejected ||
-          !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
-          !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host) ||
+          !['127.0.0.1', '::1', '::ffff:127.0.0.1', '::ffff:7f00:1'].includes(req.socket.remoteAddress) ||
+          !parent ||
           req.method !== 'POST' ||
           req.headers.origin !== parent ||
           req.headers['x-ty-control'] !== '1'
