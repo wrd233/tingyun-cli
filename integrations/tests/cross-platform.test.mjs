@@ -472,25 +472,37 @@ test('Desktop App connection.fetch control route auto-opens default origin witho
     const openedRes = await routes[0].fetch(new Request('http://127.0.0.1/api/tingyun/control', {
       method: 'POST',
       headers: { 'x-ty-control': '1', 'content-type': 'application/json' },
-      body: JSON.stringify({ op: 'open', parent: 'app://dsh-desktop' }),
+      body: JSON.stringify({ op: 'open', parent: 'dsh-app://app' }),
     }))
     assert.equal(openedRes.status, 200)
     const opened = await openedRes.json()
     assert.equal(opened.configured, true)
     assert.equal(opened.base, DEFAULT_BASE)
     assert.equal(opened.hasCredentials, false)
+    assert.equal(opened.canInsecureTls, true)
+    assert.equal(opened.insecureTls, false)
     assert.equal(opened.origin, 'http://fake.localhost:12345')
-    assert.equal(openedParent, 'app://dsh-desktop')
-    // Configuring a custom origin with empty account/password is allowed.
+    assert.equal(openedParent, 'dsh-app://app')
+    // Configuring a custom private IP with insecureTls is allowed; public domains reject insecureTls.
     const cfgRes = await routes[0].fetch(new Request('http://127.0.0.1/api/tingyun/control', {
       method: 'POST',
       headers: { 'x-ty-control': '1', 'content-type': 'application/json' },
-      body: JSON.stringify({ op: 'configure', base: 'https://10.190.11.88:8080', account: '', password: '' }),
+      body: JSON.stringify({ op: 'configure', base: 'https://10.190.11.88:8080', account: '', password: '', insecureTls: true }),
     }))
     assert.equal(cfgRes.status, 200)
     const cfg = await cfgRes.json()
     assert.equal(cfg.base, 'https://10.190.11.88:8080')
     assert.equal(cfg.hasCredentials, false)
+    assert.equal(cfg.insecureTls, true)
+    const pubRes = await routes[0].fetch(new Request('http://127.0.0.1/api/tingyun/control', {
+      method: 'POST',
+      headers: { 'x-ty-control': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'configure', base: 'https://apm.example.com', account: '', password: '', insecureTls: true }),
+    }))
+    assert.equal(pubRes.status, 200)
+    const pub = await pubRes.json()
+    assert.equal(pub.insecureTls, false)
+    assert.equal(pub.canInsecureTls, false)
   } finally {
     await host.close()
   }

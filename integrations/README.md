@@ -12,13 +12,13 @@
 
 ## 方式二：离线直接安装发布包（不需要 Git 仓库）
 
-将确认来源的 **dsh-plugin-tingyun-1.2.0.tgz** 下载到普通目录。发布包包含 Node Host、内置 Agent 调查规范提示词、双语插件元数据与图标、Python 后端、运行所需 schemas 和协议定义；无需事先 clone、pip install 本项目，也无插件 npm 运行依赖。不要从未审核的来源安装插件。
+将确认来源的 **dsh-plugin-tingyun-1.2.1.tgz** 下载到普通目录。发布包包含 Node Host、内置 Agent 调查规范提示词、双语插件元数据与图标、Python 后端、运行所需 schemas 和协议定义；无需事先 clone、pip install 本项目，也无插件 npm 运行依赖。不要从未审核的来源安装插件。
 
 Windows PowerShell / CMD（先安装 Node、dsh 与 Python 官方运行环境，以下三步相同）：
 
 ~~~powershell
 py -3 -c "import sys; assert sys.version_info >= (3,9); print(sys.executable)"
-dsh plugin --profile web add --offline .\dsh-plugin-tingyun-1.2.0.tgz
+dsh plugin --profile web add --offline .\dsh-plugin-tingyun-1.2.1.tgz
 dsh web
 ~~~
 
@@ -26,7 +26,7 @@ macOS / Linux：
 
 ~~~sh
 python3 -c "import sys; assert sys.version_info >= (3,9); print(sys.executable)"
-dsh plugin --profile web add --offline ./dsh-plugin-tingyun-1.2.0.tgz
+dsh plugin --profile web add --offline ./dsh-plugin-tingyun-1.2.1.tgz
 dsh web
 ~~~
 

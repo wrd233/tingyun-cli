@@ -188,9 +188,11 @@ def _provider_read(op, port, secret, sock_path):
                 raise ValueError("invalid credential provider response")
     session = json.loads(line.decode("utf-8"), object_pairs_hook=_provider_fields)
     fields = ("base", "token", "account")
+    allowed = set(fields) | {"insecure_tls"}
     if (not isinstance(session, dict)
-            or (port is not None and session and set(session) != set(fields))
-            or any(not isinstance(session[k], str) for k in fields if k in session)):
+            or (port is not None and session and (not set(fields).issubset(session) or not set(session).issubset(allowed)))
+            or any(not isinstance(session[k], str) for k in fields if k in session)
+            or ("insecure_tls" in session and type(session["insecure_tls"]) is not bool)):
         raise ValueError("invalid credential provider response")
     return session
 
@@ -230,6 +232,7 @@ def bridge_config(home, root, key, *, allow_unconfigured=False):
         return False
 
     return Config(base, root, token_provider=lambda: session.get("token"), auth_recovery=recover,
+                  insecure_tls=bool(session.get("insecure_tls")),
                   private_values=(*private, session.get("token"), session.get("account")))
 
 

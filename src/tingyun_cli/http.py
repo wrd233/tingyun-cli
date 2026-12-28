@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import ipaddress
 import json
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -11,6 +13,17 @@ from typing import Any, Dict, Optional, Tuple
 from .config import Config
 from .privacy import scrub
 from .safety import assert_read_endpoint, assert_source_read_endpoint
+
+
+def _is_private_https(url: str) -> bool:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        return False
+    try:
+        ip = ipaddress.IPv4Address(parsed.hostname)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip in ipaddress.ip_network("100.64.0.0/10")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -47,8 +60,11 @@ class UrlLibTransport:
         if token:
             headers[self.config.auth_header] = token
         raw = urllib.request.Request(url, data=data, headers=headers, method=request["method"])
+        handlers = [_NoRedirect]
+        if self.config.insecure_tls and _is_private_https(self.config.base_url):
+            handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
         try:
-            response = urllib.request.build_opener(_NoRedirect).open(raw, timeout=30)
+            response = urllib.request.build_opener(*handlers).open(raw, timeout=30)
         except urllib.error.HTTPError as exc:
             response = exc
         with response:

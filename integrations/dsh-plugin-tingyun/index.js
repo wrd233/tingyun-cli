@@ -160,7 +160,16 @@ function registerTool(ctx, gateway, defineTool) {
   return tool
 }
 
-function validate({ base, account = '', password = '' }) {
+function isPrivateHttpsOrigin(value) {
+  if (typeof value !== 'string' || !URL.canParse(value)) return false
+  const u = new URL(value)
+  if (u.protocol !== 'https:' || !net.isIPv4(u.hostname)) return false
+  const [a, b] = u.hostname.split('.').map(Number)
+  return a === 127 || a === 10 || (a === 192 && b === 168) ||
+    (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127)
+}
+
+function validate({ base, account = '', password = '', insecureTls = false }) {
   const raw = typeof base === 'string' ? base.trim() : ''
   const candidate = raw || DEFAULT_BASE
   if (!URL.canParse(candidate)) throw new ControlError('origin')
@@ -169,7 +178,12 @@ function validate({ base, account = '', password = '' }) {
     throw new ControlError('origin')
   if (typeof account !== 'string' || typeof password !== 'string')
     throw Error('Invalid settings')
-  return { base: u.origin, account: account.trim(), password }
+  return {
+    base: u.origin,
+    account: account.trim(),
+    password,
+    insecureTls: Boolean(insecureTls) && isPrivateHttpsOrigin(u.origin),
+  }
 }
 
 const LABEL = /^[1-9][0-9]{0,4}$/
@@ -309,6 +323,7 @@ function providerServer(readSession, secret) {
         if (typeof out.base === 'string') {
           out.token ??= ''
           out.account ??= ''
+          if (record?.insecureTls === true && isPrivateHttpsOrigin(out.base)) out.insecure_tls = true
         }
         finish(JSON.stringify(out))
       } catch { finish('{}') }
@@ -393,7 +408,7 @@ function safeFrameParent(candidate, fallback) {
     const value = raw.trim()
     if (!value || /[\s;'"<>\\]/.test(value)) continue
     if (value === 'file:') return 'file:'
-    if (/^(?:app|dsh|electron):\/\/[a-z0-9._-]+(?::\d{1,5})?$/i.test(value)) return value
+    if (/^(?:app|dsh|dsh-app|electron):\/\/[a-z0-9._-]+(?::\d{1,5})?$/i.test(value)) return value
     try {
       const u = new URL(value)
       const loopback = controlOrigin(u.protocol, u.host)
@@ -409,21 +424,24 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
   const paths = await runtimePaths(repo)
   const read = async () => (await ctx.credentials.readRecord(key))?.payload || {}
   const capture = new Capture(paths.repo, paths.python, paths.bundled ? join(home, 'captures') : undefined)
-  let surface, summary
+  let surface, summary, proxyError = null
   async function configure(input) {
     const next = validate(input)
     if (capture.active) throw Error()
     const previous = await read()
     const changedOrigin = previous.base !== next.base
-    if (changedOrigin) {
+    const changedTls = Boolean(previous.insecureTls) !== Boolean(next.insecureTls)
+    if (changedOrigin || changedTls) {
       await surface?.close()
       surface = null
-      capture.page = '/'
+      proxyError = null
+      if (changedOrigin) capture.page = '/'
     }
     const payload = {
       base: next.base,
-      account: next.account,
-      password: next.password,
+      account: input.account === undefined ? (previous.account || '') : next.account,
+      password: input.password === undefined ? (previous.password || '') : next.password,
+      insecureTls: next.insecureTls,
       token: changedOrigin ? '' : (previous.token || ''),
     }
     await ctx.credentials.modifyRecord(key, async () => ({ kind: 'grant', payload }))
@@ -474,15 +492,21 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
         await configure({ base, account, password })
       },
     })
-    const host = { read, saveToken, capture }
+    const host = {
+      read,
+      saveToken,
+      capture,
+      setProxyError(kind) { proxyError = kind || null },
+    }
     async function control(input, parent) {
       if (input.op === 'configure') await configure(input)
       let record = await read()
       if (input.op === 'open' && !record.base && process.env.TY_NO_DEFAULT_BASE !== '1') {
-        await configure({ base: DEFAULT_BASE, account: '', password: '' })
+        await configure({ base: DEFAULT_BASE, account: '', password: '', insecureTls: false })
         record = await read()
       }
       if (input.op === 'open' && record.base && !surface) {
+        proxyError = null
         const open = surfaceFactory || (process.env.TY_MODE === 'managed' ? openManaged : openProxy)
         surface = await open(host, safeFrameParent(input.parent, parent))
       }
@@ -500,14 +524,19 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
         const result = await tool.execute({ command: 'status' }, { signal: AbortSignal.timeout(5000) })
         verified = result.status === 'SUCCESS' && result.auth === 'CONFIGURED'
       }
+      const effectiveBase = record.base || DEFAULT_BASE
+      const canInsecureTls = isPrivateHttpsOrigin(effectiveBase)
       return {
         verified,
         gateway: await gateway.online(),
         count: capture.active?.count || 0,
         summary,
-        base: record.base || DEFAULT_BASE,
+        base: effectiveBase,
         defaultBase: DEFAULT_BASE,
         hasCredentials: Boolean(record.account && record.password),
+        insecureTls: Boolean(record.insecureTls && canInsecureTls),
+        canInsecureTls,
+        proxyError,
         configured: !!record.base,
         ready: !!record.token,
         recording: !!capture.active,

@@ -46,6 +46,8 @@ window.__ModuleLoader__.load({
 .ty-banner{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:8px 12px 0;padding:8px 11px;border-radius:var(--dsw-radius-md,8px);font-size:12.5px;line-height:1.5;flex-shrink:0;border:1px solid transparent}
 .ty-banner-err{color:var(--dsw-alias-state-error-primary,#b91c1c);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ef4444) 9%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ef4444) 24%,transparent)}
 .ty-banner-ok{color:var(--dsw-alias-state-success-primary,#047857);background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#10b981) 10%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#10b981) 24%,transparent)}
+.ty-banner-warn{color:var(--dsw-alias-state-warn-label,#b45309);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f59e0b) 10%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f59e0b) 28%,transparent);align-items:center}
+.ty-check{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--dsw-alias-label-secondary,#475569);cursor:pointer;user-select:none}
 .ty-banner-close{flex-shrink:0;width:20px;height:20px;border:0;border-radius:4px;background:transparent;color:inherit;opacity:.7;cursor:pointer;font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .ty-banner-close:hover{opacity:1;background:rgba(127,127,127,.14)}
 .ty-drawer{margin:8px 12px 0;padding:12px 14px;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-1,#f8fafc));border:1px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l2,rgba(15,23,42,.12)));display:flex;flex-direction:column;gap:10px;flex-shrink:0}
@@ -107,6 +109,18 @@ window.__ModuleLoader__.load({
       return res
     }
 
+    function isPrivateHttpsText(value) {
+      try {
+        const u = new URL((value || '').trim())
+        if (u.protocol !== 'https:') return false
+        const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(u.hostname)
+        if (!m) return false
+        const [a, b] = [Number(m[1]), Number(m[2])]
+        return a === 127 || a === 10 || (a === 192 && b === 168) ||
+          (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127)
+      } catch { return false }
+    }
+
     function Panel() {
       ensureStyles()
       const [state, set] = useState({})
@@ -116,6 +130,7 @@ window.__ModuleLoader__.load({
       const [baseInput, setBaseInput] = useState(DEFAULT_BASE)
       const [accountInput, setAccountInput] = useState('')
       const [passwordInput, setPasswordInput] = useState('')
+      const [insecureTlsInput, setInsecureTlsInput] = useState(false)
       const [notice, setNotice] = useState(null) // { tone: 'err' | 'ok', text: string }
       const [busy, setBusy] = useState(false)
       const [summaryDismissed, dismissSummary] = useState(false)
@@ -214,6 +229,7 @@ window.__ModuleLoader__.load({
 
       function openSettings() {
         setBaseInput(state.base || defaultBase)
+        setInsecureTlsInput(Boolean(state.insecureTls))
         setAccountInput('')
         setPasswordInput('')
         edit((v) => !v)
@@ -353,6 +369,44 @@ window.__ModuleLoader__.load({
           ),
         ),
 
+        // Actionable 1-click recovery banner for intranet HTTPS self-signed cert or HTTP/HTTPS mismatch
+        state.proxyError === 'tls' &&
+          state.canInsecureTls &&
+          !state.insecureTls &&
+          h(
+            'div',
+            { role: 'status', className: 'ty-banner ty-banner-warn' },
+            h('span', null, '检测到内网自签名 HTTPS 证书，是否信任当前私有 IP 地址？'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'ty-btn ty-btn-primary',
+                disabled: busy,
+                onClick: () => send('configure', { base: activeBase, insecureTls: true }),
+              },
+              '信任此内网证书并重试',
+            ),
+          ),
+
+        state.proxyError === 'wrong_protocol' &&
+          activeBase.startsWith('https://') &&
+          h(
+            'div',
+            { role: 'status', className: 'ty-banner ty-banner-warn' },
+            h('span', null, '目标端口返回非 HTTPS 响应，可能实际运行在 http:// 上。'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'ty-btn ty-btn-primary',
+                disabled: busy,
+                onClick: () => send('configure', { base: activeBase.replace(/^https:/, 'http:'), insecureTls: false }),
+              },
+              '改用 http:// 并重试',
+            ),
+          ),
+
         // Properly inset status / error banner
         notice &&
           h(
@@ -420,6 +474,7 @@ window.__ModuleLoader__.load({
                   base: baseInput,
                   account: accountInput,
                   password: passwordInput,
+                  insecureTls: insecureTlsInput && isPrivateHttpsText(baseInput),
                 })
               },
             },
@@ -466,6 +521,17 @@ window.__ModuleLoader__.load({
                 value: baseInput,
                 onChange: (e) => setBaseInput(e.target.value),
               }),
+              isPrivateHttpsText(baseInput) &&
+                h(
+                  'label',
+                  { className: 'ty-check' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: insecureTlsInput,
+                    onChange: (e) => setInsecureTlsInput(e.target.checked),
+                  }),
+                  h('span', null, '信任此内网自签名 HTTPS 证书（仅限私有 IP）'),
+                ),
             ),
             h(
               'div',
