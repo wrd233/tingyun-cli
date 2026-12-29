@@ -1,6 +1,12 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Tuple
+# --- v1.5 Track A ---
+from .diag_sources import DIAG_ROUTES
+from .normalize_diag import normalize_diag
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES
+from .normalize_config import normalize_config, problem_refs
 from .runtime_sources import ROUTES
 from .normalize_infra import normalize_runtime
 from .investigation_sources import PATHS
@@ -16,6 +22,7 @@ from .normalize_instance import (
     _jvm_chart,
 )
 from .normalize_metrics import (
+    alarm_legend,
     _apm_profiles,
     _chart_item,
     _external,
@@ -31,6 +38,15 @@ __all__ = ['normalize_source', 'classify_exception_signal']
 
 
 def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str, Any], *, run_id: str, raw_ref: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    # --- v1.5 Track A ---
+    if kind in DIAG_ROUTES:
+        return normalize_diag(kind, response, source, run_id, raw_ref)
+    # --- v1.5 Track B ---
+    if kind in CONFIG_ROUTES:
+        return normalize_config(kind, response, source, run_id, raw_ref)
+    if kind in ("global_problems", "app_problems", "app_problem_detail"):
+        normalizer = normalize_runtime if kind in ROUTES else normalize_investigation
+        return problem_refs(kind, normalizer(kind, response, source, run_id, raw_ref))
     if kind in ROUTES:
         return normalize_runtime(kind, response, source, run_id, raw_ref)
     if kind in PATHS:
@@ -69,6 +85,8 @@ def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str
         series = _series(response)
         metric = source.get("metric")
         unit = source.get("unit")
+        if kind == "alarm_metric_series":
+            unit = alarm_legend(response, series, unit)
         items = [{"item_ref": f"series-point-{index:04d}", "item_type": "metric_series_point", "source_run_id": run_id, "source_refs": [raw_ref], **dict(point)} for index, point in enumerate(series, 1)]
         return items, {"metric": {"semantic": metric, "unit": unit, "aggregation": source.get("aggregation", "series"), "semantic_status": source.get("semantic_status", "UNKNOWN")}, "completeness": "BOUNDED" if items else "UNKNOWN"}
     if kind == "jvm_chart":

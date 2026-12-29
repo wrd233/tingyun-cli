@@ -6,6 +6,10 @@ import re
 import time
 
 from .candidates import candidate_semantic_kind, resolve_verified_trace_action_type
+# --- v1.5 Track A ---
+from .diag_sources import DIAG_OPTIONS, DIAG_ROUTES
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_OPTIONS, CONFIG_ROUTES, validate_config_options
 from .runtime_sources import PAGED
 from .source_capabilities import _advanced
 
@@ -34,6 +38,10 @@ PATHS = {
     "app_events": "/server-api/graph/event",
 }
 OPTIONS = {
+    # --- v1.5 Track A ---
+    **DIAG_OPTIONS,
+    # --- v1.5 Track B ---
+    **CONFIG_OPTIONS,
     **dict.fromkeys(PAGED, ("page_size",)),
     "db_sql_list": ("mode",),
     "trace_search": ("page_size", "trace_status", "timeframe", "request_id", "action_type", "sort_field", "sort_direction"),
@@ -53,6 +61,9 @@ PATTERNS = {
 
 
 def validate_options(kind, page, options):
+    # --- v1.5 Track B ---
+    if kind in CONFIG_ROUTES:
+        return validate_config_options(kind, page, options)
     if type(page) is not int or not 1 <= page <= 20:
         raise ValueError("INVALID_PAGE")
     for key, value in options.items():
@@ -60,8 +71,10 @@ def validate_options(kind, page, options):
             raise ValueError("INVALID_SOURCE_OPTION")
         if key == "page_size":
             valid = type(value) is int and 1 <= value <= 50
+        elif key == "mode" and kind in DIAG_ROUTES:
+            valid = isinstance(value, str) and value in DIAG_ROUTES[kind]
         elif key == "sort_field":
-            valid = value == ("timestamp" if kind == "trace_search" else "response")
+            valid = value == ("timestamp" if kind in ("trace_search", "edge_traces") else "response")
         else:
             valid = isinstance(value, str) and re.fullmatch(PATTERNS[key], value)
         if not valid:

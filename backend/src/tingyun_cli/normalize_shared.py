@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Mapping
+from .privacy import scrub
 from .projection import bounded_projection
 from .normalize_trace import _trace_sample_from_source
 
@@ -32,6 +33,13 @@ def _rows_items(kind, rows, source, run_id, raw_ref):
         if kind == "alarm_rules" and row.get("id") is not None:
             item["scope"] = {"type": "alarm_rule", "rule_id": row.get("id"), "business_system_id": row.get("targetParentId"), "business_system_name": row.get("targetParentName")}
         if kind == "trace_logs":
+            if any(row.get(k) and expected and str(row[k]) != str(expected) for k, expected in (
+                    ("applicationId", source.get("application_id")), ("traceId", source.get("trace_id")))):
+                return [], {"protocol_mismatch": {"reason_code": "TRACE_SAMPLE_IDENTITY_MISMATCH"}}
+            item["attributes"] = scrub({k: row[k] for k in ("timestamp", "severityText", "content", "level")
+                                        if isinstance(row.get(k), (str, int, float))})
+            item["name"] = row.get("severityText") or row.get("level") or "log"
+            item["match_scope"] = "TRACE" if source.get("trace_filter") else "APPLICATION_WINDOW"
             observed_time = _observed_timestamp(row.get("timestamp"))
             if observed_time:
                 item["observed_time"] = observed_time
@@ -65,9 +73,12 @@ def _row_wire(kind, row, source):
                                      "actionId", "actionGuid", "timestampTrace", "componentType",
                                      "componentSubtype", "componentName", "opName") if k in row}
     if kind == "error_smart_actions":
-        return {"bizSystemId": source.get("business_system_id"), "actionId": row.get("actionId") or row.get("actionCode")}
+        return {"bizSystemId": source.get("business_system_id"), "actionId": row.get("actionId") or row.get("actionCode"),
+                "applicationId": row.get("applicationId") or source.get("application_id"),
+                **{k: row[k] for k in ("actionType", "actionName", "errorLevel", "errorName", "errorMode")
+                   if row.get(k)}}
     if kind == "trace_logs":
-        return {"traceId": source.get("trace_id"), "bizSystemId": source.get("business_system_id"), "applicationId": row.get("applicationId")}
+        return {"traceId": source.get("trace_id"), "bizSystemId": source.get("business_system_id"), "applicationId": row.get("applicationId") or source.get("application_id")}
     return {}
 
 

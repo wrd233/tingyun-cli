@@ -2,12 +2,27 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+# --- v1.5 Track A ---
+from .diag_sources import DIAG_ROUTES, method_for, endpoint_id as diag_id
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES
 from .runtime_sources import ROUTES, route_id
 from .investigation_sources import PATHS, endpoint_id
 
 
-def promotion_matrix() -> Dict[str, Dict[str, Any]]:
+def promotion_matrix(*, include_deltas=True) -> Dict[str, Dict[str, Any]]:
+    """All consolidated runtime promotion rows (v1.5 Track A + Track B included in canonical ledgers)."""
+    pending_a = [
+        _advanced(kind + "_" + variant, diag_id(method_for(kind, variant), path), kind)
+        for kind, routes in DIAG_ROUTES.items() if include_deltas for variant, path in routes.items()
+    ]
+    pending_b = [
+        _advanced(kind + "_" + mode.replace("-", "_"), route.endpoint_id, kind, variants={"mode": [mode]})
+        for kind, routes in CONFIG_ROUTES.items() if include_deltas for mode, route in routes.items()
+    ]
     rows = [
+        *pending_a,
+        *pending_b,
         *(_advanced(kind + "_" + variant, route_id(path), kind)
           for kind, routes in ROUTES.items() for variant, path in routes.items()),
         *(_advanced(name, endpoint_id(name), "search_trace_candidates" if name == "trace_search" else name) for name in PATHS),
@@ -24,7 +39,7 @@ def promotion_matrix() -> Dict[str, Dict[str, Any]]:
         _advanced("list_external_calls", "ep_post_server_api_application_ext_urilist", "list_external_calls"),
         _advanced("list_trace_exceptions", "ep_post_server_api_action_trace_detail_exceptions", "list_trace_exceptions"),
         _advanced("get_trace_stack", "ep_post_server_api_action_trace_detail_stacktraces", "get_trace_stack"),
-        _advanced("read_jvm_chart", "ep_post_server_api_instance_jvm_chart", "read_jvm_chart", variants={"chart": ["heap", "gc", "threads", "session"]}),
+        _advanced("read_jvm_chart", "ep_post_server_api_instance_jvm_chart", "read_jvm_chart", variants={"chart": ["heap", "gc", "threads", "session", *(["thread_pool"] if include_deltas else [])]}),
         _advanced("read_application_info", "ep_post_server_api_graph_information", "read_application_info"),
         _advanced("read_agent_version", "ep_post_server_api_action_trace_detail_queryagentversioninfo", "read_agent_version"),
         _advanced("read_instance_cpu_chart", "ep_post_server_api_instance_cpu_chart", "read_instance_cpu_chart"),

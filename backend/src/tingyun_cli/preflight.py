@@ -5,6 +5,10 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from .candidates import is_inspect_call_tree_eligible, is_investigate_trace_eligible
 from .item_catalog import ItemCatalogError, resolve_item
 from .investigation_sources import PATHS, ERROR_PATHS, investigation_request, validate_options
+# --- v1.5 Track A ---
+from .diag_sources import DIAG_ROUTES, diag_request, required as required_identity
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES, config_request
 from .runtime_sources import ROUTES, runtime_request
 from .source_capabilities import (
     action_chart_request,
@@ -119,7 +123,7 @@ def _validate_source_inputs(
     ranking: str,
     page: int = 1,
     event_type: str = "1,4,7",
-    chart: str = "heap",
+    chart: Optional[str] = None,
     error_name: Optional[str] = None,
     options=None,
     clock=None,
@@ -134,10 +138,27 @@ def _validate_source_inputs(
     if capability == "deploy_hosts" and (source_run_id or source_item_ref):
         raise Blocked("INVALID_SOURCE_OPTION")
     global_entry = capability == "global_topo" and not (source_run_id or source_item_ref)
+    # --- v1.5 Track B ---
+    if capability in CONFIG_ROUTES:
+        global_entry = not (source_run_id or source_item_ref)
     if not global_entry and capability not in {"deploy_hosts", "alarm_events", "alarm_rules", "alarm_config_catalog", "apm_profiles", "alarm_summary"}:
         if not source_run_id or not source_item_ref:
             raise Blocked("SOURCE_IDENTITY_INCOMPLETE")
-        source = _validated_source(store, source_run_id, source_item_ref)
+        # --- v1.5 Track B ---
+        if capability in CONFIG_ROUTES:
+            try:
+                resolved = resolve_item(store.root, f"{source_run_id}/{source_item_ref}")
+            except ItemCatalogError as exc:
+                raise Blocked("INVALID_SOURCE_REF") from exc
+            if (resolved.manifest.get("run_id") != source_run_id
+                    or resolved.manifest.get("overall") not in ("SUCCESS", "PARTIAL")
+                    or resolved.artifact.get("status") != "SUCCESS"
+                    or not any(d.get("path") == resolved.evidence_ref and d.get("status") == "SUCCESS"
+                               for d in resolved.manifest.get("artifacts", []))):
+                raise Blocked("INVALID_SOURCE_REF")
+            source = resolved.item
+        else:
+            source = _validated_source(store, source_run_id, source_item_ref)
         projection = evaluate_item_transitions(
             source, f"{source_run_id}/{source_item_ref}"
         )
@@ -192,7 +213,7 @@ def _source_request_for_capability(
     ranking: str,
     page: int = 1,
     event_type: str = "1,4,7",
-    chart: str = "heap",
+    chart: Optional[str] = None,
     error_name: Optional[str] = None,
     options=None,
 ) -> Tuple[Dict[str, Any], str, str, Dict[str, Any]]:
@@ -204,6 +225,14 @@ def _source_request_for_capability(
     if capability in ERROR_PATHS and error_name is not None:
         opts["error_name"] = error_name
     validate_options(capability, page, opts)
+    # --- v1.5 Track A ---
+    if capability in DIAG_ROUTES:
+        return diag_request(capability, source, time_context, page, chart, opts)
+    # --- v1.5 Track B ---
+    if capability in CONFIG_ROUTES:
+        if chart is not None or error_name is not None:
+            raise ValueError("INVALID_SOURCE_OPTION")
+        return config_request(capability, source, time_context, page, opts)
     if capability in ROUTES:
         return runtime_request(capability, source, time_context, page, chart, opts)
     if capability in PATHS:
@@ -239,7 +268,7 @@ def _source_request_for_capability(
         required = ("alarmEventId", "metric", "codeIndex", "policyId", "policyCheckMode", "product", "targetType", "eventItems")
         if any(identity.get(field) in (None, "", []) for field in required):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
-        return alarm_metric_series_request(identity, time_context), "alarm_metric_series.json", "alarm_metric_series", {"capability": "read_alarm_metric_series", "alarm_id": str(identity["alarmEventId"]), "metric": identity["metric"], "unit": "UNKNOWN", "semantic_status": "UNKNOWN", **parent}
+        return alarm_metric_series_request(identity, time_context), "alarm_metric_series.json", "alarm_metric_series", {"capability": "read_alarm_metric_series", "alarm_id": str(identity["alarmEventId"]), "metric": identity["metric"], "unit": identity.get("unit", "UNKNOWN"), "semantic_status": "UNKNOWN", **parent}
     if capability == "recent_requests":
         biz_id = identity.get("bizSystemId")
         if not biz_id:
@@ -268,7 +297,11 @@ def _source_request_for_capability(
             return trace_exceptions_request(identity, time_context), "trace_exceptions.json", "trace_exceptions", metadata
         return trace_stack_request(identity, time_context), "trace_stack.json", "trace_stack", metadata
     if capability == "jvm_chart":
-        if not _is_verified_instance_source(source):
+        if chart == "thread_pool":
+            if source.get("kind") != "jvm_thread_pool":
+                raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+            parent["metricCategory"] = required_identity(identity, "metricCategory")
+        elif not _is_verified_instance_source(source):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         required = ("bizSystemId", "applicationId", "instanceId")
         if any(identity.get(field) in (None, "") for field in required):
@@ -348,7 +381,7 @@ def _source_request_for_capability(
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
         kind = "actions" if capability == "error_smart_actions" else "exceptions"
         request = error_smart_request(kind, str(biz_id), str(identity.get("bizSystemName") or ""), identity.get("applicationId"), time_context)
-        return request, f"{capability}.json", capability, {"capability": "read_error_smart_actions" if capability == "error_smart_actions" else "read_error_smart_exceptions", "business_system_id": str(biz_id), "business_system_name": identity.get("bizSystemName") or "", **parent}
+        return request, f"{capability}.json", capability, {"application_id": identity.get("applicationId"), "capability": "read_error_smart_actions" if capability == "error_smart_actions" else "read_error_smart_exceptions", "business_system_id": str(biz_id), "business_system_name": identity.get("bizSystemName") or "", **parent}
     if capability == "instance_agent_check":
         application_id = identity.get("applicationId")
         if application_id in (None, ""):
@@ -364,7 +397,10 @@ def _source_request_for_capability(
     if capability == "trace_logs":
         if (source or {}).get("kind") not in {"trace", "trace_locate"} or identity.get("traceId") in (None, ""):
             raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
-        return trace_logs_request(identity, time_context), "trace_logs.json", "trace_logs", {"capability": "read_trace_logs", "business_system_id": identity.get("bizSystemId"), "trace_id": str(identity["traceId"]), **parent}
+        if not identity.get("applicationId"):
+            raise ValueError("SOURCE_IDENTITY_INCOMPLETE")
+        legacy = (source.get("source") or {}).get("capability") == "trace_search"
+        return trace_logs_request(identity, time_context, trace_filter=legacy), "trace_logs.json", "trace_logs", {"capability": "read_trace_logs", "trace_filter": legacy, "application_id": identity.get("applicationId"), "business_system_id": identity.get("bizSystemId"), "trace_id": str(identity["traceId"]), **parent}
     if capability == "error_traces":
         biz_id, app_id = identity.get("bizSystemId"), identity.get("applicationId")
         if not biz_id or not app_id:
@@ -407,7 +443,11 @@ def _is_verified_instance_source(source: Optional[Mapping[str, Any]]) -> bool:
 
 def _resolve_source(store: RunStore, run_id: str, item_ref: str) -> Dict[str, Any]:
     try:
-        return resolve_item(store.root, f"{run_id}/{item_ref}").item
+        resolved = resolve_item(store.root, f"{run_id}/{item_ref}")
+        if (resolved.manifest.get("overall") not in ("SUCCESS", "PARTIAL")
+                or resolved.artifact.get("status") != "SUCCESS"):
+            raise Blocked("INVALID_SOURCE_REF")
+        return resolved.item
     except ItemCatalogError as exc:
         invalid_but_non_path_legacy_pair = (
             exc.reason_code == "INVALID_TYPED_REF"
@@ -428,7 +468,7 @@ def _read_manifest(store: RunStore, run_id: str) -> Dict[str, Any]:
 
 def _action_identity_complete(source: Dict[str, Any], action: str) -> bool:
     if action == "investigate_trace":
-        return is_investigate_trace_eligible(source)
+        return source.get("kind") == "trace" or is_investigate_trace_eligible(source)
     if action == "inspect_call_tree":
         return is_inspect_call_tree_eligible(source)
     return False

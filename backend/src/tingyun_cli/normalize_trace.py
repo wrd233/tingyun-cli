@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Mapping
 from .action_contracts import apply_action_contracts
 from .trace_url import build_trace_detail_url
@@ -9,6 +10,7 @@ def _trace_sql(response, source, run_id, raw_ref):
     data = response.get("data")
     if not isinstance(data, Mapping) or not data.get("sql"):
         return []
+    cut = re.search(r"\.\.\[(\d{1,12}) more chars\]", str(data["sql"]))
     observed_time = {"timestamp_epoch_ms": source.get("query_timestamp")}
     return [{
         "item_ref": "trace-sql-0001",
@@ -26,6 +28,7 @@ def _trace_sql(response, source, run_id, raw_ref):
             source, source.get("trace_id"), observed_time
         ),
         "sql": data.get("sql"),
+        **({"truncated": True, "truncated_more_chars": int(cut[1])} if cut else {}),
         "available_actions": [],
         "action_contracts": [],
         "action_blockers": [],

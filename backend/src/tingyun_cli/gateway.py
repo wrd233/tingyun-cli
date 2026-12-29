@@ -28,7 +28,8 @@ from .gateway_catalog import (
 from .inline_preview import attach_inline_preview
 from .investigation_sources import ERROR_PATHS, OPTIONS, validate_options
 from .item_catalog import ItemCatalogError, read_object, resolve_item, safe_run_path, validate_manifest_run_id
-from .local_analytics import run_local_analysis
+# --- v1.5 Track B ---
+from .local_analytics import _check_output_budget, run_local_analysis
 from .privacy import scrub
 from .projection import sanitize_projection
 from .read_context import ScopedRunCache, SessionStateTracker, scope_from_session
@@ -577,9 +578,14 @@ class Handler(BaseHTTPRequestHandler):
             )
             return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
 
+        # --- v1.5 Track B ---
+        # All local analyses bypass the acquisition cache and RunStore.
         if v2 and command == "analyze":
+            # --- v1.5 Track A --- keep local analyzers ahead of RunStore and reuse lookup.
+            from .local_analytics import _check_output_budget
             result = run_local_analysis(config.data_root, v2_opts)
-            return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+            public = sanitize_projection(scrub(public_result(result), *private, config.auth_value))
+            return self.reply(200, _check_output_budget(public, v2_opts["analysis"]))
 
         # Opt-in short-TTL finalized Run pointer reuse (ONLY when v2 + fresh=False).
         scope = tracker.current_scope() if tracker is not None else None

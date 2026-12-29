@@ -14,7 +14,11 @@ export const TINGYUN_PROMPT_SECTION = Object.freeze({
     '2. Follow the chain: `discover` -> `run show` (`run_id`) -> `item show` / `can` (`from: "<run_id>/<item_ref>"`) -> `collect` (`from`, `time_context`) -> `run show` -> `item show` / `can` -> `investigate` (`investigate_trace` or `inspect_call_tree`) or bounded `source` (`recipe`, `time_context`).',
     '3. Never guess or pass raw IDs (`bizSystemId`, `applicationId`, `actionId`, `traceId`, `instanceId`), never infer identity from display names/IPs/order, and only invoke transitions currently marked `AVAILABLE` by `item show` / `can`.',
     '4. Respect evidence semantics: `FAILED` (request/semantic error) differs from `EMPTY` (valid empty result); `PARTIAL` retains usable artifacts; `error_rate` is already a percentage (`5` means 5%); never mix `requested_time_context` with `observed_time`; never fabricate internal Tingyun URLs unless `navigation.status === "AVAILABLE"`.',
+    // --- v1.5 Track B ---
+    'For missing signals, check help for collection-settings, data-items, error-config, anomaly-policies, alarm-delivery, event-center, problem-detail and system-catalog. Respect per-mode parent requirements. Use analyze audit_observability_config or evidence_readiness with run_ids (1–8 comma-separated finalized Runs), or diff_app_configs with before and incident item refs. Cite explains_empty_signals as possible explanations only. Missing evidence cannot prove a delivery failure.',
     '5. Keep requests bounded: pick one explicit target per `collect` / `investigate` / `source` call; never auto-fan-out or paginate blindly; `can` means executable, not root cause or priority.',
+    // --- v1.5 Track A ---
+    'Use help or recipes for exact modes. Local analyze supports summarize_call_tree, diff_call_trees and compare_instances on finalized evidence.',
   ].join('\n'),
 })
 

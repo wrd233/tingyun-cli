@@ -4,6 +4,10 @@ from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional, Tuple
 
 from .investigation_sources import ERROR_PATHS, PATHS, action_type
+# --- v1.5 Track A ---
+from .diag_sources import DIAG_ROUTES
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES, IDENTITIES, parent_modes, valid_identity
 from .runtime_sources import ROUTES, DB_KEYS, POOL_KEYS
 from .safety import valid_business_id
 from .candidates import candidate_semantic_kind, resolve_verified_trace_action_type
@@ -13,6 +17,10 @@ TRANSITION_CONTRACT_VERSION = 1
 
 
 _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY = {
+    # --- v1.5 Track A ---
+    **{name.replace("_", "-"): name for name in DIAG_ROUTES},
+    # --- v1.5 Track B ---
+    **{name.replace("_", "-"): name for name in CONFIG_ROUTES},
     **{name.replace("_", "-"): name for name in ROUTES},
     **{name.replace("_", "-"): name for name in PATHS},
     "performance-error-series": "performance_error_series",
@@ -89,6 +97,12 @@ class TransitionSpec:
             "required_parameters": list(self.required_parameters),
             "logical_request_budget": self.logical_request_budget,
         }
+        # --- v1.5 Track B ---
+        if self.predicate == "config":
+            runtime = _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY[self.capability]
+            if runtime != "problem_detail":
+                result["allowed_modes"] = parent_modes(runtime, self.consumes_kind)
+                invocation["input"]["mode"] = result["allowed_modes"][0]
         if status == "BLOCKED":
             result["reason_code"] = reason_code or self.missing_identity_reason
             result["missing_identity_fields"] = list(missing)
@@ -113,6 +127,50 @@ def _source_spec(
         required_parameters=required_parameters,
         predicate=predicate,
     )
+
+
+# --- v1.5 Track A ---
+def _diag_edges():
+    biz = ("bizSystemId",)
+    app = biz + ("applicationId",)
+    inst = app + ("instanceId",)
+    chart = ("time_context", "chart")
+
+    def edge(name, kind, keys, params=("time_context",), predicate=None):
+        return _source_spec("source_" + name, kind, name.replace("_", "-"), keys, params, predicate)
+
+    applications = ("application", "application_info", "candidate")
+    systems = ("business_system", "business_system_candidate")
+    for kind in (*applications, "alarm_detail"):
+        yield edge("instance_metrics", kind, ("applicationId",))
+        yield edge("app_backtrace", kind, app)
+        yield edge("app_service_flow", kind, app)
+    for kind in (*applications, "background_action"):
+        yield edge("background_list", kind, app)
+    for kind in (*applications, "request_info", "error_smart_actions", "background_action", "service_interface"):
+        yield edge("request_deep", kind, app + ("actionId",))
+    for kind in ("instance", "instance_meta"):
+        yield edge("instance_meta", kind, ("applicationId", "instanceId"), predicate="instance_or_ip")
+        yield edge("jvm_thread_pools", kind, inst)
+        yield edge("process_remote_chart", kind, ("hostId", "processName"), chart)
+    yield edge("jvm_chart", "jvm_thread_pool", inst + ("metricCategory",), chart)
+    for kind in ("instance", "instance_meta", "deploy_host", "request_host", "host_info"):
+        if kind != "host_info":
+            yield edge("host_info", kind, ("hostId",))
+        yield edge("host_chart", kind, ("hostId",), chart)
+    for kind in (*systems, *applications, "topology_edge", "topo_line_item"):
+        yield edge("topo_line", kind, biz + ("callerBizSystemId", "calleeBizSystemId"), predicate="line")
+        yield edge("edge_traces", kind, biz + ("callerBizSystemId",))
+    yield edge("topo_line", "external_dependency", app + ("componentSubtype",))
+    component = biz + ("componentSubtype", "componentName")
+    yield edge("db_deep", "database_component", component, predicate="db_component")
+    for kind in systems:
+        yield edge("nosql_deep", kind, biz)
+    yield edge("nosql_deep", "nosql_component", component)
+    yield TransitionSpec("investigate_trace", "trace", "CORE_LIVE", "investigate",
+                         ("bizSystemId", "traceId", "queryTimestamp"), action="investigate_trace",
+                         predicate="edge_sample")
+
 
 
 def _investigation_edges():
@@ -335,7 +393,7 @@ _TRANSITIONS = (
         "source_trace_logs",
         "trace",
         "trace-logs",
-        ("traceId",),
+        ("traceId", "applicationId"),
     ),
     TransitionSpec(
         transition_id="inspect_call_tree",
@@ -356,7 +414,7 @@ _TRANSITIONS = (
         "source_trace_logs",
         "trace_locate",
         "trace-logs",
-        ("traceId",),
+        ("traceId", "applicationId"),
     ),
     _source_spec(
         "source_trace_exceptions",
@@ -465,10 +523,19 @@ _TRANSITIONS = (
         predicate="candidate_required",
     ),
     *_investigation_edges(),
+    # --- v1.5 Track A ---
+    *_diag_edges(),
+    # --- v1.5 Track B ---
+    *(_source_spec("source_" + recipe, parent, recipe.replace("_", "-"), keys, predicate="config")
+      for recipe in CONFIG_ROUTES for parent, keys in IDENTITIES.items()
+      if parent and parent_modes(recipe, parent)),
 )
 
 
 _ITEM_KIND_POLICIES = {
+    # --- v1.5 Track B ---
+    **dict.fromkeys((route.item for modes in CONFIG_ROUTES.values() for route in modes.values()), "EVIDENCE_ONLY"),
+    **dict.fromkeys((k for k in IDENTITIES if k), "HAS_TRANSITIONS"),
     **dict.fromkeys(("database_component", "database_pool", "database_sql", "deploy_host",
                      "host_process", "topology_node"), "HAS_TRANSITIONS"),
     **dict.fromkeys(("database_sample", "database_operation", "database_error", "database_chart",
@@ -500,10 +567,15 @@ _ITEM_KIND_POLICIES = {
     "alarm_rules": "EVIDENCE_ONLY",
     "alarm_target_group": "EVIDENCE_ONLY",
     "external_traces": "EVIDENCE_ONLY",
-    "error_smart_actions": "EVIDENCE_ONLY",
+    "error_smart_actions": "HAS_TRANSITIONS",
     "error_smart_exceptions": "HAS_TRANSITIONS",
     "trace_logs": "EVIDENCE_ONLY",
-    "request_info": "EVIDENCE_ONLY",
+    "request_info": "HAS_TRANSITIONS",
+    **dict.fromkeys(("application", "business_system", "instance_meta", "host_info", "jvm_thread_pool",
+                     "topo_line_item", "topology_edge", "nosql_component", "background_action",
+                     "request_host"), "HAS_TRANSITIONS"),
+    **dict.fromkeys(("service_flow_node", "diag_series", "diag_graph_node", "upstream_action",
+                     "upstream_ip", "request_fact", "nosql_sample"), "EVIDENCE_ONLY"),
     "action_chart": "EVIDENCE_ONLY",
     "apdex_series": "EVIDENCE_ONLY",
     "apm_profiles": "EVIDENCE_ONLY",
@@ -533,8 +605,24 @@ def evaluate_item_transitions(item: Mapping[str, Any], ref: str) -> Dict[str, An
             if wire_identity.get(field) in (None, "", [])
             and not (field == "containerName" and wire_identity.get(field) == "")
         )
+        if spec.predicate == "edge_sample" and (item.get("source") or {}).get("capability") != "edge_traces":
+            continue
+        if spec.predicate == "instance_or_ip" and wire_identity.get("env") and (
+                wire_identity.get("ip") or wire_identity.get("instanceIp")):
+            missing = ()
+        if spec.predicate == "line" and wire_identity.get("componentType") == "External" and all(
+                wire_identity.get(k) for k in ("bizSystemId", "applicationId", "componentSubtype")):
+            missing = ()
         if missing:
             blocked.append(spec.project(ref, status="BLOCKED", missing=missing))
+        # --- v1.5 Track A ---
+        elif spec.predicate == "db_component" and wire_identity.get("componentType", "Database") != "Database":
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="INVALID_DATABASE_SOURCE"))
+        # --- v1.5 Track B ---
+        elif spec.predicate == "config" and not all(
+            valid_identity(key, wire_identity[key]) for key in spec.required_identity
+        ):
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="INVALID_SOURCE_IDENTITY"))
         elif spec.predicate == "database" and (
             wire_identity["componentType"] != "Database" or wire_identity["dataType"] != "COMP"
         ):
