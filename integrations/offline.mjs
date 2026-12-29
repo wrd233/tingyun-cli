@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { randomBytes } from 'node:crypto'
+import { skillFiles } from './dsh-plugin-tingyun/skills.js'
 import { playwrightPath } from './playwright.mjs'
 import { existsSync, realpathSync } from 'node:fs'
 import { cp, stat, mkdtemp, readFile, writeFile, mkdir, copyFile, readdir, rm } from 'node:fs/promises'
@@ -298,11 +299,12 @@ try {
     await mkdir(join(integrationRoot,'dsh-plugin-tingyun','scripts'),{recursive:true})
     await mkdir(join(integrationRoot,'dsh-plugin-tingyun','locale'),{recursive:true})
     await mkdir(join(integrationRoot,'dsh-plugin-tingyun','docs'),{recursive:true})
+    for (const file of skillFiles) await mkdir(join(integrationRoot, 'dsh-plugin-tingyun', file, '..'), {recursive:true})
     // Stage only real inputs used by the packer/launcher, not shell wrappers,
     // hidden config, developer profiles, previously built archives, or fixtures.
     const needed = ['local.mjs','playwright.mjs','gateway/verify.py',
       ...['package.json','platform.js','index.js','client.js','proxy.js','managed.js','capture.js','runtime.js',
-        'prompt.js','icon.svg','locale/en.json','locale/zh.json','docs/DETAIL.md','docs/DETAIL.zh.md',
+        'prompt.js','skills.js',...skillFiles,'icon.svg','locale/en.json','locale/zh.json','docs/DETAIL.md','docs/DETAIL.zh.md',
         'cordis.patch.yml','scripts/pack.mjs','scripts/build.mjs'].map(name => 'dsh-plugin-tingyun/'+name)]
     for (const file of needed) await copyFile(join(repo,'integrations',file),join(integrationRoot,file))
     await mkdir(home, { mode: 0o700 })

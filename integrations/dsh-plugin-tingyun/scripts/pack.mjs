@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { buildChildEnv, resolveCommand } from '../platform.js'
+import { skillFiles } from '../skills.js'
 import { build } from './build.mjs'
 
 const plugin = resolve(import.meta.dirname, '..')
@@ -14,6 +15,8 @@ const repo = resolve(plugin, '../..')
 const protocol = ['endpoint-contracts.yaml', 'workflows.yaml', 'gaps-and-conflicts.md', 'tingyun-capability-protocol.md']
 const required = [
   'prompt.js',
+  'skills.js',
+  ...skillFiles,
   'icon.svg',
   'locale/en.json',
   'locale/zh.json',
@@ -32,6 +35,8 @@ const runtimeFiles = [
   'capture.js',
   'managed.js',
   'prompt.js',
+  'skills.js',
+  ...skillFiles,
   'cordis.patch.yml',
   'icon.svg',
   'locale/en.json',
@@ -133,7 +138,7 @@ export function packageMatches(target, expected = packageFiles()) {
       }
       return true
     }
-    return ['backend', 'locale', 'docs'].every(root => verifyTree(root))
+    return ['backend', 'locale', 'docs', 'skills'].every(root => verifyTree(root))
   } catch { return false }
 }
 

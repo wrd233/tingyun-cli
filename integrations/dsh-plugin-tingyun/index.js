@@ -12,6 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { Capture } from './capture.js'
 import { openProxy, readBody, sensitive } from './proxy.js'
 import { openManaged } from './managed.js'
+import { registerSkills } from './skills.js'
 import { registerSystemPrompt } from './prompt.js'
 
 function fallbackDefineTool(options) {
@@ -68,7 +69,9 @@ export const inject = ['tools', 'credentials', 'authorization']
 class ControlError extends Error {}
 
 const V2_ONLY_COMMANDS = new Set(['help', 'recipes', 'analyze'])
+const VIEW_COMMANDS = new Set(['can', 'item show', 'run show', 'recipes'])
 const V2_ONLY_FIELDS = new Set([
+  'view',
   'inline_preview',
   'fresh',
   'as_of_run',
@@ -79,7 +82,6 @@ const V2_ONLY_FIELDS = new Set([
   'run_ids',
   'analysis',
   // --- v1.5 Track A ---
-  'run_ids',
   'before',
   'incident',
   'candidate',
@@ -136,6 +138,7 @@ function registerTool(ctx, gateway, defineTool, stateController) {
     sort_field: { type: 'string', enum: ['timestamp', 'response'] },
     sort_direction: { type: 'string', enum: ['asc', 'desc', 'ASC', 'DESC'] },
     with_transitions: { type: 'boolean' },
+    view: { type: 'string', enum: ['compact', 'full'], description: 'can, item/run show, recipes. Full for original fields or pages.' },
     inline_preview: { type: 'string', enum: ['top', 'single'], description: 'Opt-in bounded receipt preview (<=3 items, <=2 KiB)' },
     fresh: { type: 'boolean', description: 'Default true; set false with exact range or as_of_run to reuse a verified recent Run' },
     as_of_run: { type: 'string', description: 'Finalized run_id whose frozen window to reuse when fresh=false' },
@@ -180,7 +183,7 @@ function registerTool(ctx, gateway, defineTool, stateController) {
   const tool = defineTool({
     name: 'tingyun_read',
     description:
-      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from), or pass inline_preview:"top" on acquire calls to get <=3 refs directly in the receipt. Use help / recipes (0 HTTP) to inspect valid fields and source recipes, or analyze (0 HTTP) on finalized Runs and refs. Collect requires from and time_context. Only use AVAILABLE transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
+      'Tingyun read-only. recipes query matches recipe/mode/chart. help takes recipe (+ mode or chart) or target. can lists current contracts. item show with_transitions combines facts and contracts. analyze is local.',
     // dsh accepts a subset of JSON Schema. Keep the extra bounds in execute.
     parameters: Object.fromEntries(Object.entries(parameters).map(([key, rule]) => {
       const { minimum, maximum, maxLength, pattern, ...schema } = rule
@@ -191,6 +194,11 @@ function registerTool(ctx, gateway, defineTool, stateController) {
       exec.signal.throwIfAborted()
       if (!args || typeof args !== 'object' || Array.isArray(args)) throw Error('Invalid arguments')
       if (Object.keys(args).some((k) => !Object.hasOwn(parameters, k))) throw Error('Unknown command field')
+      if (Object.hasOwn(args, 'view') && (!VIEW_COMMANDS.has(args.command) || !parameters.view.enum.includes(args.view))) {
+        return { error: 'invalid request', code: 'INVALID_FIELD', issues: [
+          { field: 'view', reason: VIEW_COMMANDS.has(args.command) ? 'INVALID_ENUM' : 'NOT_ALLOWED_FOR_COMMAND' },
+        ] }
+      }
       for (const [key, value] of Object.entries(args)) {
         const rule = parameters[key]
         if (rule.type === 'boolean' && typeof value !== 'boolean') throw Error('Invalid boolean')
@@ -200,7 +208,12 @@ function registerTool(ctx, gateway, defineTool, stateController) {
           throw Error('Invalid integer')
         if (rule.type === 'string' && (typeof value !== 'string' || value.length > (rule.maxLength || 512) ||
             !value || /[\x00-\x1f\x7f]/.test(value) || (rule.pattern && !new RegExp(rule.pattern).test(value)) ||
-            (rule.enum && !rule.enum.includes(value)))) throw Error('Invalid string')
+            (rule.enum && !rule.enum.includes(value)))) {
+          if ((args.command === 'help' && ['mode', 'chart'].includes(key)) ||
+              (args.command === 'recipes' && key === 'query'))
+            return { error: 'invalid request', code: 'INVALID_FIELD', issues: [{ field: key, reason: 'INVALID_FORMAT' }] }
+          throw Error('Invalid string')
+        }
       }
       if (args.run_ids !== undefined) {
         const ids = args.run_ids.split(',')
@@ -225,11 +238,20 @@ function registerTool(ctx, gateway, defineTool, stateController) {
       const usesV2 = V2_ONLY_COMMANDS.has(args.command) ||
         Object.keys(args).some((k) => V2_ONLY_FIELDS.has(k)) ||
         (args.command !== 'run show' && args.sort !== undefined)
-      const negotiated = await stateController.ensureNegotiated(args.command, usesV2, exec.signal)
+      const navigation = VIEW_COMMANDS.has(args.command)
+      const negotiated = await stateController.ensureNegotiated(args.command, usesV2 || navigation, exec.signal)
       if (usesV2 && !negotiated.v2) {
         throw Error('当前网关不支持 v2 扩展能力')
       }
 
+      const views = negotiated.capabilities.includes('compact_views')
+      const extra = args.view !== undefined || (args.command === 'recipes' && args.query !== undefined) ||
+        (args.command === 'help' && (args.mode !== undefined || args.chart !== undefined))
+      if (extra && !views) throw Error('当前网关不支持 compact_views')
+      const autoCompact = views && navigation && args.view === undefined &&
+        !(args.command === 'recipes' && (args.cursor !== undefined || args.limit !== undefined))
+      const bodyText = JSON.stringify(autoCompact ? { ...args, view: 'compact' } : args)
+      if (Buffer.byteLength(bodyText) > 8192) throw Error('Request too large')
       const callEpoch = stateController.currentEpoch()
       const headers = {
         Authorization: 'Bearer ' + gateway.key,
@@ -245,7 +267,7 @@ function registerTool(ctx, gateway, defineTool, stateController) {
         headers,
         signal: exec.signal,
         redirect: 'error',
-        body: JSON.stringify(args),
+        body: bodyText,
       })
       const body = await res.json()
       if (args.command === 'status' && res.ok) {
@@ -618,10 +640,11 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
     syncSnapshotFromRecord(latest)
     return latest
   }, { webPort: currentWebServer?.port })
-  let gateway, tool, disposeWeb, disposeConnection, disposePrompt, closing
+  let gateway, tool, disposeWeb, disposeConnection, disposePrompt, disposeSkills, closing
   function close() {
     return closing ??= (async () => {
       try {
+        disposeSkills?.()
         disposeWeb?.()
         disposeConnection?.()
         disposePrompt?.()
@@ -703,6 +726,7 @@ export async function startHost(ctx, { silentLogin, surfaceFactory, repo } = {})
       },
     }
     tool = registerTool(ctx, gateway, defineTool, stateController)
+    disposeSkills = registerSkills(ctx)
     disposePrompt = registerSystemPrompt(ctx, () => ({
       gatewayState,
       authState,

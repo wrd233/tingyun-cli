@@ -14,6 +14,7 @@ import { gunzipSync } from 'node:zlib'
 import { atomicWritePrivate, buildChildEnv, findPython, resolveCommand, securePath, securePathsBatch } from '../dsh-plugin-tingyun/platform.js'
 import { packPlugin, stageDistTree } from '../dsh-plugin-tingyun/scripts/pack.mjs'
 import { writeMarketSite } from '../dsh-plugin-tingyun/scripts/market-index.mjs'
+import { registerSkills, skillFiles } from '../dsh-plugin-tingyun/skills.js'
 import { formatRuntimeContextLine, TINGYUN_PROMPT_SECTION, TINGYUN_RUNTIME_CONTEXT_NAME } from '../dsh-plugin-tingyun/prompt.js'
 
 const repo = resolve(import.meta.dirname, '../..')
@@ -260,7 +261,9 @@ test('real npm archive: exact productive backend, no runtime debris; standalone 
   assert.deepEqual([...files.keys()].filter(name=>name.startsWith('backend/')).sort(), sourceFiles.map(f=>'backend/'+f).sort())
   for (const f of sourceFiles) assert.ok(files.get('backend/'+f).equals(await readFile(join(repo,f))), f)
   assert.deepEqual([...files.keys()].filter(name=>!name.startsWith('backend/')).sort(),
-    'capture.js client.js cordis.patch.yml docs/DETAIL.md docs/DETAIL.zh.md icon.svg index.js locale/en.json locale/zh.json managed.js package.json platform.js prompt.js proxy.js runtime.js'.split(' ').sort())
+    ['capture.js client.js cordis.patch.yml docs/DETAIL.md docs/DETAIL.zh.md icon.svg index.js locale/en.json locale/zh.json managed.js package.json platform.js prompt.js proxy.js runtime.js skills.js'.split(' '),
+      ...skillFiles].flat().sort())
+  for (const file of skillFiles) assert.deepEqual(files.get(file), await readFile(join(repo, 'integrations', 'dsh-plugin-tingyun', file)))
   assert.ok(!existsSync(join(installed, '.git')) && !existsSync(join(home, 'runtime.json')))
   const before = await digestTree(installed)
   const load = name => import(pathToFileURL(join(installed,name)).href)
@@ -280,9 +283,12 @@ test('real npm archive: exact productive backend, no runtime debris; standalone 
   process.env.TY_PORT = String(await freePort())
   process.env.TY_AUTO_GATEWAY = '0'
   const { startHost } = await load('index.js')
+  let registered, disposed = 0
   const host = await startHost({credentials:{readRecord:async()=>undefined},
+    skills:{registerProvider(create) { registered = create(new AbortController()); return () => disposed++ }},
     tools:{register:()=>()=>{}}, authorization:{registerFlow:()=>{}}, webServer:{register:()=>()=>{}}})
   try {
+    assert.equal((await registered.list({})).length, 3)
     assert.equal((await host.control({op:'start',slug:'test-record'})).recording,true)
     const created = await readdir(join(home,'captures'))
     assert.equal(created.length,1)
@@ -290,6 +296,7 @@ test('real npm archive: exact productive backend, no runtime debris; standalone 
     assert.equal((await host.control({op:'stop'})).recording,false)
     assert.ok(existsSync(join(home,'captures',created[0],'routes.json')))
   } finally { await host.close() }
+  assert.equal(disposed, 1)
   delete process.env.TY_AUTO_GATEWAY
   // On every OS, actually launch a tiny child and let it write through the
   // received DATA_ROOT. This tests host/child routing independent of Dot1's Python work.
@@ -755,7 +762,154 @@ test('display heartbeat uses since_seq cache while tingyun_read forces fresh cha
       /v2/,
     )
     assert.equal(commandsSeen.length, beforeV2)
+    await tool.execute({ command: 'can', from: 'run/i' }, exec)
+    assert.deepEqual(commandsSeen.at(-1), { command: 'can', from: 'run/i' })
   } finally {
     await host.close()
   }
+})
+
+test('optional skills: provider preference, metadata-only routes, legacy cleanup and service reload', async () => {
+  const expected = ['tingyun-trace', 'tingyun-resources', 'tingyun-governance']
+  assert.deepEqual(skillFiles, expected.map(n => 'skills/' + n + '/SKILL.md'))
+  registerSkills({})()
+  registerSkills({ skills: {} })()
+  let provider, scopeDispose, forkDisposed = 0, released = 0
+  const off = registerSkills({
+    inject(deps, callback) {
+      assert.deepEqual(deps, ['skills'])
+      callback({
+        skills: {
+          registerProvider(create) {
+            provider = create(new AbortController())
+            return () => released++
+          },
+          register() { assert.fail('provider takes precedence') },
+        },
+        effect(setup) { scopeDispose = setup() },
+      })
+      return { dispose() { forkDisposed++ } }
+    },
+  })
+  const candidates = await provider.list({})
+  assert.deepEqual(candidates.map(c => c.name), expected)
+  for (const c of candidates) {
+    assert.equal(c.rank, 600)
+    assert.equal(c.source, 'bundled')
+    assert.equal(c.provider, provider.name)
+    assert.ok(c.invocation.modelInvocable && c.invocation.userInvocable)
+    assert.ok(c.whenToUse && c.description && !('content' in c))
+    const loaded = await provider.get(c, {})
+    assert.equal(loaded.content, (await readFile(join(repo, 'integrations', 'dsh-plugin-tingyun',
+      'skills', c.name, 'SKILL.md'), 'utf8')).trim())
+    assert.ok(Buffer.byteLength(loaded.content) < 1800)
+    assert.equal(await provider.get({ ...c, locator: '../index.js' }, {}), undefined)
+  }
+  await assert.rejects(provider.get(candidates[0], { signal: AbortSignal.abort() }))
+  scopeDispose()
+  off()
+  assert.deepEqual([released, forkDisposed], [1, 1])
+  for (const failAt of [2, 4]) {
+    const live = new Set()
+    const dispose = registerSkills({ skills: { register(skill) {
+      if (live.size + 1 === failAt) throw Error('optional service unavailable')
+      assert.ok(skill.content && skill.source === 'bundled')
+      live.add(skill.name)
+      return () => live.delete(skill.name)
+    } } })
+    assert.deepEqual([...live], failAt === 2 ? [] : expected)
+    dispose()
+    assert.equal(live.size, 0)
+  }
+})
+
+test('actual tgz loads via DSH SkillRegistry with user/project overrides, market and detail validators', async t => {
+  let bin
+  try { bin = resolveCommand('dsh').path } catch { return t.skip('DSH not installed') }
+  const { createRequire } = await import('node:module')
+  const runtime = createRequire(bin)
+  const peer = name => import(pathToFileURL(runtime.resolve('@deepseek-ai/' + name)).href)
+  const root = join(temp, '安装 package #1')
+  const archive = packPlugin(join(temp, 'skills-archive'))
+  await extract(archive.path, root)
+  const pkg = await meta(join(root, 'package.json'))
+  assert.equal(pkg.version, '1.4.0')
+  assert.equal(pkg.dependencies, undefined)
+  const { languageChain, localFiles, readPackageDocument } = await peer('dsh-plugin-detail')
+  for (const [locale, file] of [['zh-CN', 'DETAIL.zh.md'], ['en-US', 'DETAIL.md']]) {
+    const doc = await readPackageDocument(localFiles(root, pkg.version), '', languageChain(locale),
+      256 * 1024, new AbortController().signal)
+    assert.equal(doc.path, 'docs/' + file)
+    assert.equal(doc.markdown.trim(), (await readFile(join(root, doc.path), 'utf8')).trim())
+  }
+  const { parseMarketIndex } = await peer('dsh-plugin-market-index')
+  const site = writeMarketSite(join(temp, 'archive-site'), { sourceType: 'npm', version: pkg.version, inlineIcon: true })
+  const index = parseMarketIndex(await meta(site.indexPath), new URL('https://example.invalid/index.json'))
+  assert.equal(index.plugins[0].name, pkg.name)
+  assert.equal(index.plugins[0].versions[0].version, pkg.version)
+  assert.equal(index.plugins[0].icon, 'data:image/svg+xml;base64,' + (await readFile(join(root, 'icon.svg'))).toString('base64'))
+  try { runtime.resolve('@deepseek-ai/dsh-skill') } catch { return t.skip('legacy DSH without skills') }
+  const { Context } = await peer('cordis')
+  const { default: Registry, BUNDLED_SKILL_RANK, renderSkillContent } = await peer('dsh-skill')
+  const ctx = new Context()
+  const registry = new Registry(ctx)
+  const { registerSkills: mount } = await import(pathToFileURL(join(root, 'skills.js')).href)
+  const unmount = mount(ctx)
+  assert.equal(BUNDLED_SKILL_RANK, 600)
+  const list = await registry.list()
+  assert.equal(list.length, 3)
+  for (const row of list) {
+    assert.ok(!('content' in row) && row.source === 'bundled')
+    const skill = await registry.get(row.name)
+    assert.equal(skill.content, (await readFile(join(root, 'skills', row.name, 'SKILL.md'), 'utf8')).trim())
+    assert.ok(renderSkillContent(skill).includes(skill.content))
+  }
+  const { FileSystemSkillProvider } = await peer('dsh-skill-filesystem')
+  const dshHome = join(temp, 'override-user'), cwd = join(temp, 'override-project')
+  const name = list[0].name
+  for (const [dir, body] of [[dshHome, 'user'], [join(cwd, '.dsh'), 'project']]) {
+    const dest = join(dir, 'skills', name)
+    await mkdir(dest, { recursive: true })
+    await writeFile(join(dest, 'SKILL.md'), ['---', 'name: ' + name, 'description: override', '---', body].join('\n'))
+  }
+  const removeFiles = registry.registerProvider(control => new FileSystemSkillProvider(ctx, control, {
+    dshHome, agentsHome: join(temp, 'empty-agents'), watch: false,
+  }))
+  assert.equal((await registry.get(name)).content, 'user')
+  assert.equal((await registry.get(name, { cwd })).content, 'project')
+  removeFiles()
+  assert.equal((await registry.get(name)).source, 'bundled')
+  unmount()
+  assert.deepEqual(await registry.list(), [])
+  assert.equal(await registry.get(name), undefined)
+  t.diagnostic('DSH SkillRegistry + FileSystemSkillProvider + detail + market passed on extracted npm tarball')
+})
+
+test('tingyun_read negotiates compact defaults, explicit full pages and structured errors on real gateway', async t => {
+  const { startHost } = await import('../dsh-plugin-tingyun/index.js')
+  const previous = process.env.TY_PORT
+  process.env.TY_PORT = String(await freePort())
+  t.after(() => { if (previous === undefined) delete process.env.TY_PORT; else process.env.TY_PORT = previous })
+  let tool
+  const host = await startHost({
+    credentials: { readRecord: async () => undefined },
+    tools: { register(value) { tool = value } },
+    authorization: { registerFlow() {} },
+  })
+  try {
+    const call = args => tool.execute(args, { signal: AbortSignal.timeout(10000) })
+    assert.equal((await call({ command: 'recipes' })).total, 83)
+    const index = await call({ command: 'recipes', query: 'remote_cpu' })
+    assert.equal(tool.output.render({}, index)[0].text, JSON.stringify(index))
+    assert.deepEqual(index.chart['host-chart'], ['remote_cpu'])
+    const page = await call({ command: 'recipes', limit: 2 })
+    assert.equal(page.recipes.length, 2)
+    assert.equal((await call({ command: 'recipes', view: 'full' })).recipes.length, 12)
+    const help = await call({ command: 'help', recipe: 'collection-settings', mode: 'application' })
+    assert.ok(help.requires_from && help.example.from)
+    for (const args of [{ command: 'can', view: 'bad' }, { command: 'source', view: 'compact' },
+      { command: 'recipes', query: '../bad' }, { command: 'help', recipe: 'data-items', mode: 'bad/mode' },
+      { command: 'recipes', view: 'compact', limit: 2 }, { command: 'help', recipe: 'host-chart', chart: 'unknown' }])
+      assert.equal((await call(args)).code, 'INVALID_FIELD')
+  } finally { await host.close() }
 })

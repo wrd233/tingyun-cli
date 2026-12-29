@@ -54,10 +54,13 @@ V2_ACQUIRE_COMMANDS = frozenset({"discover", "collect", "investigate", "source"}
 V2_LOCAL_EXTRA_COMMANDS = frozenset({"help", "recipes", "analyze"})
 V2_ACQUIRE_EXTRA_FIELDS = frozenset({"inline_preview", "sort", "fresh", "as_of_run"})
 V2_EXTRA_COMMAND_FIELDS: Dict[str, Tuple[str, ...]] = {
-    "help": ("recipe", "target"),
-    "recipes": ("cursor", "limit", "consumes_kind"),
+    "help": ("recipe", "target", "mode", "chart"),
+    "recipes": ("cursor", "limit", "consumes_kind", "view", "query"),
     "analyze": ("analysis", "before", "incident", "candidate", "trace", "alarm", "run_id", "run_ids"),
 }
+
+VIEW_COMMANDS = frozenset({"can", "item show", "run show", "recipes"})
+VIEWS = ("compact", "full")
 
 V2_CAPABILITIES = (
     "v2",
@@ -67,6 +70,7 @@ V2_CAPABILITIES = (
     "analyze",
     "scoped_reuse",
     "field_diagnostics",
+    "compact_views",
     "rate_limit",
 )
 
@@ -218,13 +222,47 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
     }
 
 
+def _validate_query(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
+        raise FieldValidationError([{"field": "query", "reason": "INVALID_FORMAT"}],
+                                   help_hint={"command": "help", "target": "recipes"})
+
+
+def _variant_inputs(spec, value):
+    """Static parent-kind constraints only. Identity-dependent checks stay in preflight."""
+    if "modes" in spec:
+        return spec["modes"][value]
+    parents = spec["consumes_kinds"]
+    recipe = spec["recipe"]
+    if recipe == "jvm-chart":
+        parents = [k for k in parents if (k == "jvm_thread_pool") == (value == "thread_pool")]
+    elif recipe == "db-connection-pool":
+        parents = [k for k in parents if (k == "database_pool") == (value == "pool")]
+    elif recipe == "nosql-deep":
+        if value == "components":
+            parents = [k for k in parents if k != "nosql_component"]
+        elif value != "overview":
+            parents = [k for k in parents if k == "nosql_component"]
+    elif recipe == "topo-line" and not value.startswith("ext-"):
+        parents = [k for k in parents if k != "external_dependency"]
+    return {"consumes_kinds": parents, "requires_from": spec["requires_from"]}
+
+
+def _matches_parent(rule, kind):
+    if kind == "independent":
+        return not rule["requires_from"]
+    return kind in rule["consumes_kinds"]
+
+
 def list_recipes(
     *,
     cursor: str = "0",
     limit: int = MAX_RECIPES_PAGE_SIZE,
     consumes_kind: Optional[str] = None,
+    view: str = "full",
+    query: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Return a bounded paginated list of registered source recipes (0 HTTP)."""
+    """Return either the bounded legacy page or the compact variant index (0 HTTP)."""
     if type(limit) is not int or not 1 <= limit <= MAX_RECIPES_PAGE_SIZE:
         raise FieldValidationError(
             [{"field": "limit", "reason": "OUT_OF_RANGE", "min": 1, "max": MAX_RECIPES_PAGE_SIZE}],
@@ -245,16 +283,34 @@ def list_recipes(
                 help_hint={"command": "help", "target": "recipes"},
             )
 
+    if view not in VIEWS:
+        raise FieldValidationError([{"field": "view", "reason": "INVALID_ENUM", "allowed": list(VIEWS)}])
+    if query is not None:
+        _validate_query(query)
+    needle = (query or "").lower().replace("_", "-")
+    index = {"plain": [], "mode": {}, "chart": {}}
     all_names = sorted(source_runtime_capabilities().keys())
     rows: List[Dict[str, Any]] = []
     for name in all_names:
         spec = recipe_spec(name)
-        if consumes_kind is not None:
-            if consumes_kind == "independent":
-                if spec["requires_from"]:
-                    continue
-            elif consumes_kind not in spec["consumes_kinds"]:
+        if consumes_kind is not None and not _matches_parent(spec, consumes_kind):
+            continue
+        selector = next((k for k in ("mode", "chart") if k in spec["allowed"]), None)
+        variants = spec["allowed"].get(selector, [])
+        if consumes_kind and selector:
+            variants = [v for v in variants if _matches_parent(_variant_inputs(spec, v), consumes_kind)]
+            if not variants:
                 continue
+        if needle not in name:
+            variants = [v for v in variants if needle in v.replace("_", "-")]
+            if not variants:
+                continue
+        if view == "compact":
+            if selector:
+                index[selector][name] = variants
+            else:
+                index["plain"].append(name)
+            continue
         rows.append({
             "recipe": spec["recipe"],
             "requires_from": spec["requires_from"],
@@ -266,6 +322,13 @@ def list_recipes(
             "requires_current_transition": spec["requires_current_transition"],
         })
 
+    if view == "compact":
+        return {
+            "schema_version": 2, "command": "recipes", "status": "SUCCESS", "view": view,
+            "total": sum(map(len, index.values())), **index,
+            "hint": "Static matches only. Use help + recipe (+ mode or chart) for fields and can for availability.",
+            "uses_upstream": False, "actual_request_count": 0,
+        }
     page = rows[offset : offset + limit]
     next_cursor = str(offset + limit) if offset + limit < len(rows) else None
     return {
@@ -282,8 +345,14 @@ def list_recipes(
     }
 
 
-def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None) -> Dict[str, Any]:
+def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None,
+                  mode: Optional[str] = None, chart: Optional[str] = None) -> Dict[str, Any]:
     """Return static 0-HTTP help for a recipe, command target, or top-level summary."""
+    if mode is not None or chart is not None:
+        if recipe is None or (mode is not None and chart is not None):
+            raise FieldValidationError([{"field": "recipe" if recipe is None else "chart",
+                                         "reason": "REQUIRED" if recipe is None else "MUTUALLY_EXCLUSIVE_WITH_MODE"}],
+                                       help_hint={"command": "help", "target": "help"})
     if recipe is not None and target is not None:
         raise FieldValidationError(
             [{"field": "target", "reason": "MUTUALLY_EXCLUSIVE_WITH_RECIPE"}],
@@ -295,11 +364,37 @@ def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None)
                 [{"field": "recipe", "reason": "UNKNOWN_RECIPE"}],
                 help_hint={"command": "recipes", "cursor": "0", "limit": 12},
             )
+        spec = recipe_spec(recipe)
+        if mode is not None or chart is not None:
+            field, value = ("mode", mode) if mode is not None else ("chart", chart)
+            choices = spec["allowed"].get(field, [])
+            if value not in choices:
+                raise FieldValidationError([{"field": field, "reason": "NOT_ALLOWED_FOR_RECIPE", "allowed": choices}],
+                                           help_hint={"command": "help", "recipe": recipe})
+            spec["allowed"][field] = [value]
+            spec["example"][field] = value
+            rule = _variant_inputs(spec, value)
+            spec["consumes_kinds"] = rule["consumes_kinds"]
+            if "modes" in spec:
+                spec["modes"] = {value: rule}
+                spec["requires_from"] = spec["requires_current_transition"] = rule["requires_from"]
+                optional = set(spec["optional_params"])
+                optional.discard("from")
+                if rule["requires_from"]:
+                    spec["required_params"] = sorted(set(spec["required_params"]) | {"from"})
+                    spec["example"]["from"] = "$item.ref"
+                elif rule["consumes_kinds"]:
+                    optional.add("from")
+                if not rule["paged"]:
+                    for key in ("page", "page_size"):
+                        optional.discard(key)
+                        spec["allowed"].pop(key, None)
+                spec["optional_params"] = sorted(optional)
         return {
             "schema_version": 2,
             "command": "help",
             "status": "SUCCESS",
-            **recipe_spec(recipe),
+            **spec,
             "actual_request_count": 0,
         }
 
@@ -415,7 +510,8 @@ def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None)
             "target": "recipes",
             "uses_upstream": False,
             "required_params": [],
-            "optional_params": ["cursor", "limit", "consumes_kind"],
+            "optional_params": ["cursor", "limit", "consumes_kind", "query"],
+            "hint": "query matches recipe/mode/chart names. Compact index excludes cursor and limit.",
             "allowed": {"limit": {"type": "integer", "min": 1, "max": MAX_RECIPES_PAGE_SIZE}},
             "example": {"command": "recipes", "cursor": "0", "limit": 12},
         },
@@ -423,11 +519,16 @@ def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None)
             "target": "help",
             "uses_upstream": False,
             "required_params": [],
-            "optional_params": ["recipe", "target"],
+            "optional_params": ["recipe", "target", "mode", "chart"],
+            "hint": "target or recipe. With recipe, optionally select one mode or chart.",
             "example": {"command": "help", "recipe": "trace-search"},
         },
     }
 
+    for key in VIEW_COMMANDS:
+        doc = command_docs[key]
+        doc["optional_params"].append("view")
+        doc.setdefault("allowed", {})["view"] = list(VIEWS)
     if target is not None:
         if not isinstance(target, str) or target not in command_docs:
             raise FieldValidationError(
@@ -485,6 +586,8 @@ def validate_v2_envelope(
     else:
         allowed_keys = {"command", *V2_EXTRA_COMMAND_FIELDS[command]}
 
+    if command in VIEW_COMMANDS:
+        allowed_keys.add("view")
     known_all_keys = (
         {"command"}
         | set().union(*v1_fields.values())
@@ -509,10 +612,13 @@ def validate_v2_envelope(
     if issues:
         raise FieldValidationError(issues, help_hint=help_hint)
 
+    if "view" in data and data["view"] not in VIEWS:
+        raise FieldValidationError([{"field": "view", "reason": "INVALID_ENUM", "allowed": list(VIEWS)}],
+                                   help_hint=help_hint)
     # Validate v2-only commands (`help`, `recipes`, `analyze`).
     if command == "help":
         opts: Dict[str, Any] = {}
-        for k in ("recipe", "target"):
+        for k in V2_EXTRA_COMMAND_FIELDS["help"]:
             if k in data:
                 val = data[k]
                 if not isinstance(val, str) or not 0 < len(val) <= 128 or not val.isprintable():
@@ -522,6 +628,15 @@ def validate_v2_envelope(
 
     if command == "recipes":
         opts = {}
+        if "view" in data:
+            opts["view"] = data["view"]
+        if data.get("view") == "compact":
+            for key in ("cursor", "limit"):
+                if key in data:
+                    raise FieldValidationError([{"field": key, "reason": "REQUIRES_FULL_VIEW"}], help_hint=help_hint)
+        if "query" in data:
+            _validate_query(data["query"])
+            opts["query"] = data["query"]
         if "cursor" in data:
             val = data["cursor"]
             if not isinstance(val, str) or not re.fullmatch(r"0|[1-9][0-9]{0,5}", val):
@@ -548,6 +663,8 @@ def validate_v2_envelope(
     # Extract & validate v2 acquire extensions before validating base v1 fields.
     v2_opts: Dict[str, Any] = {}
     base_data: Dict[str, Any] = dict(data)
+    if "view" in base_data:
+        v2_opts["view"] = base_data.pop("view")
     if command in V2_ACQUIRE_COMMANDS:
         if "inline_preview" in base_data:
             val = base_data.pop("inline_preview")

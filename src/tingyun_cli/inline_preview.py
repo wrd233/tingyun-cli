@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .compact_views import analysis_options
 from .item_catalog import (
     ItemCatalogError,
     SORT_FIELDS,
@@ -293,7 +294,18 @@ def attach_inline_preview(
             return merged
         return None
 
-    checked = fits(preview)
+    def with_hints(candidate):
+        # Hints must never evict a verified ref, facts, or a transition.
+        rows = candidate["items"]
+        if rows:
+            modes = analysis_options([r["artifact"] for r in rows], [r["kind"] for r in rows])
+            if len(modes) > 1:
+                hinted = fits({**candidate, "analysis_options": sanitize_projection(scrub(modes, *private_values))})
+                if hinted is not None:
+                    return hinted
+        return fits(candidate)
+
+    checked = with_hints(preview)
     if checked is not None:
         return checked
 
@@ -310,7 +322,7 @@ def attach_inline_preview(
                 stripped_items.append(item)
         if changed:
             preview = {**preview, "state": "BUDGET", "items": stripped_items}
-            checked = fits(preview)
+            checked = with_hints(preview)
             if checked is not None:
                 return checked
             items = stripped_items
@@ -321,7 +333,7 @@ def attach_inline_preview(
         items.pop()
         omitted += 1
         candidate_preview = {**preview, "state": "BUDGET", "items": list(items), "omitted_count": omitted}
-        checked = fits(candidate_preview)
+        checked = with_hints(candidate_preview)
         if checked is not None:
             return checked
 

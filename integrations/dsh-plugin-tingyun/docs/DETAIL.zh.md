@@ -19,8 +19,8 @@
 
 ## 插件能力一览
 
-- **只读工具 `tingyun_read`**：封闭命令白名单（`status`、`discover`、`run recent`、`run show`、`item show`、`can`、`collect`、`investigate`、`source`），绝无写操作。
-- **内置 Agent 调查规范**：自动注入精简的听云黄金调查链与证据契约（`discover → run show → item show → collect → can → investigate / source`），防止模型猜 ID、混用 Run 或编造内部链接。
+- **只读工具 `tingyun_read`** 支持发现、采集、调查和本地导航。v2 的 `recipes` 可按名称和父类型筛选，`help` 可聚焦单个 mode 或 chart。支持紧凑视图时，`view:"full"` 可恢复原格式。
+- **按需调查指引** 包含事务与跨系统、实例与资源、配置与告警三份 Skill。缺少 skills 服务时仍可使用工具。用 `help` 的 `target:"analyze"` 查看八项本地分析，复用已结束的 Run，无需重新采集。
 - **右侧栏登录与录制（`dsh web`）**：独立随机 `*.localhost` 子域反代 + 严格 CSP 隔离，支持同源详情回退及脱敏接口 Diff 报告。
 - **支持 Web 与纯终端模式**：`dsh web` 提供完整侧栏体验；非 Web 终端 profile 亦可加载 `tingyun_read`、授权流与调查规范。
 
