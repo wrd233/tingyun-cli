@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 from .investigation_sources import ERROR_PATHS, OPTIONS, PATTERNS
 from .item_catalog import SORT_FIELDS
 from .refs import EvidenceRef, EvidenceRefError
+# --- v1.5 Track A ---
+from .diag_sources import DIAG_ROUTES, DIAG_PAGED, CHARTS
 from .runtime_sources import PAGED, PROCESS, ROUTES
 from .time_context import resolve_time_context
 from .transitions import (
@@ -34,14 +36,15 @@ INDEPENDENT_RECIPES = frozenset({
 OPTIONAL_FROM_RECIPES = frozenset({"global-topo"})
 
 V2_INLINE_PREVIEW_MODES = ("top", "single")
-V2_ANALYZE_MODES = ("compare_windows", "assess_trace")
+V2_ANALYZE_MODES = ("compare_windows", "assess_trace", "summarize_call_tree", "diff_call_trees", "compare_instances")
+RUN_IDS_PATTERN = r"^[A-Za-z0-9_.,-]{1,1024}$"
 V2_ACQUIRE_COMMANDS = frozenset({"discover", "collect", "investigate", "source"})
 V2_LOCAL_EXTRA_COMMANDS = frozenset({"help", "recipes", "analyze"})
 V2_ACQUIRE_EXTRA_FIELDS = frozenset({"inline_preview", "sort", "fresh", "as_of_run"})
 V2_EXTRA_COMMAND_FIELDS: Dict[str, Tuple[str, ...]] = {
     "help": ("recipe", "target"),
     "recipes": ("cursor", "limit", "consumes_kind"),
-    "analyze": ("analysis", "before", "incident", "candidate", "trace", "alarm"),
+    "analyze": ("analysis", "before", "incident", "candidate", "trace", "alarm", "run_id", "run_ids"),
 }
 
 V2_CAPABILITIES = (
@@ -112,7 +115,7 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
     allowed: Dict[str, Any] = {}
 
     # Paging
-    if recipe == "alarm-events" or runtime in ("trace_search", "external_traces", *PAGED):
+    if recipe == "alarm-events" or runtime in ("trace_search", "external_traces", *PAGED, *DIAG_PAGED):
         optional_params.add("page")
         allowed["page"] = {"type": "integer", "min": 1, "max": 20}
     if recipe == "alarm-events":
@@ -123,7 +126,10 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
         allowed["ranking"] = ["response", "error", "throughput"]
 
     # Chart options
-    if runtime == "process_chart":
+    if runtime in CHARTS:
+        required_params.append("chart")
+        allowed["chart"] = sorted(DIAG_ROUTES[runtime])
+    elif runtime == "process_chart":
         required_params.append("chart")
         allowed["chart"] = sorted(PROCESS.keys())
     elif runtime == "db_connection_pool":
@@ -131,7 +137,7 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
         allowed["chart"] = sorted(ROUTES[runtime].keys())
     elif recipe == "jvm-chart":
         required_params.append("chart")
-        allowed["chart"] = ["heap", "gc", "threads", "session"]
+        allowed["chart"] = ["heap", "gc", "threads", "session", "thread_pool"]
     elif recipe == "action-charts":
         required_params.append("chart")
         allowed["chart"] = ["request_trace_type", "response_time_breakdown", "throughput_diagram"]
@@ -153,9 +159,9 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
         if opt == "page_size":
             allowed["page_size"] = {"type": "integer", "min": 1, "max": 50}
         elif opt == "mode":
-            allowed["mode"] = sorted(ROUTES[runtime].keys())
+            allowed["mode"] = sorted((DIAG_ROUTES if runtime in DIAG_ROUTES else ROUTES)[runtime])
         elif opt == "sort_field":
-            allowed["sort_field"] = ["timestamp"] if runtime == "trace_search" else ["response"]
+            allowed["sort_field"] = ["timestamp"] if runtime in ("trace_search", "edge_traces") else ["response"]
         elif opt == "trace_status":
             allowed["trace_status"] = ["2"]
         elif opt == "action_type":
@@ -364,9 +370,12 @@ def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None)
             "target": "analyze",
             "uses_upstream": False,
             "required_params": ["analysis"],
-            "optional_params": ["before", "incident", "candidate", "trace", "alarm"],
-            "allowed": {"analysis": list(V2_ANALYZE_MODES)},
+            "optional_params": ["before", "incident", "candidate", "trace", "alarm", "run_id", "run_ids"],
+            "allowed": {"analysis": list(V2_ANALYZE_MODES), "run_ids": {"pattern": RUN_IDS_PATTERN}},
             "modes": {
+                "summarize_call_tree": {"one_of": ["run_id", "trace"]},
+                "diff_call_trees": {"required_params": ["before", "incident"], "format": "run_id or ref"},
+                "compare_instances": {"one_of": ["run_id", "run_ids"], "run_ids_count": [2, 8]},
                 "compare_windows": {"required_params": ["before", "incident"], "optional_params": []},
                 "assess_trace": {"required_params": ["candidate", "trace"], "optional_params": ["alarm"]},
             },
@@ -566,7 +575,15 @@ def _validate_analyze_fields(data: Mapping[str, Any], help_hint: Dict[str, Any])
             [{"field": "analysis", "reason": "INVALID_ENUM", "allowed": list(V2_ANALYZE_MODES)}],
             help_hint=help_hint,
         )
-    if analysis == "compare_windows":
+    # --- v1.5 Track A ---
+    if analysis in ("summarize_call_tree", "compare_instances"):
+        choices = ("run_id", "trace" if analysis == "summarize_call_tree" else "run_ids")
+        required = tuple(k for k in choices if k in data)
+        if len(required) != 1:
+            raise FieldValidationError([{"field": choices[0], "reason": "EXACTLY_ONE", "allowed": list(choices)}],
+                                       help_hint=help_hint)
+        allowed = {"command", "analysis", *choices}
+    elif analysis in ("compare_windows", "diff_call_trees"):
         required = ("before", "incident")
         allowed = {"command", "analysis", "before", "incident"}
     else:
@@ -588,15 +605,24 @@ def _validate_analyze_fields(data: Mapping[str, Any], help_hint: Dict[str, Any])
         raise FieldValidationError(issues, help_hint=help_hint)
 
     opts: Dict[str, Any] = {"analysis": analysis}
-    for k in ("before", "incident", "candidate", "trace", "alarm"):
+    for k in ("before", "incident", "candidate", "trace", "alarm", "run_id", "run_ids"):
         if k not in data:
             continue
         val = data[k]
-        if not isinstance(val, str) or not 0 < len(val) <= 512 or not val.isprintable():
+        if not isinstance(val, str) or not 0 < len(val) <= (1024 if k == "run_ids" else 512) or not val.isprintable():
             issues.append({"field": k, "reason": "INVALID_TYPE", "expected": "string"})
             continue
         try:
-            EvidenceRef.parse(val)
+            if k == "run_ids":
+                ids = val.split(",")
+                if not re.fullmatch(RUN_IDS_PATTERN, val) or not 2 <= len(ids) <= 8 or len(set(ids)) != len(ids):
+                    raise EvidenceRefError()
+                for run_id in ids:
+                    EvidenceRef(run_id, "item")
+            elif k == "run_id" or (analysis == "diff_call_trees" and "/" not in val):
+                EvidenceRef(val, "item")
+            else:
+                EvidenceRef.parse(val)
         except EvidenceRefError:
             issues.append({"field": k, "reason": "INVALID_FORMAT"})
             continue

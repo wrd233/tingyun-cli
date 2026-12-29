@@ -57,6 +57,8 @@ def _alarm_detail(rows, source, run_id, raw_ref):
             wire = {"alarmEventId": alarm_id, "bizSystemId": business_id, "applicationId": application_id}
             if metric.get("metric") not in (None, ""):
                 wire["metric"] = metric["metric"]
+            if metric.get("unit") or row.get("unit"):
+                wire["unit"] = metric.get("unit") or row["unit"]
             code_index = metric.get("codeIndex") or metric.get("conditionName")
             if code_index not in (None, ""):
                 wire["codeIndex"] = code_index
@@ -93,9 +95,11 @@ def _alarm_detail(rows, source, run_id, raw_ref):
                 item["event_group"] = str(index)
                 item["wire_identity"] = {**wire, "eventItems": event_items}
             apply_action_contracts(item)
+            item["has_metric_series"] = "source_alarm_metric_series" in item.get("available_actions", [])
             item["wire_identity"] = wire
             items.append(item)
-    return items, {"event_groups": event_groups}
+    return items, {"event_groups": event_groups,
+                   "chartable_item_refs": [item["item_ref"] for item in items if item["has_metric_series"]]}
 
 
 def _alarm_config_catalog(response, run_id, raw_ref):

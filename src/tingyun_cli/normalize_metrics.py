@@ -6,6 +6,31 @@ from .candidates import candidate_semantic_kind
 from .normalize_shared import _candidate_metrics, _external_metrics, _friendly_identity, _recent_scope
 
 
+def alarm_legend(response, series, unit):
+    data = response.get("data") or {}
+    chart = (data.get("chart") or data) if isinstance(data, Mapping) else {}
+    if not isinstance(chart, Mapping):
+        return unit
+    axes = chart.get("yAxis") or []
+    if isinstance(axes, Mapping):
+        axes = [axes]
+    axis_unit = axes[0].get("tickUnit") if isinstance(axes, list) and axes and isinstance(axes[0], Mapping) else None
+    unit = chart.get("unit") or data.get("unit") or axis_unit or unit
+    for point in series:
+        key = "series_name" if "series_name" in point else "name"
+        raw = point.get(key)
+        if isinstance(raw, str) and raw not in ("threshold", "current", "actual"):
+            tag = raw.lower()
+            point["raw_series_key"] = raw
+            if any(s in tag for s in ("threshold", "limit", "阈值")):
+                point[key] = "threshold"
+            elif any(s in tag for s in ("actual", "current", "realvalue", "metricvalue", "real_value", "metric_value", "实际", "当前")):
+                point[key] = "actual"
+        if unit and unit != "UNKNOWN":
+            point.setdefault("unit", unit)
+    return unit
+
+
 def _recent_requests(rows, source, run_id, raw_ref):
     items = []
     for index, row in enumerate(rows, 1):
@@ -69,7 +94,10 @@ def _request_info(response, source, run_id, raw_ref):
         "source_refs": [raw_ref],
         "source": {"capability": "read_request_info"},
         "identity": {"business_system_id": data.get("systemId") or source.get("business_system_id"), "application_id": data.get("applicationId") or source.get("application_id"), "action_id": data.get("actionId") or source.get("action_id")},
-        "wire_identity": {"bizSystemId": data.get("systemId") or source.get("business_system_id"), "applicationId": data.get("applicationId") or source.get("application_id"), "actionId": data.get("actionId") or source.get("action_id")},
+        "wire_identity": {"bizSystemId": data.get("systemId") or source.get("business_system_id"),
+                          "applicationId": data.get("applicationId") or source.get("application_id"),
+                          "actionId": data.get("actionId") or source.get("action_id"),
+                          **{k: data[k] for k in ("actionType", "requestType", "actionName") if data.get(k)}},
         "attributes": {
             "action_name": data.get("actionName"),
             "action_display_name": data.get("actionDisplayName"),

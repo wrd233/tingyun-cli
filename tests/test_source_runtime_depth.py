@@ -468,6 +468,7 @@ def test_source_capability_application_instances_normalizes_complete_instance_li
     assert artifact["data"]["items"][0]["source_run_id"] == receipt["run_id"]
     assert set(artifact["data"]["items"][0]["available_actions"]) == {
         "source_agent_version",
+        "source_instance_meta", "source_jvm_thread_pools",
         "source_instance_cpu_chart",
         "source_jvm_chart",
         "source_trace_search",

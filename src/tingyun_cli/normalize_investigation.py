@@ -128,6 +128,7 @@ def normalize_investigation(kind, response, source, run_id, raw_ref):
                     return mismatch
                 wire.update(traceId=row["id"], queryTimestamp=row.get("timestamp"))
                 item = add(facts, wire, "trace", _pick(row, "actionName").get("actionName"))
+                item["source"] = {"capability": kind}
                 item["observed_time"] = {"timestamp_epoch_ms": row.get("timestamp")}
                 item["trace_sample"] = {"trace_id": wire["traceId"], "observed_time": item["observed_time"],
                                         "trace_sample_ref": run_id + "/" + item["item_ref"]}

@@ -53,7 +53,7 @@ They cannot be mixed. Each command also requires `--time-context`.
 - `agent-version`
 - `instance-agent-check`
 - `instance-cpu-chart`
-- `jvm-chart` (`--chart heap|gc|threads|session`)
+- `jvm-chart` (`--chart heap|gc|threads|session|thread_pool`)
 
 ## Exact Trace / Call Tree continuation
 
@@ -104,3 +104,40 @@ For parser-level options and the current generated list, run `tingyun source --h
 - 部署主机使用 `id`，不能取占位字段 `hostId=0`。从主机查部署进程，从进程再查一次 `host-processes` 可取得监控页的环境和容器。直接从部署进程查图使用录制的 `default` 环境。图按主机、环境、进程名和容器名查询，不按 PID 归因。必须显式指定一张进程图。
 - 全局拓扑无来源时读取应用层横图（maxCount 100），选择节点后读取纵图。`global-problems` 仅有应用和应用实例目标的录制，固定 `status=[1]`、`timePeriod=0`。两次 HTTP 200 均为业务码 1005，记 FAILED，尚无成功问题行证据。仅投影平台观测。日志仅验证应用筛选的空列表，数据库异常也只验证空列表。
 - 应用设置分别显示采样、异常栈和慢调用树的原始开关，无法由这些开关推定独立的堆栈快照开关。Trace 与调用树的 `run show` 可查看本地提取的疑似问题、方法统计、带参数节点数和数据库节点耗时，无额外 HTTP。
+
+## v1.5 Track A 全栈排查
+
+用 `--from <run_id/item_ref>` 选择已完成 Run 的条目，用 `--time-context` 指定查询窗口。只跟随条目提供的可用动作。每次查询只读一个端点。缺少身份时停止，不用名称或 IP 猜测主机、应用或业务系统 ID。
+
+- 从应用或告警详情查 `instance-metrics`，选实例查 `instance-meta`。有 `hostId` 可查主机，有 `hostId + processName` 可查远程进程，无需容器名。查询线程池先用 `jvm-thread-pools --mode pools`，再从池条目查 `jvm-chart --chart thread_pool`，原样继承 `metricCategory`。
+- 选有明确调用双方身份的拓扑边查 `topo-line`，再从边明细查 `edge-traces`。有对应身份的 Trace 可继续用 `investigate_trace` 或 `inspect_call_tree`。单独一个业务系统 ID 无法确定调用双方。应用时间窗查询返回的日志只表示同窗口证据，不能据此认定属于某条 Trace。
+- `alarm-detail` 的 `chartable_item_refs` 列出可画图的子项。用这些条目的 `item_ref` 继续查询 `alarm-metric-series`。
+
+| 命令 | 参数与可选值 |
+| --- | --- |
+| `instance-metrics` | 无需选择模式 |
+| `app-backtrace` | 无需选择模式 |
+| `app-service-flow` | 无需选择模式 |
+| `instance-meta` | `--mode` `meta`、`by-ip` |
+| `jvm-thread-pools` | `--mode` `pools`、`thread-state`、`cpu-state` |
+| `host-info` | `--mode` `info`、`up`、`devices`、`log-paths` |
+| `host-chart` | `--chart` `druid_cpu`、`druid_cpu_detail`、`druid_memory`、`druid_memory_dist`、`druid_network`、`druid_disk_throughput`、`druid_disk_usage`、`druid_forks`、`remote_cpu`、`remote_load`、`remote_memory`、`remote_page_fault`、`remote_network`、`remote_disk_throughput`、`remote_disk_iops`、`remote_disk_rw_time`、`remote_disk_io_util`、`remote_disk_usage` |
+| `process-remote-chart` | `--chart` `cpu`、`memory`、`disk_io`、`page_fault`、`openfile`、`swap` |
+| `topo-line` | `--mode` `up-list`、`down-list`、`up-chart`、`down-chart`、`edge-overview`、`edge-response`、`edge-throughput`、`edge-error`、`ext-up-list`、`ext-down-list`、`ext-up-chart`、`ext-down-chart` |
+| `edge-traces` | `--page` 1–20，`--page-size` 1–50（默认 20），`--sort-field timestamp`，`--sort-direction asc` 或 `desc` |
+| `background-list` | `--mode` `list`、`graph`、`top-response`、`top-error`、`top-throughput` |
+| `db-deep` | `--mode` `info`、`graph`、`actions`、`apps`、`idc`、`chart-resp-throughput`、`chart-error` |
+| `nosql-deep` | `--mode` `components`、`overview`、`analysis`、`graph`、`actions`、`apps`、`chart`、`traces` |
+| `request-deep` | `--mode` `breakdown-table`、`breakdown-trend`、`components`、`instances`、`hosts`、`affect-users`、`error-apm-data`、`error-user-data`、`error-decompose`、`exception-decompose`、`exception-stats` |
+
+### Gateway v2 本地分析
+
+调用 `analyze`，用 `analysis` 选择下表模式。只读本地已落盘证据，每次最多读取 8 个 Run、16 个 Artifact、4 MiB 输入，返回最多 16 KiB。每棵树最多 2048 个节点、32 层。
+
+| 模式 | 输入 | 如何解读 |
+| --- | --- | --- |
+| `summarize_call_tree` | 调用树 `run_id` 或 `trace` 引用 | Trace 必须唯一对应已完成的调用树。关键路径按根到叶的独占耗时之和选取。相同类型、归一化签名重复至少 3 次会提示 N+1。最深异常节点仅作为根因候选。 |
+| `diff_call_trees` | `before` 和 `incident`，各为 Run ID 或引用 | 核对业务系统、应用、动作和已有动作类型。按调用路径匹配，列出耗时增量最大的 Span 及新增、消失的子树。 |
+| `compare_instances` | 单个 `run_id` 或逗号分隔的 2–8 个 `run_ids` | 比较相同业务系统、应用和时间窗口的不同实例。跨 Run 需要已解析的时间范围。只使用各实例都有且单位一致的指标。 |
+
+实例判断采用排查用的默认阈值。所有实例的同一指标都达到 P50 或 P95 1000 ms、P99 2000 ms、错误率 5%、CPU 或内存使用率 90% 中的任一阈值时，优先标记全体恶化。单个实例达到其余实例中位数的两倍且至少高出 5 个原单位（错误率为 1 个百分点）时标记单实例偏斜。没有共同指标、实例不足两个或多个实例偏斜时，返回 `INSUFFICIENT_DATA`。这些判定用于选择下一步排查方向，实际服务目标需另行核对。

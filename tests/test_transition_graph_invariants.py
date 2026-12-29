@@ -15,6 +15,10 @@ from tingyun_cli.transitions import (
 
 def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
     has_transitions = {
+        # --- v1.5 Track A ---
+        "request_info", "error_smart_actions", "topo_line_item", "topology_edge", "jvm_thread_pool",
+        "instance_meta", "host_info", "nosql_component", "request_host", "application", "business_system",
+        "background_action",
         "application_info", "error_smart_exceptions", "app_component", "service_interface", "interface_item",
         "business_system_candidate",
         "candidate",
@@ -28,6 +32,7 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
         "alarm_detail",
     }
     evidence_only = {
+        "diag_series", "diag_graph_node", "service_flow_node", "upstream_action", "upstream_ip", "request_fact", "nosql_sample",
         "metric_series_point",
         "jvm_chart",
         "agent_version",
@@ -40,9 +45,7 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
         "alarm_rules",
         "alarm_target_group",
         "external_traces",
-        "error_smart_actions",
         "trace_logs",
-        "request_info",
         "action_chart",
         "apdex_series",
         "apm_profiles",
@@ -76,9 +79,9 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
                 "source_instance_cpu_chart",
                 "source_jvm_chart",
                 "source_trace_search",
-                "source_interface_list",
+                "source_interface_list", "source_instance_meta", "source_jvm_thread_pools",
             },
-            set(),
+            {"source_host_info", "source_host_chart", "source_process_remote_chart"},
         ),
         (
             {"kind": "alarm_event", "wire_identity": {"alarmEventId": "alarm-1"}},
@@ -103,6 +106,7 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
             },
             {
                 "source_alarm_metric_series", "source_application_instances",
+                "source_instance_metrics", "source_app_backtrace", "source_app_service_flow",
                 "source_app_settings", "source_interface_list", "source_app_components", "source_app_callers",
                 "source_app_callees", "source_app_problems", "source_app_problem_detail", "source_app_events",
             },
@@ -157,7 +161,7 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
                 },
             },
             set(),
-            {"source_external_traces"},
+            {"source_external_traces", "source_topo_line"},
         ),
     ],
 )
@@ -185,6 +189,8 @@ def test_every_transition_consumes_known_kind_and_maps_real_runtime_contract():
             "semantic_kind": "WEB_TRANSACTION",
             "wire_identity": {field: f"value-{field}" for field in spec.required_identity},
         }
+        if spec.predicate == "edge_sample":
+            item["source"] = {"capability": "edge_traces"}
         if spec.predicate == "verified_instance_target":
             item["wire_identity"]["targetType"] = "$$application_instance"
         projection = evaluate_item_transitions(item, "run-proof/item-0001")
@@ -236,7 +242,7 @@ def test_every_canonical_transition_invocation_roundtrips_through_cli_parser(tmp
             if "chart" in spec.required_parameters:
                 args += [
                     "--chart",
-                    {"jvm-chart": "heap", "process-chart": "cpu"}.get(spec.capability, "request_trace_type"),
+                    {"jvm-chart": "heap", "process-chart": "cpu", "process-remote-chart": "cpu", "host-chart": "remote_cpu"}.get(spec.capability, "request_trace_type"),
                 ]
             if "ranking" in spec.required_parameters:
                 args += ["--ranking", "response"]
@@ -256,6 +262,15 @@ def test_every_available_transition_passes_real_runtime_identity_validation(
     app = {"bizSystemId": "biz-1", "applicationId": "app-1"}
     items = {
         "application_info": app,
+        "application": app,
+        "business_system": dict(app, callerBizSystemId="biz-1", calleeBizSystemId="biz-2"),
+        "topo_line_item": dict(app, callerBizSystemId="biz-1", calleeBizSystemId="biz-2"),
+        "instance_meta": dict(app, hostId="5", processName="java", instanceId="3"),
+        "host_info": {"hostId": "5"},
+        "jvm_thread_pool": dict(app, instanceId="3", metricCategory="pool/hash"),
+        "nosql_component": dict(app, componentName="db", componentSubtype="Redis"),
+        "request_host": {"hostId": "5"},
+        "background_action": dict(app, actionId="4", actionType="BG"),
         "service_interface": dict(app, actionId="4", actionType="IF"),
         "interface_item": dict(app, actionId="4", actionType="IF"),
         "app_component": dict(app, componentType="External", componentSubtype="dubbo", componentName="/example"),
@@ -370,9 +385,9 @@ def test_every_available_transition_passes_real_runtime_identity_validation(
                 if "chart" in transition["required_parameters"]:
                     args += [
                         "--chart",
-                        "heap"
-                        if invocation["capability"] == "jvm-chart"
-                        else "request_trace_type",
+                        {"jvm-chart": "thread_pool" if kind == "jvm_thread_pool" else "heap",
+                         "host-chart": "remote_cpu", "process-remote-chart": "cpu"}.get(
+                             invocation["capability"], "request_trace_type"),
                     ]
                 if "ranking" in transition["required_parameters"]:
                     args += ["--ranking", "response"]

@@ -18,6 +18,8 @@ from .local_navigation import LocalNavigationError, can_item, local_status, rece
 from .projection import display_for_item, navigation_for_item, sanitize_projection
 from .promotion import promotion_matrix
 from .refs import EvidenceRef, EvidenceRefError
+# --- v1.5 Track A ---
+from .diag_sources import DIAG_ROUTES, DIAG_PAGED, CHARTS
 from .runtime_sources import PAGED, PROCESS, ROUTES
 from .investigation_sources import ERROR_PATHS, OPTIONS
 from .transitions import runtime_source_capability, source_runtime_capabilities
@@ -179,15 +181,17 @@ def parse_args(argv=None, parser=None):
         source_parser = source_sub.add_parser(name)
         _add_source_identity_args(source_parser)
         runtime = runtime_source_capability(name)
+        if runtime in CHARTS:
+            source_parser.add_argument("--chart", choices=tuple(DIAG_ROUTES[runtime]), required=True)
         if runtime == "process_chart":
             source_parser.add_argument("--chart", choices=tuple(PROCESS), required=True)
         if runtime == "db_connection_pool":
             source_parser.add_argument("--chart", choices=tuple(ROUTES[runtime]))
-        if runtime in ("trace_search", "external_traces", *PAGED):
+        if runtime in ("trace_search", "external_traces", *PAGED, *DIAG_PAGED):
             source_parser.add_argument("--page", type=int, choices=range(1, 21), default=1)
         for option in OPTIONS.get(runtime, ()):
             if option == "mode":
-                source_parser.add_argument("--mode", choices=tuple(ROUTES[runtime]))
+                source_parser.add_argument("--mode", choices=tuple((DIAG_ROUTES if runtime in DIAG_ROUTES else ROUTES)[runtime]))
                 continue
             source_parser.add_argument("--" + option.replace("_", "-"), type=int if option == "page_size" else str)
         if runtime in ERROR_PATHS:
@@ -196,7 +200,7 @@ def parse_args(argv=None, parser=None):
         if name == "error-traces":
             source_parser.add_argument("--error-name", required=True, help="Exact error signature name, e.g. HTTP ERROR CODE: 500")
         if name == "jvm-chart":
-            source_parser.add_argument("--chart", choices=["heap", "gc", "threads", "session"], required=True)
+            source_parser.add_argument("--chart", choices=["heap", "gc", "threads", "session", "thread_pool"], required=True)
         if name == "action-charts":
             source_parser.add_argument("--chart", choices=["request_trace_type", "response_time_breakdown", "throughput_diagram"], required=True)
     for name in independent:
@@ -385,7 +389,7 @@ def _run_depth_command(args, *, data_root=None) -> dict:
     if args.depth_command in DEPRECATED_DEPTH_COMMANDS:
         return run_legacy_depth(args, _read_json)
     if args.depth_command == "promotion-matrix":
-        return {"schema_version": 1, "command": "depth promotion-matrix", "status": "SUCCESS", "actual_request_count": 0, "capabilities": promotion_matrix()}
+        return {"schema_version": 1, "command": "depth promotion-matrix", "status": "SUCCESS", "actual_request_count": 0, "capabilities": promotion_matrix(include_deltas=True)}
     if args.depth_command == "trace-url":
         return {
             "schema_version": 1,

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Tuple
+# --- v1.5 Track A ---
+from .normalize_diag import topology_items
 from .trace_tabs import trace_tabs
 from .action_contracts import apply_action_contracts
 from .candidates import (
@@ -94,6 +96,17 @@ def _topology_artifact(result: ExecutionResult, scope: Dict[str, Any], time_cont
         else node for node in nodes
     ]
     edges = data.get("edges") or data.get("lines") or data.get("linkeDataArray") or []
+    line_items = []
+    for edge in edges:
+        if not isinstance(edge, dict):
+            continue
+        try:
+            _, wire, attrs = next(topology_items({"edges": [edge]}))
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if wire.get("callerBizSystemId") and wire.get("calleeBizSystemId"):
+            line_items.append(dict(item_ref=f"topology-edge-{len(line_items)+1:04d}", kind="topology_edge",
+                                   item_type="topology_edge", wire_identity=wire, attributes=attrs))
     no_data = data.get("noData")
     has_content = bool(nodes or edges)
     if no_data is True and not has_content:
@@ -106,7 +119,7 @@ def _topology_artifact(result: ExecutionResult, scope: Dict[str, Any], time_cont
         "time_context": time_context,
         "derived_from": _derived_from(result),
         "execution": _execution_metadata(result),
-        "data": {"structural_nodes": nodes, "runtime_edges": edges},
+        "data": {"structural_nodes": nodes, "runtime_edges": edges, **({"items": line_items} if line_items else {})},
     }
 
 
@@ -201,6 +214,14 @@ def _trace_artifact(result: ExecutionResult, source: Dict[str, Any], source_run_
     if data.get("actionGuid"):
         identity["actionGuid"] = data["actionGuid"]
     trace_id = data.get("id") or data.get("traceId") or nested.get("id")
+    expected = source.get("wire_identity", {})
+    if source.get("kind") == "trace" and data and (
+            str(trace_id) != str(expected["traceId"]) or any(
+                str(expected[k]) != str(identity[k]) for k in ("bizSystemId", "applicationId", "actionId", "actionGuid")
+                if k in expected and k in identity)):
+        return dict(schema_version=1, kind="trace", status="FAILED", time_context=time_context,
+                    derived_from=_derived_from(result), execution=_execution_metadata(result),
+                    error={"reason_code": "TRACE_SAMPLE_IDENTITY_MISMATCH"}, data={"items": []})
     if trace_id:
         identity["traceId"] = trace_id
     if data.get("timestamp") not in (None, ""):
@@ -415,7 +436,7 @@ def _call_tree_artifact(result: ExecutionResult, source: Dict[str, Any], source_
         "requested_time_context": time_context,
         "derived_from": _derived_from(result),
         "execution": _execution_metadata(result),
-        "data": {"source_item": {"run_id": source_run_id, "item_ref": source.get("item_ref")}, "call_tree": data, **trace_tabs(data), "items": node_items},
+        "data": {"source_item": {"run_id": source_run_id, "item_ref": source.get("item_ref")}, "call_tree": data, "wire_identity": identity, **trace_tabs(data), "items": node_items},
     }
 
 

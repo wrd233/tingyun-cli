@@ -15,6 +15,8 @@ export const TINGYUN_PROMPT_SECTION = Object.freeze({
     '3. Never guess or pass raw IDs (`bizSystemId`, `applicationId`, `actionId`, `traceId`, `instanceId`), never infer identity from display names/IPs/order, and only invoke transitions currently marked `AVAILABLE` by `item show` / `can`.',
     '4. Respect evidence semantics: `FAILED` (request/semantic error) differs from `EMPTY` (valid empty result); `PARTIAL` retains usable artifacts; `error_rate` is already a percentage (`5` means 5%); never mix `requested_time_context` with `observed_time`; never fabricate internal Tingyun URLs unless `navigation.status === "AVAILABLE"`.',
     '5. Keep requests bounded: pick one explicit target per `collect` / `investigate` / `source` call; never auto-fan-out or paginate blindly; `can` means executable, not root cause or priority.',
+    // --- v1.5 Track A ---
+    'Use help or recipes for exact modes. Local analyze supports summarize_call_tree, diff_call_trees and compare_instances on finalized evidence.',
   ].join('\n'),
 })
 

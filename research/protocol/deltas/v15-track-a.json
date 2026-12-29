@@ -1,0 +1,1195 @@
+{
+  "schema_version": 1,
+  "track": "v15-track-a",
+  "fixture": "tests/fixtures/capture_2026_12_29_diag_deep/contracts.json",
+  "endpoints": [
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_get_server_api_topo_line_application_chart_down_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/down-response",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "none",
+      "evidence": [
+        "topo_app_down_chart"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_get_server_api_topo_line_application_chart_up_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "none",
+      "evidence": [
+        "topo_app_up_chart"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_error",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error/error",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "none",
+      "evidence": [
+        "topo_app_edge_error"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error/response",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "none",
+      "evidence": [
+        "topo_app_edge_response"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_throught",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error/throught",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "none",
+      "evidence": [
+        "topo_app_edge_throughput"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_get_server_api_topo_line_external_chart_down_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/external/chart/down-response",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "none",
+      "evidence": [
+        "ep_get_server_api_topo_line_external_chart_down_response"
+      ],
+      "ledger_id": "ep_get_server_api_topo_line_external_chart_down_response"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_get_server_api_topo_line_external_chart_up_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/external/chart/up-response",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "none",
+      "evidence": [
+        "ep_get_server_api_topo_line_external_chart_up_response"
+      ],
+      "ledger_id": "ep_get_server_api_topo_line_external_chart_up_response"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_database_actionname_list",
+      "method": "POST",
+      "path": "/server-api/Database/actionName/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "db_action_names"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_database_applicationname_list",
+      "method": "POST",
+      "path": "/server-api/Database/applicationName/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "db_app_names"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_database_idc",
+      "method": "POST",
+      "path": "/server-api/Database/idc",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "db_idc"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_database_info",
+      "method": "POST",
+      "path": "/server-api/Database/info",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "db_info"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_nosql_actionname_list",
+      "method": "POST",
+      "path": "/server-api/NoSQL/actionName/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_action_names"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_nosql_analysis",
+      "method": "POST",
+      "path": "/server-api/NoSQL/analysis",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_analysis"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_nosql_applicationname_list",
+      "method": "POST",
+      "path": "/server-api/NoSQL/applicationName/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_app_names"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_nosql_componentname_list",
+      "method": "POST",
+      "path": "/server-api/NoSQL/componentName/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_components"
+      ],
+      "ledger_id": "ep_post_server_api_nosql_componentname_list"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_nosql_overview",
+      "method": "POST",
+      "path": "/server-api/NoSQL/overview",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_overview"
+      ],
+      "ledger_id": "ep_post_server_api_nosql_overview"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_nosql_trace",
+      "method": "POST",
+      "path": "/server-api/NoSQL/trace",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_trace"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_action_affectusers",
+      "method": "POST",
+      "path": "/server-api/action/affectUsers",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "action_affect_users"
+      ],
+      "ledger_id": "ep_post_server_api_action_affectusers"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_action_trace",
+      "method": "POST",
+      "path": "/server-api/action/trace",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "edge_action_trace_biz",
+        "edge_action_trace_app"
+      ],
+      "ledger_id": "ep_post_server_api_action_trace"
+    },
+    {
+      "surface": "CORE",
+      "id": "ep_post_server_api_action_trace_calltree",
+      "method": "POST",
+      "path": "/server-api/action/trace/callTree",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "call_tree_if"
+      ],
+      "ledger_id": "ep_post_server_api_action_trace_calltree"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_action_trace_detail",
+      "method": "POST",
+      "path": "/server-api/action/trace/detail",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "trace_detail_if"
+      ],
+      "ledger_id": "ep_post_server_api_action_trace_detail"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_component_chart_errorrate_errorcount_count",
+      "method": "POST",
+      "path": "/server-api/component/chart/errorRate-errorCount-count",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "db_chart_error"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_component_chart_resptime_throughput",
+      "method": "POST",
+      "path": "/server-api/component/chart/respTime-throughput",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_chart_resp_throughput"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_component_chart_resptime_throughput_database",
+      "method": "POST",
+      "path": "/server-api/component/chart/respTime-throughput-database",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "db_chart_resp_throughput"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_data_logtrace_searchlogtrace",
+      "method": "POST",
+      "path": "/server-api/data/logTrace/searchLogTrace",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "json",
+      "evidence": [
+        "search_log_trace_nonempty"
+      ],
+      "ledger_id": "ep_post_server_api_data_logtrace_searchlogtrace"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_error_smart_errorapmdata_list",
+      "method": "POST",
+      "path": "/server-api/error/smart/errorAPMData/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "ep_post_server_api_error_smart_errorapmdata_list"
+      ],
+      "ledger_id": "ep_post_server_api_error_smart_errorapmdata_list"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_error_smart_errordecompose_chart",
+      "method": "POST",
+      "path": "/server-api/error/smart/errorDecompose/chart",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "ep_post_server_api_error_smart_errordecompose_chart"
+      ],
+      "ledger_id": "ep_post_server_api_error_smart_errordecompose_chart"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_error_smart_erroruserdata_list",
+      "method": "POST",
+      "path": "/server-api/error/smart/errorUserData/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "ep_post_server_api_error_smart_erroruserdata_list"
+      ],
+      "ledger_id": "ep_post_server_api_error_smart_erroruserdata_list"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_error_smart_exceptiondecompose_chart",
+      "method": "POST",
+      "path": "/server-api/error/smart/exceptionDecompose/chart",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "ep_post_server_api_error_smart_exceptiondecompose_chart"
+      ],
+      "ledger_id": "ep_post_server_api_error_smart_exceptiondecompose_chart"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_error_smart_exceptionstatistics_list",
+      "method": "POST",
+      "path": "/server-api/error/smart/exceptionStatistics/list",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "ep_post_server_api_error_smart_exceptionstatistics_list"
+      ],
+      "ledger_id": "ep_post_server_api_error_smart_exceptionstatistics_list"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_graph_component_querydatabasegraph",
+      "method": "POST",
+      "path": "/server-api/graph/component/queryDataBaseGraph",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "db_graph"
+      ],
+      "ledger_id": "ep_post_server_api_graph_component_querydatabasegraph"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_graph_component_querynosqlgraph",
+      "method": "POST",
+      "path": "/server-api/graph/component/queryNosqlGraph",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "nosql_graph"
+      ],
+      "ledger_id": "ep_post_server_api_graph_component_querynosqlgraph"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_graph_instance_receive",
+      "method": "POST",
+      "path": "/server-api/graph/instance/receive",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "json",
+      "evidence": [
+        "instance_meta"
+      ],
+      "ledger_id": "ep_post_server_api_graph_instance_receive"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_graph_query_diagram",
+      "method": "POST",
+      "path": "/server-api/graph/query/diagram",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "json",
+      "evidence": [
+        "thread_state_diagram",
+        "cpu_state_diagram",
+        "response_time_breakdown_trend"
+      ],
+      "ledger_id": "ep_post_server_api_graph_query_diagram"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_graph_query_overview",
+      "method": "POST",
+      "path": "/server-api/graph/query/overview",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "json",
+      "evidence": [
+        "instance_metrics",
+        "app_backtrace",
+        "app_service_flow",
+        "top_response_time_ms",
+        "top_error",
+        "top_throughput",
+        "response_time_breakdown_table",
+        "database_nosql_external_metric",
+        "request_instance_overview",
+        "request_host_overview"
+      ],
+      "ledger_id": "ep_post_server_api_graph_query_overview"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_graph_queryactiongraph",
+      "method": "POST",
+      "path": "/server-api/graph/queryActionGraph",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "action_graph"
+      ],
+      "ledger_id": "ep_post_server_api_graph_queryactiongraph"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_instance_jvm_chart",
+      "method": "POST",
+      "path": "/server-api/instance/jvm/chart",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "jvm_thread_pool_chart"
+      ],
+      "ledger_id": "ep_post_server_api_instance_jvm_chart"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_instance_jvm_threadpool_getnames",
+      "method": "POST",
+      "path": "/server-api/instance/jvm/threadPool/getNames",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "jvm_thread_pools"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_topo_line_application_chart_up_response_throught_error",
+      "method": "POST",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "topo_app_edge_overview"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_topo_line_application_downlist",
+      "method": "POST",
+      "path": "/server-api/topo/line/application/downList",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "topo_app_down_list"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_topo_line_application_uplist",
+      "method": "POST",
+      "path": "/server-api/topo/line/application/upList",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "topo_app_up_list"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_topo_line_external_downlist",
+      "method": "POST",
+      "path": "/server-api/topo/line/external/downList",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "ep_post_server_api_topo_line_external_downlist"
+      ],
+      "ledger_id": "ep_post_server_api_topo_line_external_downlist"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_topo_line_external_uplist",
+      "method": "POST",
+      "path": "/server-api/topo/line/external/upList",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "ep_post_server_api_topo_line_external_uplist"
+      ],
+      "ledger_id": "ep_post_server_api_topo_line_external_uplist"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_server_api_webaction_list_backgroundlist",
+      "method": "POST",
+      "path": "/server-api/webaction/list/backgroundList",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "background_list"
+      ],
+      "ledger_id": "ep_post_server_api_webaction_list_backgroundlist"
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_cpuusage",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/cpuUsage",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_cpu"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_diskiops",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskIOPS",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_disk_iops"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_diskioutil",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskIoUtil",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_disk_io_util"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_diskrwtime",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskRWTime",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_disk_rw_time"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_diskthroughput",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskThroughput",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_disk_throughput"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_diskusage",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskUsage",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_disk_usage"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_load1percore",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/load1PerCore",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_load"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_majorpagefault",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/majorPageFault",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_page_fault"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_memory",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/memory",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_memory"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_host_chart_network",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/network",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_remote_network"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_process_chart_cpuusage",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/cpuUsage",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "process_remote_cpu"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_process_chart_diskio",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/diskIO",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "process_remote_disk_io"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_process_chart_majorpagefault",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/majorPageFault",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "process_remote_page_fault"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_process_chart_memory",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/memory",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "process_remote_memory"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_process_chart_openfile",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/openfile",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "process_remote_openfile"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api__remote_process_chart_swap",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/swap",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "process_remote_swap"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_cpuusage",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/cpuUsage",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_cpu"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_cpuusagedetail",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/cpuUsageDetail",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_cpu_detail"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_diskthroughput",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/diskThroughput",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_disk_throughput"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_diskusage",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/diskUsage",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_disk_usage"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_forks",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/forks",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_forks"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_memory",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/memory",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_memory"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_memorydistribution",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/memoryDistribution",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_memory_dist"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_druid_network",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/network",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_druid_network"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_gethostbyipenv",
+      "method": "POST",
+      "path": "/sys-api/host/linux/getHostByIpEnv",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_by_ip_env"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_gethostlogpathlist",
+      "method": "POST",
+      "path": "/sys-api/host/linux/getHostLogPathList",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_log_paths"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_host_linux_getlinuxdevice",
+      "method": "POST",
+      "path": "/sys-api/host/linux/getLinuxDevice",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_devices"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_overview_getup",
+      "method": "POST",
+      "path": "/sys-api/overview/getUp",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "json",
+      "evidence": [
+        "host_up"
+      ],
+      "ledger_id": null
+    },
+    {
+      "surface": "ADVANCED_SOURCE",
+      "id": "ep_post_sys_api_overview_queryhostinfo",
+      "method": "POST",
+      "path": "/sys-api/overview/queryHostInfo",
+      "access": "READ",
+      "verification": "VERIFIED",
+      "body_kind": "form",
+      "evidence": [
+        "host_info"
+      ],
+      "ledger_id": null
+    }
+  ],
+  "capabilities": [
+    {
+      "recipe": "instance-metrics",
+      "capability": "instance_metrics",
+      "variants": {
+        "default": "ep_post_server_api_graph_query_overview"
+      }
+    },
+    {
+      "recipe": "app-backtrace",
+      "capability": "app_backtrace",
+      "variants": {
+        "default": "ep_post_server_api_graph_query_overview"
+      }
+    },
+    {
+      "recipe": "app-service-flow",
+      "capability": "app_service_flow",
+      "variants": {
+        "default": "ep_post_server_api_graph_query_overview"
+      }
+    },
+    {
+      "recipe": "instance-meta",
+      "capability": "instance_meta",
+      "variants": {
+        "meta": "ep_post_server_api_graph_instance_receive",
+        "by-ip": "ep_post_sys_api_host_linux_gethostbyipenv"
+      }
+    },
+    {
+      "recipe": "jvm-thread-pools",
+      "capability": "jvm_thread_pools",
+      "variants": {
+        "pools": "ep_post_server_api_instance_jvm_threadpool_getnames",
+        "thread-state": "ep_post_server_api_graph_query_diagram",
+        "cpu-state": "ep_post_server_api_graph_query_diagram"
+      }
+    },
+    {
+      "recipe": "host-info",
+      "capability": "host_info",
+      "variants": {
+        "info": "ep_post_sys_api_overview_queryhostinfo",
+        "up": "ep_post_sys_api_overview_getup",
+        "devices": "ep_post_sys_api_host_linux_getlinuxdevice",
+        "log-paths": "ep_post_sys_api_host_linux_gethostlogpathlist"
+      }
+    },
+    {
+      "recipe": "host-chart",
+      "capability": "host_chart",
+      "variants": {
+        "druid_cpu": "ep_post_sys_api_host_linux_druid_cpuusage",
+        "druid_cpu_detail": "ep_post_sys_api_host_linux_druid_cpuusagedetail",
+        "druid_memory": "ep_post_sys_api_host_linux_druid_memory",
+        "druid_memory_dist": "ep_post_sys_api_host_linux_druid_memorydistribution",
+        "druid_network": "ep_post_sys_api_host_linux_druid_network",
+        "druid_disk_throughput": "ep_post_sys_api_host_linux_druid_diskthroughput",
+        "druid_disk_usage": "ep_post_sys_api_host_linux_druid_diskusage",
+        "druid_forks": "ep_post_sys_api_host_linux_druid_forks",
+        "remote_cpu": "ep_post_sys_api__remote_host_chart_cpuusage",
+        "remote_load": "ep_post_sys_api__remote_host_chart_load1percore",
+        "remote_memory": "ep_post_sys_api__remote_host_chart_memory",
+        "remote_page_fault": "ep_post_sys_api__remote_host_chart_majorpagefault",
+        "remote_network": "ep_post_sys_api__remote_host_chart_network",
+        "remote_disk_throughput": "ep_post_sys_api__remote_host_chart_diskthroughput",
+        "remote_disk_iops": "ep_post_sys_api__remote_host_chart_diskiops",
+        "remote_disk_rw_time": "ep_post_sys_api__remote_host_chart_diskrwtime",
+        "remote_disk_io_util": "ep_post_sys_api__remote_host_chart_diskioutil",
+        "remote_disk_usage": "ep_post_sys_api__remote_host_chart_diskusage"
+      }
+    },
+    {
+      "recipe": "process-remote-chart",
+      "capability": "process_remote_chart",
+      "variants": {
+        "cpu": "ep_post_sys_api__remote_process_chart_cpuusage",
+        "memory": "ep_post_sys_api__remote_process_chart_memory",
+        "disk_io": "ep_post_sys_api__remote_process_chart_diskio",
+        "page_fault": "ep_post_sys_api__remote_process_chart_majorpagefault",
+        "openfile": "ep_post_sys_api__remote_process_chart_openfile",
+        "swap": "ep_post_sys_api__remote_process_chart_swap"
+      }
+    },
+    {
+      "recipe": "topo-line",
+      "capability": "topo_line",
+      "variants": {
+        "up-list": "ep_post_server_api_topo_line_application_uplist",
+        "down-list": "ep_post_server_api_topo_line_application_downlist",
+        "up-chart": "ep_get_server_api_topo_line_application_chart_up_response",
+        "down-chart": "ep_get_server_api_topo_line_application_chart_down_response",
+        "edge-overview": "ep_post_server_api_topo_line_application_chart_up_response_throught_error",
+        "edge-response": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_response",
+        "edge-throughput": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_throught",
+        "edge-error": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_error",
+        "ext-up-list": "ep_post_server_api_topo_line_external_uplist",
+        "ext-down-list": "ep_post_server_api_topo_line_external_downlist",
+        "ext-up-chart": "ep_get_server_api_topo_line_external_chart_up_response",
+        "ext-down-chart": "ep_get_server_api_topo_line_external_chart_down_response"
+      }
+    },
+    {
+      "recipe": "edge-traces",
+      "capability": "edge_traces",
+      "variants": {
+        "default": "ep_post_server_api_action_trace"
+      }
+    },
+    {
+      "recipe": "background-list",
+      "capability": "background_list",
+      "variants": {
+        "list": "ep_post_server_api_webaction_list_backgroundlist",
+        "graph": "ep_post_server_api_graph_queryactiongraph",
+        "top-response": "ep_post_server_api_graph_query_overview",
+        "top-error": "ep_post_server_api_graph_query_overview",
+        "top-throughput": "ep_post_server_api_graph_query_overview"
+      }
+    },
+    {
+      "recipe": "db-deep",
+      "capability": "db_deep",
+      "variants": {
+        "info": "ep_post_server_api_database_info",
+        "graph": "ep_post_server_api_graph_component_querydatabasegraph",
+        "actions": "ep_post_server_api_database_actionname_list",
+        "apps": "ep_post_server_api_database_applicationname_list",
+        "idc": "ep_post_server_api_database_idc",
+        "chart-resp-throughput": "ep_post_server_api_component_chart_resptime_throughput_database",
+        "chart-error": "ep_post_server_api_component_chart_errorrate_errorcount_count"
+      }
+    },
+    {
+      "recipe": "nosql-deep",
+      "capability": "nosql_deep",
+      "variants": {
+        "components": "ep_post_server_api_nosql_componentname_list",
+        "overview": "ep_post_server_api_nosql_overview",
+        "analysis": "ep_post_server_api_nosql_analysis",
+        "graph": "ep_post_server_api_graph_component_querynosqlgraph",
+        "actions": "ep_post_server_api_nosql_actionname_list",
+        "apps": "ep_post_server_api_nosql_applicationname_list",
+        "chart": "ep_post_server_api_component_chart_resptime_throughput",
+        "traces": "ep_post_server_api_nosql_trace"
+      }
+    },
+    {
+      "recipe": "request-deep",
+      "capability": "request_deep",
+      "variants": {
+        "breakdown-table": "ep_post_server_api_graph_query_overview",
+        "breakdown-trend": "ep_post_server_api_graph_query_diagram",
+        "components": "ep_post_server_api_graph_query_overview",
+        "instances": "ep_post_server_api_graph_query_overview",
+        "hosts": "ep_post_server_api_graph_query_overview",
+        "affect-users": "ep_post_server_api_action_affectusers",
+        "error-apm-data": "ep_post_server_api_error_smart_errorapmdata_list",
+        "error-user-data": "ep_post_server_api_error_smart_erroruserdata_list",
+        "error-decompose": "ep_post_server_api_error_smart_errordecompose_chart",
+        "exception-decompose": "ep_post_server_api_error_smart_exceptiondecompose_chart",
+        "exception-stats": "ep_post_server_api_error_smart_exceptionstatistics_list"
+      }
+    }
+  ],
+  "extensions": {
+    "jvm-chart": [
+      "thread_pool"
+    ],
+    "trace-logs": [
+      "application_window"
+    ],
+    "investigate_trace": [
+      "edge_sample"
+    ]
+  },
+  "analyses": [
+    "summarize_call_tree",
+    "diff_call_trees",
+    "compare_instances"
+  ],
+  "gaps": [
+    {
+      "id": "gap_cross_system_boundary",
+      "status": "ADVANCED",
+      "evidence": [
+        "topo-line",
+        "edge-traces",
+        "app-backtrace",
+        "app-service-flow"
+      ]
+    },
+    {
+      "id": "gap_host_process_agent_depth",
+      "status": "ADVANCED",
+      "evidence": [
+        "instance-metrics",
+        "instance-meta",
+        "host-info",
+        "host-chart",
+        "process-remote-chart",
+        "jvm-thread-pools"
+      ]
+    },
+    {
+      "id": "gap_database_nosql_mq_metrics",
+      "status": "ADVANCED",
+      "evidence": [
+        "db-deep",
+        "nosql-deep"
+      ]
+    },
+    {
+      "id": "gap_error_analysis_error_to_trace",
+      "status": "ADVANCED",
+      "evidence": [
+        "request-deep"
+      ]
+    }
+  ],
+  "remaining": [
+    "No nonempty NoSQL trace in capture",
+    "No verified MQ extension",
+    "No inferred error-to-trace association",
+    "Redacted filter values require live validation"
+  ]
+}
