@@ -833,7 +833,8 @@ test('actual tgz loads via DSH SkillRegistry with user/project overrides, market
   const archive = packPlugin(join(temp, 'skills-archive'))
   await extract(archive.path, root)
   const pkg = await meta(join(root, 'package.json'))
-  assert.equal(pkg.version, '1.4.0')
+  const expectedPkg = await meta(join(repo, 'integrations', 'dsh-plugin-tingyun', 'package.json'))
+  assert.equal(pkg.version, expectedPkg.version)
   assert.equal(pkg.dependencies, undefined)
   const { languageChain, localFiles, readPackageDocument } = await peer('dsh-plugin-detail')
   for (const [locale, file] of [['zh-CN', 'DETAIL.zh.md'], ['en-US', 'DETAIL.md']]) {
