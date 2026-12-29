@@ -16,6 +16,7 @@ from threading import BoundedSemaphore, Lock, current_thread, main_thread
 from . import platform_compat as platform
 from .cli import dispatch, parse_args
 from .config import Config
+from .compact_views import compact_navigation
 from .gateway_catalog import (
     FieldValidationError,
     V2_ACQUIRE_COMMANDS,
@@ -567,15 +568,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError
 
         if v2 and command == "help":
-            result = describe_help(recipe=v2_opts.get("recipe"), target=v2_opts.get("target"))
+            result = describe_help(**v2_opts)
             return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
 
         if v2 and command == "recipes":
-            result = list_recipes(
-                cursor=v2_opts.get("cursor", "0"),
-                limit=v2_opts.get("limit", 12),
-                consumes_kind=v2_opts.get("consumes_kind"),
-            )
+            result = list_recipes(**v2_opts)
             return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
 
         # --- v1.5 Track B ---
@@ -649,6 +646,8 @@ class Handler(BaseHTTPRequestHandler):
             if tracker is not None:
                 result["runtime_state"] = tracker.status_metadata()
 
+        if v2 and v2_opts.get("view") == "compact":
+            result = compact_navigation(result)
         sanitized = sanitize_projection(scrub(public_result(result), *private, config.auth_value))
         if v2 and command in V2_ACQUIRE_COMMANDS and "inline_preview" in v2_opts:
             sanitized = attach_inline_preview(

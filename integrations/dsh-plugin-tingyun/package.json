@@ -28,6 +28,8 @@
     "capture.js",
     "managed.js",
     "prompt.js",
+    "skills.js",
+    "skills/",
     "cordis.patch.yml",
     "platform.js",
     "icon.svg",

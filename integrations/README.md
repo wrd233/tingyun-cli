@@ -168,3 +168,23 @@ TY_REF='替换为上一步明确选中的run-id/item-ref' python3 integrations/g
 | source | recipe、time_context，按 [Source 合同](../docs/reference/source-commands.md) 传 from、event_type、chart、ranking 或 error_name。alarm-events、trace-search、external-traces 接受 page 1–20，后两者支持 page_size 1–50。其他筛选项按合同使用下划线字段名，每次一页 |
 
 工具的取消信号中止客户端等待，已经开始的网关请求可能仍会完成并保留不可变 Run。网关单进程串行处理，适合小范围受控测试。dsh 通过当前用户私有回环 TCP 端点（POSIX 保留兼容 Unix socket）供应最新凭据，网关不接收远程改密。真实静默续期尚无协议依据。插件仅预留 `startHost(ctx, {silentLogin})` 回调，输入当前记录和 AbortSignal，返回完整认证值。默认在 401 后重新读取宿主，只有令牌已变化才重试。禁止将录制内容直接执行为登录模板。
+
+### Gateway v2 与 DSH 按需导航
+
+上表是冻结的 v1。用已认证的 `status` 和请求头 `X-Ty-Features: v2` 协商，响应 `capabilities` 含 `compact_views` 时才使用下列扩展。直接请求网关须继续带该头。省略 `view` 保留原网关格式。DSH 的唯一工具 `tingyun_read` 在协商成功后为下列四条命令默认选 `compact`。指定 `view:"full"` 即取原投影。旧网关继续原调用，不重放采集。原生 CLI 参数不变。
+
+| 命令 | 紧凑契约与展开方式 |
+|---|---|
+| `can` | 同一 `ref`、`kind` 下的 `AVAILABLE` / `BLOCKED` 按原顺序分组。核心动作保留整行。source 组共享 `command`、`surface`、`logical_request_budget` 和 `required_parameters`。组内 `recipes` 的字符串即 recipe，带差异的对象以同名字段覆盖组值，保留 `allowed_modes`、`mode`、阻断原因和缺失字段。执行时用顶层 ref 作 from。完整 invocation 的 capability 等于 recipe，input 为 from 及存在时的 mode，consumes_kind 等于 kind，status 取分组名。transition_id 默认是 `source_` 加 recipe 的短横线转下划线形式，显式 ID 优先。仅用 AVAILABLE，仍须通过具体变体的身份预检。 |
+| `item show` | 保留事实、身份、请求窗与观测时间、可用 ID 及阻断数。去掉空血缘项及重复的 time_context。已有截断标记的大 attributes 改为展开提示，采集配置的重复分组只列非空组数。需要同时查契约时加 `with_transitions:true`，分组同 can。要完整旧格式则再加 `view:"full"`。 |
+| `run show` | 预览保留 ref、状态、排序值与警告，逐项的 transition_ids 收为 available_count。相同的请求时间只列一次。用 can 查指定条目，用 full 取原目录。offset、item_preview、sort 不变。 |
+| `recipes` | 一次列全，`plain` 为无 mode/chart 的名称，`mode` 和 `chart` 按 recipe 列出变体，total 是匹配的 recipe 数。compact 不接受 cursor 或 limit。DSH 传任一分页字段且省略 view 时自动使用原分页，limit 为 1–12。 |
+
+- `recipes` 两种视图都可按 `consumes_kind`（含 `independent`）和 `query` 取交集。query 限 1–64 个 ASCII 字母、数字、下划线或短横线，忽略大小写并等价匹配两种连字符，按名称子串匹配。compact 只列与父类型相容的候选，命中 recipe 列其所有相容变体，仅命中变体则仅列匹配项。full 仍分页返回匹配 recipe 的原摘要。零匹配是成功的空目录。静态目录无法验证具体证据。
+- `help` 可不带参数、指定 `target` 命令或指定 `recipe`。仅 recipe 可再选一个精确 `mode` 或 `chart`，聚焦允许值、父类型、字段和示例。省略选择器恢复全部约束。用 `{"command":"recipes","query":"remote_cpu"}` 查图，或 `{"command":"help","recipe":"collection-settings","mode":"application"}` 看该层所需的 from。
+- `analysis_options` 是依据输入类型列出的本地分析名，见紧凑条目、Run 和有余量的 inline_preview。仅提示，不保证已满足样本、窗口、身份、配对和预算。预览仍限 3 条和额外 2 KiB，提示先让位于证据。用 `{"command":"help","target":"analyze"}` 查 8 个分析器及各自参数。analyze 只读已结束的 Run，无上游请求、无写入。
+- full 仍受既有脱敏、事实预览、路径和 256 KiB 响应限制。查长列表用 run show 分页。需要原始细节时在有权访问的本机按 Run 的 manifest 与 evidence_ref 核对声明的证据及对应已脱敏 raw。网关不提供任意文件读取。
+- v2 非法字段、选择器、视图或组合在执行前返回 HTTP 400 与 `code:"INVALID_FIELD"`、至多三条 issues，未知键统一为 `$`，不反射非法值。宿主也可能先拒绝不符合工具 schema 的输入。v1 仍使用原通用错误。
+- 支持 skills 的 DSH 可按需加载 `tingyun-trace`、`tingyun-resources` 和 `tingyun-governance`。项目和用户同名 Skill 在标准 provider 中优先。只支持 register 的旧版由宿主决定优先级。缺少服务不影响工具或侧栏。
+
+[设计取舍与离线复测](../docs/plans/2026-12-29-efficiency-and-skills-design.md)
