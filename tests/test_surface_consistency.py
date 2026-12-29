@@ -10,6 +10,10 @@ ROOT = Path(__file__).parents[1]
 DELTA = json.loads((ROOT / "research/protocol/deltas/v15-track-a.json").read_text())
 
 
+# --- v1.5 Track B ---
+TRACK_B = json.loads((ROOT / "research/protocol/deltas/v15-track-b.json").read_text())["endpoints"]
+
+
 ADVANCED_COMMANDS = (
     "performance-error-series",
     "performance-throughput-series",
@@ -60,6 +64,8 @@ def test_promotion_matrix_advanced_rows_resolve_in_protocol():
     delta_backed_ids = {"ep_post_server_api_action_trace_detail_tracesqlinfo"}
     delta_backed_ids.update(row["id"] for row in DELTA["endpoints"])
 
+    # --- v1.5 Track B ---
+    delta_backed_ids.update(row["id"] for row in TRACK_B)
     matrix = promotion_matrix(include_deltas=True)
     for row in matrix.values():
         if row["runtime_status"] != "ADVANCED_READ_ONLY":
@@ -74,6 +80,8 @@ def test_advanced_allowlist_paths_have_promotion_rows():
     id_to_path = {endpoint["id"]: endpoint["path"] for endpoint in index["endpoints"]}
     id_to_path["ep_post_server_api_action_trace_detail_tracesqlinfo"] = "/server-api/action/trace/detail/traceSqlInfo"
     id_to_path.update({row["id"]: row["path"] for row in DELTA["endpoints"]})
+    # --- v1.5 Track B ---
+    id_to_path.update({row["id"]: row["path"] for row in TRACK_B})
     matrix = promotion_matrix(include_deltas=True)
     matrix_paths = {id_to_path[row["endpoint_id"]] for row in matrix.values() if row["runtime_status"] == "ADVANCED_READ_ONLY"}
     # Core stable endpoints are intentionally not in the Advanced matrix.

@@ -16,6 +16,9 @@ from .item_catalog import SORT_FIELDS
 from .refs import EvidenceRef, EvidenceRefError
 # --- v1.5 Track A ---
 from .diag_sources import DIAG_ROUTES, DIAG_PAGED, CHARTS
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES, CONFIG_PAGED
+from .local_analytics import CONFIG_ANALYSES, parse_run_ids
 from .runtime_sources import PAGED, PROCESS, ROUTES
 from .time_context import resolve_time_context
 from .transitions import (
@@ -32,11 +35,20 @@ INDEPENDENT_RECIPES = frozenset({
     "alarm-config-catalog",
     "apm-profiles",
     "alarm-summary",
+    # --- v1.5 Track B ---
+    "anomaly-policies",
 })
-OPTIONAL_FROM_RECIPES = frozenset({"global-topo"})
+OPTIONAL_FROM_RECIPES = frozenset({"global-topo", "collection-settings", "data-items", "alarm-delivery", "event-center", "system-catalog"})
 
 V2_INLINE_PREVIEW_MODES = ("top", "single")
-V2_ANALYZE_MODES = ("compare_windows", "assess_trace", "summarize_call_tree", "diff_call_trees", "compare_instances")
+V2_ANALYZE_MODES = (
+    "compare_windows",
+    "assess_trace",
+    "summarize_call_tree",
+    "diff_call_trees",
+    "compare_instances",
+    *CONFIG_ANALYSES,
+)
 RUN_IDS_PATTERN = r"^[A-Za-z0-9_.,-]{1,1024}$"
 V2_ACQUIRE_COMMANDS = frozenset({"discover", "collect", "investigate", "source"})
 V2_LOCAL_EXTRA_COMMANDS = frozenset({"help", "recipes", "analyze"})
@@ -115,7 +127,7 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
     allowed: Dict[str, Any] = {}
 
     # Paging
-    if recipe == "alarm-events" or runtime in ("trace_search", "external_traces", *PAGED, *DIAG_PAGED):
+    if recipe == "alarm-events" or runtime in ("trace_search", "external_traces", *PAGED, *DIAG_PAGED, *CONFIG_PAGED):
         optional_params.add("page")
         allowed["page"] = {"type": "integer", "min": 1, "max": 20}
     if recipe == "alarm-events":
@@ -159,7 +171,9 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
         if opt == "page_size":
             allowed["page_size"] = {"type": "integer", "min": 1, "max": 50}
         elif opt == "mode":
-            allowed["mode"] = sorted((DIAG_ROUTES if runtime in DIAG_ROUTES else ROUTES)[runtime])
+            allowed["mode"] = sorted(
+                (DIAG_ROUTES if runtime in DIAG_ROUTES else CONFIG_ROUTES if runtime in CONFIG_ROUTES else ROUTES)[runtime]
+            )
         elif opt == "sort_field":
             allowed["sort_field"] = ["timestamp"] if runtime in ("trace_search", "edge_traces") else ["response"]
         elif opt == "trace_status":
@@ -174,6 +188,9 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
             allowed[opt] = {"type": "string"}
 
     example: Dict[str, Any] = {"command": "source", "recipe": recipe, "time_context": "last_30m"}
+    # --- v1.5 Track B ---
+    if runtime in CONFIG_ROUTES and runtime != "problem_detail":
+        example["mode"] = next(iter(CONFIG_ROUTES[runtime]))
     if requires_from:
         example["from"] = "$item.ref"
     if "chart" in required_params and isinstance(allowed.get("chart"), list) and allowed["chart"]:
@@ -182,6 +199,11 @@ def recipe_spec(recipe: str) -> Dict[str, Any]:
         example["error_name"] = "$error_name"
 
     return {
+        # --- v1.5 Track B ---
+        **({"modes": {
+            mode: {"requires_from": None not in route.parents, "consumes_kinds": [p for p in route.parents if p],
+                   "paged": bool(route.size)} for mode, route in CONFIG_ROUTES[runtime].items()
+        }} if runtime in CONFIG_ROUTES and runtime != "problem_detail" else {}),
         "recipe": recipe,
         "uses_upstream": True,
         "this_help_upstream_count": 0,
@@ -240,6 +262,7 @@ def list_recipes(
             "required_params": spec["required_params"],
             "optional_params": spec["optional_params"],
             "uses_upstream": True,
+            **({"modes": list(spec["modes"])} if "modes" in spec else {}),
             "requires_current_transition": spec["requires_current_transition"],
         })
 
@@ -371,11 +394,18 @@ def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None)
             "uses_upstream": False,
             "required_params": ["analysis"],
             "optional_params": ["before", "incident", "candidate", "trace", "alarm", "run_id", "run_ids"],
-            "allowed": {"analysis": list(V2_ANALYZE_MODES), "run_ids": {"pattern": RUN_IDS_PATTERN}},
+            "allowed": {
+                "analysis": list(V2_ANALYZE_MODES),
+                "run_ids": {"pattern": RUN_IDS_PATTERN, "min_runs": 1, "max_runs": 8},
+            },
             "modes": {
+                # --- v1.5 Track A ---
                 "summarize_call_tree": {"one_of": ["run_id", "trace"]},
                 "diff_call_trees": {"required_params": ["before", "incident"], "format": "run_id or ref"},
                 "compare_instances": {"one_of": ["run_id", "run_ids"], "run_ids_count": [2, 8]},
+                # --- v1.5 Track B ---
+                **{key: {"required_params": ["before", "incident"] if key == "diff_app_configs" else ["run_ids"],
+                         "optional_params": []} for key in CONFIG_ANALYSES},
                 "compare_windows": {"required_params": ["before", "incident"], "optional_params": []},
                 "assess_trace": {"required_params": ["candidate", "trace"], "optional_params": ["alarm"]},
             },
@@ -420,6 +450,7 @@ def describe_help(*, recipe: Optional[str] = None, target: Optional[str] = None)
         "this_help_upstream_count": 0,
         "commands": sorted(command_docs.keys()),
         "recipe_count": len(source_runtime_capabilities()),
+        "analyses": list(V2_ANALYZE_MODES),
         "hint": "Pass target:'<command>' or recipe:'<name>' to inspect exact fields, or command:'recipes' to browse source recipes.",
         "actual_request_count": 0,
     }
@@ -583,7 +614,11 @@ def _validate_analyze_fields(data: Mapping[str, Any], help_hint: Dict[str, Any])
             raise FieldValidationError([{"field": choices[0], "reason": "EXACTLY_ONE", "allowed": list(choices)}],
                                        help_hint=help_hint)
         allowed = {"command", "analysis", *choices}
-    elif analysis in ("compare_windows", "diff_call_trees"):
+    # --- v1.5 Track B ---
+    elif analysis in ("audit_observability_config", "evidence_readiness"):
+        required = ("run_ids",)
+        allowed = {"command", "analysis", "run_ids"}
+    elif analysis in ("compare_windows", "diff_call_trees", "diff_app_configs"):
         required = ("before", "incident")
         allowed = {"command", "analysis", "before", "incident"}
     else:
@@ -614,16 +649,19 @@ def _validate_analyze_fields(data: Mapping[str, Any], help_hint: Dict[str, Any])
             continue
         try:
             if k == "run_ids":
-                ids = val.split(",")
-                if not re.fullmatch(RUN_IDS_PATTERN, val) or not 2 <= len(ids) <= 8 or len(set(ids)) != len(ids):
-                    raise EvidenceRefError()
-                for run_id in ids:
-                    EvidenceRef(run_id, "item")
+                if analysis in CONFIG_ANALYSES:
+                    parse_run_ids(val)
+                else:
+                    ids = val.split(",")
+                    if not re.fullmatch(RUN_IDS_PATTERN, val) or not 2 <= len(ids) <= 8 or len(set(ids)) != len(ids):
+                        raise EvidenceRefError()
+                    for run_id in ids:
+                        EvidenceRef(run_id, "item")
             elif k == "run_id" or (analysis == "diff_call_trees" and "/" not in val):
                 EvidenceRef(val, "item")
             else:
                 EvidenceRef.parse(val)
-        except EvidenceRefError:
+        except (EvidenceRefError, ValueError):
             issues.append({"field": k, "reason": "INVALID_FORMAT"})
             continue
         opts[k] = val
@@ -698,6 +736,21 @@ def _validate_v1_fields_structured(command: str, data: Mapping[str, Any], help_h
                     if low >= high:
                         add({"field": "timeframe", "reason": "INVALID_RANGE"})
             runtime = source_runtime_capabilities()[recipe]
+            # --- v1.5 Track B ---
+            if runtime in CONFIG_ROUTES:
+                modes = spec.get("modes", {})
+                mode = data.get("mode")
+                if mode is None and "from" not in data and modes:
+                    mode = next(iter(modes))
+                if isinstance(mode, str) and mode in modes:
+                    constraint = modes[mode]
+                    if constraint["requires_from"] and "from" not in data:
+                        add({"field": "from", "reason": "REQUIRED"})
+                    if not constraint["consumes_kinds"] and "from" in data:
+                        add({"field": "from", "reason": "NOT_ALLOWED_FOR_RECIPE"})
+                    for field in ("page", "page_size"):
+                        if field in data and not constraint["paged"]:
+                            add({"field": field, "reason": "NOT_ALLOWED_FOR_RECIPE"})
             for pat_key in ("request_id", "action_name", "error_name"):
                 if pat_key not in data:
                     continue

@@ -156,6 +156,20 @@ def diff_system_models(before_path: Path, after_path: Path) -> Dict[str, Any]:
     return result
 
 
+# --- v1.5 Track B ---
+def compile_loaded_model(manifests, artifacts):
+    """Pure in-memory model. No filesystem, clock, directory or Raw access."""
+    manifest = dict(snapshot_id="readiness", as_of="", freshness_threshold_seconds=0,
+                    run_refs=[{"run_id": key} for key in manifests])
+    builder = _ModelBuilder(manifest, None)
+    builder.run_manifests.update(manifests)
+    builder.artifacts.extend(artifacts)
+    for _, _, artifact in artifacts:
+        key = f"{artifact.get('kind')}:{artifact.get('status')}"
+        builder.artifact_statuses[key] = builder.artifact_statuses.get(key, 0) + 1
+    return builder.compile_loaded({key: _fingerprint(value) for key, value in manifests.items()})
+
+
 class _ModelBuilder:
     def __init__(self, manifest: Mapping[str, Any], data_root: Path):
         self.manifest = dict(manifest)
@@ -172,6 +186,11 @@ class _ModelBuilder:
 
     def compile(self) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
         self._load_runs()
+        return self.compile_loaded()
+
+    # --- v1.5 Track B ---
+    def compile_loaded(self, manifest_hashes=None):
+        """Model already validated records. In-memory callers supply hashes to avoid re-reading Runs."""
         self._index_items()
         ordered_artifacts = sorted(
             self.artifacts,
@@ -197,12 +216,12 @@ class _ModelBuilder:
         relations = [self._final_relation(item) for item in self.relations.values()]
         source_runs = []
         for run_id in sorted(self.run_manifests):
-            manifest_path = self.data_root / "runs" / run_id / "manifest.json"
             source_runs.append({
                 "run_id": run_id,
                 "run_type": self.run_manifests[run_id].get("run_type"),
                 "overall": self.run_manifests[run_id].get("overall"),
-                "manifest_sha256": _sha256(manifest_path),
+                "manifest_sha256": manifest_hashes[run_id] if manifest_hashes is not None else _sha256(
+                    self.data_root / "runs" / run_id / "manifest.json"),
                 "time_context": self._run_time_context(run_id),
             })
         snapshot = {

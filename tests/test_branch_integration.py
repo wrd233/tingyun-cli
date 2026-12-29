@@ -155,6 +155,9 @@ def test_advanced_source_safety_surface_is_exactly_the_formal_recipe_paths():
     # --- v1.5 Track A ---
     delta = json.loads((Path(__file__).parents[1] / "research/protocol/deltas/v15-track-a.json").read_text())
     actual.update((row["method"], row["path"]) for row in delta["endpoints"] if row["surface"] == "ADVANCED_SOURCE")
+    # --- v1.5 Track B ---
+    from tingyun_cli.config_sources import config_route_endpoints
+    actual.update(config_route_endpoints())
     assert actual == ADVANCED_SOURCE_READ_ENDPOINTS
     with pytest.raises(ValueError):
         assert_read_endpoint("POST", "/server-api/webaction/list/responseList")

@@ -6,6 +6,8 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from .investigation_sources import ERROR_PATHS, PATHS, action_type
 # --- v1.5 Track A ---
 from .diag_sources import DIAG_ROUTES
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES, IDENTITIES, parent_modes, valid_identity
 from .runtime_sources import ROUTES, DB_KEYS, POOL_KEYS
 from .safety import valid_business_id
 from .candidates import candidate_semantic_kind, resolve_verified_trace_action_type
@@ -15,7 +17,10 @@ TRANSITION_CONTRACT_VERSION = 1
 
 
 _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY = {
+    # --- v1.5 Track A ---
     **{name.replace("_", "-"): name for name in DIAG_ROUTES},
+    # --- v1.5 Track B ---
+    **{name.replace("_", "-"): name for name in CONFIG_ROUTES},
     **{name.replace("_", "-"): name for name in ROUTES},
     **{name.replace("_", "-"): name for name in PATHS},
     "performance-error-series": "performance_error_series",
@@ -92,6 +97,12 @@ class TransitionSpec:
             "required_parameters": list(self.required_parameters),
             "logical_request_budget": self.logical_request_budget,
         }
+        # --- v1.5 Track B ---
+        if self.predicate == "config":
+            runtime = _SOURCE_COMMAND_TO_RUNTIME_CAPABILITY[self.capability]
+            if runtime != "problem_detail":
+                result["allowed_modes"] = parent_modes(runtime, self.consumes_kind)
+                invocation["input"]["mode"] = result["allowed_modes"][0]
         if status == "BLOCKED":
             result["reason_code"] = reason_code or self.missing_identity_reason
             result["missing_identity_fields"] = list(missing)
@@ -512,11 +523,19 @@ _TRANSITIONS = (
         predicate="candidate_required",
     ),
     *_investigation_edges(),
+    # --- v1.5 Track A ---
     *_diag_edges(),
+    # --- v1.5 Track B ---
+    *(_source_spec("source_" + recipe, parent, recipe.replace("_", "-"), keys, predicate="config")
+      for recipe in CONFIG_ROUTES for parent, keys in IDENTITIES.items()
+      if parent and parent_modes(recipe, parent)),
 )
 
 
 _ITEM_KIND_POLICIES = {
+    # --- v1.5 Track B ---
+    **dict.fromkeys((route.item for modes in CONFIG_ROUTES.values() for route in modes.values()), "EVIDENCE_ONLY"),
+    **dict.fromkeys((k for k in IDENTITIES if k), "HAS_TRANSITIONS"),
     **dict.fromkeys(("database_component", "database_pool", "database_sql", "deploy_host",
                      "host_process", "topology_node"), "HAS_TRANSITIONS"),
     **dict.fromkeys(("database_sample", "database_operation", "database_error", "database_chart",
@@ -596,8 +615,14 @@ def evaluate_item_transitions(item: Mapping[str, Any], ref: str) -> Dict[str, An
             missing = ()
         if missing:
             blocked.append(spec.project(ref, status="BLOCKED", missing=missing))
+        # --- v1.5 Track A ---
         elif spec.predicate == "db_component" and wire_identity.get("componentType", "Database") != "Database":
             blocked.append(spec.project(ref, status="BLOCKED", reason_code="INVALID_DATABASE_SOURCE"))
+        # --- v1.5 Track B ---
+        elif spec.predicate == "config" and not all(
+            valid_identity(key, wire_identity[key]) for key in spec.required_identity
+        ):
+            blocked.append(spec.project(ref, status="BLOCKED", reason_code="INVALID_SOURCE_IDENTITY"))
         elif spec.predicate == "database" and (
             wire_identity["componentType"] != "Database" or wire_identity["dataType"] != "COMP"
         ):

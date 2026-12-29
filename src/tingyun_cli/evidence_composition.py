@@ -45,6 +45,16 @@ class CompositionError(Exception):
         self.code = code
 
 
+# --- v1.5 Track B ---
+def matching_trace_targets(binding, items):
+    return [dict(item) for item in items if isinstance(item, Mapping)
+            and trace_target_check(binding, item)["status"] == "EXACT_TARGET"]
+
+
+def tree_sources_match(source, artifact_source, trace_run_id):
+    return source.get("run_id") == trace_run_id and artifact_source.get("run_id") == trace_run_id
+
+
 def compile_evidence(manifest_path: Path, *, data_root: Path, output_dir: Path) -> Dict[str, Any]:
     manifest_path = Path(manifest_path)
     data_root = Path(data_root)
@@ -176,7 +186,7 @@ def compile_evidence(manifest_path: Path, *, data_root: Path, output_dir: Path) 
             rejected_traces.append(audit)
             issues.append(_issue("UNUSABLE_ARTIFACT", "ERROR", run_id=trace_run_id, kind="trace", status=trace_artifact.get("status")))
             continue
-        matching_trace_items = [dict(item) for item in items if isinstance(item, Mapping) and trace_target_check(candidate["binding"], item)["status"] == "EXACT_TARGET"]
+        matching_trace_items = matching_trace_targets(candidate["binding"], items)
         if len(matching_trace_items) != 1:
             artifact_target = trace_target_check(candidate["binding"], items[0] if items and isinstance(items[0], Mapping) else {})
             audit["status"] = "REJECTED_WRONG_TARGET"
@@ -234,7 +244,7 @@ def compile_evidence(manifest_path: Path, *, data_root: Path, output_dir: Path) 
         if not _artifact_status_usable(artifact) or not isinstance(data.get("call_tree"), Mapping) or not data.get("call_tree"):
             issues.append(_issue("UNUSABLE_ARTIFACT", "ERROR", run_id=run_id, kind="call_tree", status=artifact.get("status")))
             continue
-        if source.get("run_id") != trace_run_id or artifact_source.get("run_id") != trace_run_id:
+        if not tree_sources_match(source, artifact_source, trace_run_id):
             issues.append(_issue("BROKEN_CALL_TREE_LINEAGE", "ERROR", call_tree_run_id=run_id, trace_run_id=trace_run_id, observed_manifest_source=source.get("run_id"), observed_artifact_source=artifact_source.get("run_id")))
             continue
         call_tree = data.get("call_tree") if isinstance(data.get("call_tree"), Mapping) else {}

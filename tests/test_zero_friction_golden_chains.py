@@ -93,4 +93,6 @@ def test_instance_runtime_chain_keeps_instance_identity_for_all_charts(tmp_path)
         "source_instance_meta", "source_jvm_thread_pools",
         "source_trace_search",
         "source_interface_list",
+        # --- v1.5 Track B ---
+        "source_collection_settings",
     }

@@ -473,6 +473,8 @@ def test_source_capability_application_instances_normalizes_complete_instance_li
         "source_jvm_chart",
         "source_trace_search",
         "source_interface_list",
+        # --- v1.5 Track B ---
+        "source_collection_settings",
     }
     assert artifact["data"]["items"][0]["action_contracts"][0]["input"] == {
         "from": f'{receipt["run_id"]}/instance-0001'

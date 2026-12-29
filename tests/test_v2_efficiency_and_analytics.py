@@ -221,9 +221,12 @@ def test_p02_local_fast_path_zero_provider_ipc_and_equal_strength_redaction(tmp_
 # ---------------------------------------------------------------------------
 
 def test_p03_v1_frozen_and_v2_field_diagnostics_help_recipes(tmp_path):
-    # Verify frozen v1 surface counts: 9 commands / 29 properties / 75 recipes.
+    # Verify frozen v1 command/field sets + combined Track A + Track B recipes (61 + 14 + 8 = 83).
+    from tingyun_cli.config_sources import CONFIG_ROUTES
+    from tingyun_cli.diag_sources import DIAG_ROUTES
+    recipes = 61 + len(DIAG_ROUTES) + len(CONFIG_ROUTES)
     opts = set().union(*FIELDS.values())
-    assert (len(FIELDS), len(opts) + 1, len(source_runtime_capabilities())) == (9, 29, 75)
+    assert (len(FIELDS), len(opts) + 1, len(source_runtime_capabilities())) == (9, 29, recipes)
 
     key = secrets.token_hex(32)
     gov = UpstreamGovernor(enabled=False)
@@ -284,7 +287,7 @@ def test_p03_v1_frozen_and_v2_field_diagnostics_help_recipes(tmp_path):
             code, body = _post(server.server_port, "wrong-key", {"command": "status", "limit": 5}, headers=v2_hdr)
             assert code == 401 and body == {"error": "unauthorized"}
 
-            # 6) 0-HTTP recipes pagination covers all 75 recipes at <=12 per page.
+            # 6) 0-HTTP recipes pagination covers all recipes at <=12 per page.
             seen = []
             cursor = "0"
             while cursor is not None:
@@ -297,7 +300,7 @@ def test_p03_v1_frozen_and_v2_field_diagnostics_help_recipes(tmp_path):
                 assert len(page["recipes"]) <= 12
                 seen.extend(r["recipe"] for r in page["recipes"])
                 cursor = page["next_cursor"]
-            assert len(seen) == 75 and len(set(seen)) == 75
+            assert len(seen) == recipes and len(set(seen)) == recipes
 
             # 7) 0-HTTP help returns static registry spec and never claims AVAILABLE.
             code, hbody = _post(server.server_port, key, {"command": "help", "recipe": "trace-search"}, headers=v2_hdr)

@@ -380,6 +380,17 @@ test('non-Web CLI host loads without webServer and registers/disposes static sys
   try {
     assert.equal(registeredTools.length, 1)
     assert.equal(registeredTools[0].name, 'tingyun_read')
+    // --- v1.5 Track B ---
+    const tool = registeredTools[0]
+    for (const analysis of ['audit_observability_config', 'diff_app_configs', 'evidence_readiness']) {
+      assert.ok(tool.parameters.analysis.enum.includes(analysis))
+      assert.ok(sections[0].text.includes(analysis))
+    }
+    const exec = { signal: new AbortController().signal }
+    for (const run_ids of ['a,b,c,d,e,f,g,h,i', '../x', 'a,,b', 'a,a', 'a'.repeat(1025)]) {
+      await assert.rejects(() => tool.execute({ command: 'analyze', analysis: 'evidence_readiness', run_ids }, exec), /Invalid/)
+    }
+    await assert.rejects(() => tool.execute({ command: 'source', mode: 'A/B' }, exec), /Invalid/)
     assert.equal(registeredFlows.length, 1)
     assert.equal(sections.length, 1)
     assert.equal(sections[0].name, TINGYUN_PROMPT_SECTION.name)
