@@ -7,18 +7,11 @@ export const TINGYUN_PROMPT_SECTION = Object.freeze({
   interpolate: false,
   retirement: 'The Tingyun APM plugin has been unloaded; tingyun_read investigation guidance no longer applies.',
   text: [
-    '## Tingyun APM Investigation Contract (`tingyun_read`)',
-    '',
-    'Use `tingyun_read` strictly as a bounded, read-only evidence tool following the deterministic golden path:',
-    '1. Check readiness with `command: "status"` (zero upstream HTTP, never leaks secrets). If `NOT_CONFIGURED` or `AUTH_EXPIRED`, ask the user to sign in via the Tingyun APM sidebar or authorization flow before acquiring live data.',
-    '2. Follow the chain: `discover` -> `run show` (`run_id`) -> `item show` / `can` (`from: "<run_id>/<item_ref>"`) -> `collect` (`from`, `time_context`) -> `run show` -> `item show` / `can` -> `investigate` (`investigate_trace` or `inspect_call_tree`) or bounded `source` (`recipe`, `time_context`).',
-    '3. Never guess or pass raw IDs (`bizSystemId`, `applicationId`, `actionId`, `traceId`, `instanceId`), never infer identity from display names/IPs/order, and only invoke transitions currently marked `AVAILABLE` by `item show` / `can`.',
-    '4. Respect evidence semantics: `FAILED` (request/semantic error) differs from `EMPTY` (valid empty result); `PARTIAL` retains usable artifacts; `error_rate` is already a percentage (`5` means 5%); never mix `requested_time_context` with `observed_time`; never fabricate internal Tingyun URLs unless `navigation.status === "AVAILABLE"`.',
-    // --- v1.5 Track B ---
-    'For missing signals, check help for collection-settings, data-items, error-config, anomaly-policies, alarm-delivery, event-center, problem-detail and system-catalog. Respect per-mode parent requirements. Use analyze audit_observability_config or evidence_readiness with run_ids (1–8 comma-separated finalized Runs), or diff_app_configs with before and incident item refs. Cite explains_empty_signals as possible explanations only. Missing evidence cannot prove a delivery failure.',
-    '5. Keep requests bounded: pick one explicit target per `collect` / `investigate` / `source` call; never auto-fan-out or paginate blindly; `can` means executable, not root cause or priority.',
-    // --- v1.5 Track A ---
-    'Use help or recipes for exact modes. Local analyze supports summarize_call_tree, diff_call_trees and compare_instances on finalized evidence.',
+    '## Tingyun APM · tingyun_read',
+    'Check status before live reads. On NOT_CONFIGURED/AUTH_EXPIRED ask for sidebar sign-in. One target per call, no fan-out or blind paging.',
+    'discover or run show supplies refs. Use exact declaring run_id/item_ref as from, never bare IDs or names/IP/order. Only use AVAILABLE transitions. They prove neither priority nor cause. collect/source need time_context. inline_preview:top returns up to 3 refs.',
+    'FAILED differs from EMPTY. PARTIAL retains evidence. error_rate is percent. Separate requested_time_context from observed_time. Keep trace_sample_ref. Only use verified AVAILABLE navigation URLs.',
+    'Use help target=analyze for local inputs on finalized evidence, including audit_observability_config, diff_app_configs, evidence_readiness. Missing evidence cannot prove failure. Load relevant Tingyun skills on demand.',
   ].join('\n'),
 })
 

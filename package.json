@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-tingyun",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Read-only Tingyun APM investigation tool, browser login capture, and cross-platform local gateway for DSH.",
   "author": "wrd233",
   "license": "MIT",
@@ -28,6 +28,8 @@
     "capture.js",
     "managed.js",
     "prompt.js",
+    "skills.js",
+    "skills/",
     "cordis.patch.yml",
     "platform.js",
     "icon.svg",

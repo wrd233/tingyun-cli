@@ -19,8 +19,8 @@ Self-contained DSH bundle providing read-only Tingyun APM investigation (`tingyu
 
 ## What This Plugin Adds
 
-- **Tool (`tingyun_read`)**: Closed read-only command surface (`status`, `discover`, `run recent`, `run show`, `item show`, `can`, `collect`, `investigate`, `source`).
-- **Agent Investigation Contract**: Automatically injects the deterministic Tingyun golden path (`discover -> run show -> item show -> collect -> can -> investigate/source`) so agents never guess IDs or fabricate URLs.
+- **Read-only tool `tingyun_read`** supports discovery, collection, investigation and local navigation. Gateway v2 adds a searchable `recipes` catalog and `help` for individual modes and charts. Where compact views are available, `view:"full"` restores the original format.
+- **On-demand guidance** covers transactions and dependencies, instance and host resources, and configuration and alert evidence. The tool works without the skills service. Use `help` with `target:"analyze"` for eight local analyses of finalized Runs without new upstream reads.
 - **Right Sidebar UI (`dsh web`)**: Isolated `*.localhost` reverse proxy with strict CSP, one-click form fill, token capture, and sanitized protocol capture + diff.
 - **Authorization Flow (`听云 APM`)**: Works in both `dsh web` and non-Web CLI/TUI profiles.
 
