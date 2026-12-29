@@ -357,20 +357,21 @@ def alarm_summary_request(chart: str, time_context: Mapping[str, Any], *, event_
     })
 
 
-def trace_logs_request(identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+def trace_logs_request(identity: Mapping[str, Any], time_context: Mapping[str, Any], *, trace_filter=False) -> Dict[str, Any]:
     resolved = time_context.get("resolved") or {}
     return _advanced({
         "endpoint_id": "ep_post_server_api_data_logtrace_searchlogtrace",
         "method": "POST",
         "path": "/server-api/data/logTrace/searchLogTrace",
+        "query": {"lang": "zh_CN"},
         "body_kind": "json",
         "body": {
-            "applicationId": identity.get("applicationId") or "",
-            "traceId": identity["traceId"],
+            "applicationId": str(identity["applicationId"]),
+            **({"traceId": identity["traceId"]} if trace_filter else {}),
             "startTime": resolved.get("start_epoch_ms") or 0,
             "endTime": resolved.get("end_epoch_ms") or 0,
             "pageNum": 1,
-            "pageSize": 100,
+            "pageSize": 100 if trace_filter else 20,
             "sortOrder": "desc",
             "lang": "zh_CN",
         },
@@ -453,6 +454,15 @@ JVM_CHART_VARIANTS = {
 
 
 def jvm_chart_request(chart: str, identity: Mapping[str, Any], time_context: Mapping[str, Any]) -> Dict[str, Any]:
+    if chart == "thread_pool":
+        from .diag_sources import POOL_METRICS, fields
+        body = fields(identity, "bizSystemId", "applicationId", "instanceId", "metricCategory")
+        body.update(metricScope="ThreadPool", metricName=POOL_METRICS + ",MaxThreads",
+                    onlyQueryType="false", lang="zh_CN", timePeriod=str(time_context["endpoint"]["timePeriod"]),
+                    endTime=time_context["endpoint"]["endTime"])
+        return _advanced(dict(endpoint_id="ep_post_server_api_instance_jvm_chart", method="POST",
+                              path="/server-api/instance/jvm/chart", body_kind="form", body=body,
+                              variant_id="chart_thread_pool"))
     variant = JVM_CHART_VARIANTS.get(chart)
     if variant is None:
         raise ValueError("UNSUPPORTED_SOURCE_VARIANT")

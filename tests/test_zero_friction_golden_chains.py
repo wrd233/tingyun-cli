@@ -90,6 +90,7 @@ def test_instance_runtime_chain_keeps_instance_identity_for_all_charts(tmp_path)
     })
     actions = _can(tmp_path, run_id, "instance-0001")
     assert actions == {"source_agent_version", "source_instance_cpu_chart", "source_jvm_chart",
+        "source_instance_meta", "source_jvm_thread_pools",
         "source_trace_search",
         "source_interface_list",
     }

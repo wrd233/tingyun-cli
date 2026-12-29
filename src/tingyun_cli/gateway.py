@@ -578,8 +578,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
 
         if v2 and command == "analyze":
+            # --- v1.5 Track A --- keep local analyzers ahead of RunStore and reuse lookup.
+            from .local_analytics import _check_output_budget
             result = run_local_analysis(config.data_root, v2_opts)
-            return self.reply(200, sanitize_projection(scrub(public_result(result), *private, config.auth_value)))
+            public = sanitize_projection(scrub(public_result(result), *private, config.auth_value))
+            return self.reply(200, _check_output_budget(public, v2_opts["analysis"]))
 
         # Opt-in short-TTL finalized Run pointer reuse (ONLY when v2 + fresh=False).
         scope = tracker.current_scope() if tracker is not None else None

@@ -4,7 +4,7 @@ import json
 
 from .projection import sanitize_projection
 
-_PRIVATE = re.compile(r'authorization|cookie|password|passwd|pwd|token|secret|credential|apikey|username|account|loginname|sessionid', re.I)
+_PRIVATE = re.compile(r'authorization|cookie|password|passwd|pwd|token|secret|credential|apikey|logak|logsk|username|account|loginname|sessionid', re.I)
 
 
 def scrub(value, *secrets):
@@ -20,6 +20,9 @@ def scrub(value, *secrets):
                 return json.dumps(scrub(json.loads(value), *secrets), ensure_ascii=False)
             except ValueError:
                 return "<redacted>"
+        value = re.sub(r"(?i)\b(logAk|logSk|token)\s*[:=]\s*[^\s,;&]+", "<redacted>", value)
+        value = re.sub(r"(?i)(https?://[^/\s]+/(?:[^/\s]+/)*(?:hook|webhook|hooks))[/\?][^\s]+",
+                       r"\1/<redacted>", value)
         for secret in secrets:
             if secret:
                 for part in (secret, secret.split(' ', 1)[-1]):

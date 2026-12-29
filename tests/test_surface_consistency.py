@@ -7,6 +7,7 @@ from tingyun_cli.safety import ADVANCED_SOURCE_READ_ENDPOINTS
 
 
 ROOT = Path(__file__).parents[1]
+DELTA = json.loads((ROOT / "research/protocol/deltas/v15-track-a.json").read_text())
 
 
 ADVANCED_COMMANDS = (
@@ -57,8 +58,9 @@ def test_promotion_matrix_advanced_rows_resolve_in_protocol():
     delta_paths = {delta["path"] for delta in protocol["capture_integration_2026_07_15"]["endpoint_contract_deltas"]}
     # traceSqlInfo is catalogued as a capture delta pending a full endpoint entry.
     delta_backed_ids = {"ep_post_server_api_action_trace_detail_tracesqlinfo"}
+    delta_backed_ids.update(row["id"] for row in DELTA["endpoints"])
 
-    matrix = promotion_matrix()
+    matrix = promotion_matrix(include_deltas=True)
     for row in matrix.values():
         if row["runtime_status"] != "ADVANCED_READ_ONLY":
             continue
@@ -71,7 +73,8 @@ def test_advanced_allowlist_paths_have_promotion_rows():
     index = json.loads((ROOT / "research" / "generated" / "research-index.json").read_text())
     id_to_path = {endpoint["id"]: endpoint["path"] for endpoint in index["endpoints"]}
     id_to_path["ep_post_server_api_action_trace_detail_tracesqlinfo"] = "/server-api/action/trace/detail/traceSqlInfo"
-    matrix = promotion_matrix()
+    id_to_path.update({row["id"]: row["path"] for row in DELTA["endpoints"]})
+    matrix = promotion_matrix(include_deltas=True)
     matrix_paths = {id_to_path[row["endpoint_id"]] for row in matrix.values() if row["runtime_status"] == "ADVANCED_READ_ONLY"}
     # Core stable endpoints are intentionally not in the Advanced matrix.
     core_paths = {

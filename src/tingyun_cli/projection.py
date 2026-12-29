@@ -59,6 +59,8 @@ def display_for_item(item: Mapping[str, Any]) -> Dict[str, Any]:
     if item.get("kind") == "alarm_detail":
         metric = (item.get("wire_identity") or {}).get("metric")
         display["has_metric"] = bool(metric)
+        if "has_metric_series" in item:
+            display["has_metric_series"] = item["has_metric_series"]
         if metric:
             display["metric"] = metric
     return sanitize_projection(display)

@@ -66,8 +66,11 @@ class _BoundedReader:
         self.runs_seen: Set[str] = set()
         self.artifacts_read: int = 0
         self.bytes_decoded: int = 0
+        self.cache = {}
+        self.index = None
 
-    def _read_json(self, path: Path) -> Dict[str, Any]:
+    # --- v1.5 Track A ---
+    def read_bytes(self, path: Path) -> bytes:
         if path.is_symlink() or not path.is_file():
             raise LocalAnalyticsError("REF_UNAVAILABLE")
         try:
@@ -77,55 +80,76 @@ class _BoundedReader:
         if self.bytes_decoded + size > MAX_ANALYZE_DECODE_BYTES:
             raise LocalAnalyticsError("INPUT_BUDGET")
         try:
-            raw = path.read_bytes()
+            with path.open("rb") as handle:
+                raw = handle.read(MAX_ANALYZE_DECODE_BYTES - self.bytes_decoded + 1)
         except OSError:
             raise LocalAnalyticsError("REF_UNAVAILABLE") from None
         self.bytes_decoded += len(raw)
         if self.bytes_decoded > MAX_ANALYZE_DECODE_BYTES:
             raise LocalAnalyticsError("INPUT_BUDGET")
+        return raw
+
+    def _read_json(self, path: Path) -> Dict[str, Any]:
         try:
-            parsed = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+            parsed = json.loads(self.read_bytes(path).decode("utf-8"))
+            json.dumps(parsed, allow_nan=False)
+        except LocalAnalyticsError:
+            raise
+        except RecursionError:
+            raise LocalAnalyticsError("INPUT_BUDGET") from None
+        except (ValueError, OverflowError):
             raise LocalAnalyticsError("REF_UNAVAILABLE") from None
         if not isinstance(parsed, dict):
             raise LocalAnalyticsError("REF_UNAVAILABLE")
         return parsed
 
+    def read_run(self, run_id):
+        if run_id in self.cache:
+            return self.cache[run_id]
+        if len(self.runs_seen) >= MAX_ANALYZE_RUNS:
+            raise LocalAnalyticsError("INPUT_BUDGET")
+        self.runs_seen.add(run_id)
+        try:
+            EvidenceRef(run_id, "item")
+            root = self.data_root / "runs"
+            if root.is_symlink() or (root / run_id).is_symlink():
+                raise LocalAnalyticsError("REF_UNAVAILABLE")
+            run_path = safe_run_path(self.data_root, run_id)
+            manifest = self._read_json(run_path / "manifest.json")
+            validate_manifest_run_id(manifest, run_id)
+            if manifest.get("run_id") != run_id or manifest.get("overall") not in ("SUCCESS", "PARTIAL", "EMPTY"):
+                raise LocalAnalyticsError("REF_UNAVAILABLE")
+            artifacts = []
+            declarations = artifact_declarations(manifest)
+            if len(declarations) + self.artifacts_read > MAX_ANALYZE_ARTIFACTS:
+                raise LocalAnalyticsError("INPUT_BUDGET")
+            for decl in declarations:
+                rel = Path(decl["path"])
+                if (len(rel.parts) != 2 or rel.parts[0] != "evidence" or rel.suffix != ".json"
+                        or (run_path / "evidence").is_symlink() or (run_path / rel).is_symlink()):
+                    raise LocalAnalyticsError("REF_UNAVAILABLE")
+                path = declared_artifact_path(run_path, decl)
+                if decl.get("status") in ("FAILED", "SKIPPED"):
+                    continue
+                self.artifacts_read += 1
+                artifact = self._read_json(path)
+                if decl.get("status", artifact.get("status")) != artifact.get("status"):
+                    raise LocalAnalyticsError("REF_UNAVAILABLE")
+                if artifact.get("status") in ("SUCCESS", "EMPTY"):
+                    artifacts.append(artifact)
+        except (EvidenceRefError, ItemCatalogError, OSError):
+            raise LocalAnalyticsError("REF_UNAVAILABLE") from None
+        self.cache[run_id] = manifest, artifacts
+        return manifest, artifacts
+
     def resolve_item(self, typed_ref: str) -> Tuple[EvidenceRef, Dict[str, Any], Dict[str, Any], Dict[str, Any]]:
         try:
             ref = EvidenceRef.parse(typed_ref)
-            run_path = safe_run_path(self.data_root, ref.run_id)
-        except (EvidenceRefError, ItemCatalogError):
+        except EvidenceRefError:
             raise LocalAnalyticsError("REF_UNAVAILABLE") from None
-
-        if ref.run_id not in self.runs_seen:
-            if len(self.runs_seen) >= MAX_ANALYZE_RUNS:
-                raise LocalAnalyticsError("INPUT_BUDGET")
-            self.runs_seen.add(ref.run_id)
-
-        manifest_path = run_path / "manifest.json"
-        manifest = self._read_json(manifest_path)
-        try:
-            validate_manifest_run_id(manifest, ref.run_id)
-        except ItemCatalogError:
-            raise LocalAnalyticsError("REF_UNAVAILABLE") from None
-
-        declarations = artifact_declarations(manifest)
-        matches: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
-        for decl in declarations:
-            try:
-                evidence_path = declared_artifact_path(run_path, decl)
-            except ItemCatalogError:
-                raise LocalAnalyticsError("REF_UNAVAILABLE") from None
-            if not evidence_path.exists():
-                continue
-            self.artifacts_read += 1
-            if self.artifacts_read > MAX_ANALYZE_ARTIFACTS:
-                raise LocalAnalyticsError("INPUT_BUDGET")
-            artifact = self._read_json(evidence_path)
-            for item in artifact_items(artifact):
-                if item.get("item_ref") == ref.item_ref:
-                    matches.append((item, artifact))
+        manifest, artifacts = self.read_run(ref.run_id)
+        matches = [(item, art) for art in artifacts for item in artifact_items(art)
+                   if item.get("item_ref") == ref.item_ref]
         if len(matches) != 1:
             raise LocalAnalyticsError("REF_UNAVAILABLE")
         item, artifact = matches[0]
@@ -147,7 +171,10 @@ def _error_response(analysis: str, reason_code: str, source_refs: Optional[List[
 
 
 def _check_output_budget(payload: Dict[str, Any], analysis: str) -> Dict[str, Any]:
-    encoded = json.dumps(payload, allow_nan=False).encode("utf-8")
+    try:
+        encoded = json.dumps(payload, allow_nan=False).encode("utf-8")
+    except (ValueError, OverflowError):
+        return _error_response(analysis, "INCOMPARABLE")
     if len(encoded) > MAX_ANALYZE_OUTPUT_BYTES:
         return _error_response(analysis, "INPUT_BUDGET")
     return payload
@@ -401,6 +428,10 @@ def analyze_assess_trace(
 
 def run_local_analysis(data_root: Path, options: Mapping[str, Any]) -> Dict[str, Any]:
     analysis = options.get("analysis")
+    # --- v1.5 Track A ---
+    if analysis in ("summarize_call_tree", "diff_call_trees", "compare_instances"):
+        from .call_tree_analytics import analyze
+        return analyze(data_root, options)
     if analysis == "compare_windows":
         return analyze_compare_windows(
             data_root,

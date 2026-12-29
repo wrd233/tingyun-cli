@@ -43,7 +43,8 @@ def test_candidate_action_contract_explains_available_live_action_and_input_sour
         "cli": {"command": "investigate", "action": "investigate_trace"},
         "input": {"from": "run-collect/item-0001"},
     }
-    assert actions["action_blockers"] == []
+    # --- v1.5 Track A ---
+    assert {r["action"] for r in actions["action_blockers"]} == {"source_topo_line", "source_edge_traces"}
 
 
 def test_unresolved_candidate_action_contract_is_machine_explainable():
@@ -91,6 +92,7 @@ def test_alarm_bridge_exposes_proven_sources_and_blocks_unproven_trace_jump():
     actions = action_contracts_for_item(item, source_run_id="run-alarm-detail")
 
     assert set(actions["available_actions"]) == {"source_alarm_metric_series", "source_application_instances",
+        "source_instance_metrics", "source_app_backtrace", "source_app_service_flow",
         "source_interface_list",
         "source_app_components",
         "source_app_callers",

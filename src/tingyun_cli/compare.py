@@ -110,9 +110,9 @@ def compare_instances(items: Iterable[Mapping[str, Any]]) -> Dict[str, Any]:
     return {"schema_version": 1, "completeness": "FULL" if complete else "PARTIAL", "items": output}
 
 
-def diff_call_trees(baseline: Mapping[str, Any], abnormal: Mapping[str, Any]) -> Dict[str, Any]:
-    baseline_nodes = _flatten(baseline)
-    abnormal_nodes = _flatten(abnormal)
+def diff_call_trees(baseline: Mapping[str, Any], abnormal: Mapping[str, Any], *, stable_paths=False) -> Dict[str, Any]:
+    baseline_nodes = _flatten(baseline, stable_paths)
+    abnormal_nodes = _flatten(abnormal, stable_paths)
     common_keys = [key for key in abnormal_nodes if key in baseline_nodes]
     abnormal_only = [dict(node) for key, node in abnormal_nodes.items() if key not in baseline_nodes]
     baseline_only = [dict(node) for key, node in baseline_nodes.items() if key not in abnormal_nodes]
@@ -120,21 +120,21 @@ def diff_call_trees(baseline: Mapping[str, Any], abnormal: Mapping[str, Any]) ->
     for key in common_keys:
         before = float(baseline_nodes[key].get("duration_ms") or 0)
         after = float(abnormal_nodes[key].get("duration_ms") or 0)
-        label = str(abnormal_nodes[key].get("name") or key)
+        label = key if stable_paths else str(abnormal_nodes[key].get("name") or key)
         amplification[label if label not in amplification else key] = None if before == 0 else after / before
     return {"schema_version": 1, "source_refs": _source_refs(baseline, abnormal), "common_path": [str(abnormal_nodes[key].get("name") or key) for key in common_keys], "abnormal_only": abnormal_only, "baseline_only": baseline_only, "duration_amplification": amplification}
 
 
-def _flatten(node: Mapping[str, Any]) -> Dict[str, Mapping[str, Any]]:
+def _flatten(node: Mapping[str, Any], stable_paths=False) -> Dict[str, Mapping[str, Any]]:
     found: Dict[str, Mapping[str, Any]] = {}
 
     def visit(current: Mapping[str, Any], path: str) -> None:
         name = str(current.get("name") or "<unnamed>")
-        key = f"{path}/{name}"
+        key = current["path_key"] if stable_paths else f"{path}/{name}"
         found[key] = current
         for index, child in enumerate(current.get("children") or []):
             if isinstance(child, Mapping):
-                visit(child, f"{key}[{index}]")
+                visit(child, "" if stable_paths else f"{key}[{index}]")
 
     visit(node, "root")
     return found

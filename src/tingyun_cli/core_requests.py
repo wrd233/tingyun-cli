@@ -94,6 +94,14 @@ def _business_tree_request(time_context: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _trace_detail_request(source: Dict[str, Any], time_context: Dict[str, Any]) -> Dict[str, Any]:
+    # --- v1.5 Track A ---
+    if source.get("kind") == "trace":
+        wire = source["wire_identity"]
+        body = {k: str(wire[k]) for k in ("traceId", "bizSystemId", "queryTimestamp")}
+        return dict(endpoint_id="ep_post_server_api_action_trace_detail", method="POST",
+                    path="/server-api/action/trace/detail", body_kind="form",
+                    body=dict(body, timePeriod=str(time_context["endpoint"]["timePeriod"]),
+                              endTime=time_context["endpoint"]["endTime"], lang="zh_CN"))
     identity = source.get("wire_identity", {})
     endpoint = time_context["endpoint"]
     request_type = str(identity.get("requestType") or identity.get("actionType") or "")
@@ -117,6 +125,14 @@ def _trace_detail_request(source: Dict[str, Any], time_context: Dict[str, Any]) 
 
 
 def _call_tree_request(source: Dict[str, Any], time_context: Dict[str, Any]) -> Dict[str, Any]:
+    if (source.get("source") or {}).get("capability") == "edge_traces":
+        request = _trace_detail_request(source, time_context)
+        wire = source["wire_identity"]
+        request.update(endpoint_id="ep_post_server_api_action_trace_calltree",
+                       path="/server-api/action/trace/callTree")
+        request["body"].update(actionGuid=wire["actionGuid"], filterList=wire.get("filterList", ""),
+                               percentileStatus="true")
+        return request
     identity = source.get("wire_identity", {})
     endpoint = time_context["endpoint"]
     return {

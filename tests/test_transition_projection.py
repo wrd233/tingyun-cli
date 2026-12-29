@@ -107,6 +107,7 @@ def test_can_projects_current_collect_transition_for_historical_discovery_item(t
         "source_error_smart_exceptions",
         "source_health_level_statistics",
         "source_db_list",
+        "source_nosql_deep",
         "source_biz_overview",
         "source_interface_list",
         "source_trace_search",
@@ -123,7 +124,7 @@ def test_can_projects_current_collect_transition_for_historical_discovery_item(t
         "required_parameters": ["time_context"],
         "logical_request_budget": 3,
     }
-    assert output["blocked_transitions"] == []
+    assert {r["transition_id"] for r in output["blocked_transitions"]} == {"source_topo_line", "source_edge_traces"}
     serialized = json.dumps(output)
     assert "source_run_id" not in serialized
     assert "source_item_ref" not in serialized
@@ -179,6 +180,8 @@ def test_can_projects_current_candidate_transitions_without_historical_action_fi
         "source_app_problem_detail",
         "source_app_events",
         "source_app_settings",
+        "source_instance_metrics", "source_app_backtrace", "source_app_service_flow",
+        "source_request_deep", "source_background_list",
     }
     assert transitions["investigate_trace"]["invocation"] == {
         "command": "investigate",
@@ -193,7 +196,7 @@ def test_can_projects_current_candidate_transitions_without_historical_action_fi
         "time_context",
         "error_name",
     ]
-    assert output["blocked_transitions"] == []
+    assert {r["transition_id"] for r in output["blocked_transitions"]} == {"source_topo_line", "source_edge_traces"}
 
 
 @pytest.mark.parametrize("ranking", ["error", "throughput"])
@@ -259,6 +262,7 @@ def test_legacy_action_contract_adapter_is_registry_derived_and_emits_from_only(
         "source_jvm_chart",
         "source_trace_search",
         "source_interface_list",
+        "source_instance_meta", "source_jvm_thread_pools",
     ]
     assert output["action_contracts"][0]["input"] == {
         "from": "run-source/item-0001"
@@ -442,6 +446,7 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_impact_detail",
                 "source_error_messages",
                 "source_error_trend",
+                "source_nosql_deep",
             ],
         },
         {
@@ -465,6 +470,7 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_impact_detail",
                 "source_error_messages",
                 "source_error_trend",
+                "source_nosql_deep",
             ],
         },
     ]

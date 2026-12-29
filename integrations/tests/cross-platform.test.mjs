@@ -720,6 +720,23 @@ test('display heartbeat uses since_seq cache while tingyun_read forces fresh cha
     assert.equal(st.status, 'SUCCESS')
     assert.equal(healthzCalls, hAfterFirst + 1)
 
+    // --- v1.5 Track A ---
+    const exec = { signal: new AbortController().signal }
+    const probes = healthzCalls
+    for (const args of [
+      { command: 'source', mode: 'bad/mode' },
+      { command: 'source', mode: 'x'.repeat(49) },
+      { command: 'analyze', analysis: 'compare_instances', run_ids: 'a,,b' },
+      { command: 'analyze', analysis: 'compare_instances', run_ids: 'a,b,c,d,e,f,g,h,i' },
+      { command: 'analyze', analysis: 'compare_instances', run_ids: '../a,b' },
+    ]) await assert.rejects(() => tool.execute(args, exec), /Invalid/)
+    assert.equal(healthzCalls, probes)
+    for (const args of [
+      { command: 'analyze', analysis: 'compare_instances', run_ids: 'a,b' },
+      { command: 'analyze', analysis: 'summarize_call_tree', run_id: 'a' },
+      { command: 'analyze', analysis: 'diff_call_trees', before: 'a', incident: 'b' },
+    ]) await assert.rejects(() => tool.execute(args, exec), /v2/)
+
     // Legacy v1 gateway did NOT advertise v2 capabilities: v2-only command must be rejected locally without sending it!
     const beforeV2 = commandsSeen.length
     await assert.rejects(

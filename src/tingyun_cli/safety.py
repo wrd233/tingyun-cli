@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+# --- v1.5 Track A ---
+from .diag_sources import diag_route_endpoints
 from .runtime_sources import ROUTES
 
 
@@ -20,6 +22,7 @@ STABLE_READ_ENDPOINTS = {
 }
 
 ADVANCED_SOURCE_READ_ENDPOINTS = {
+    *diag_route_endpoints(),
     *(("POST", path) for routes in ROUTES.values() for path in routes.values()),
     ("POST", "/server-api/application/business/overview/{bizSystemId}"),
     ("POST", "/server-api/application/ext/charts/response-throught"),

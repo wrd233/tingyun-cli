@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from typing import Mapping
 from .action_contracts import apply_action_contracts
+from .normalize_diag import metrics
 
 
 def _instances(nodes, source, run_id, raw_ref):
@@ -15,7 +16,17 @@ def _instances(nodes, source, run_id, raw_ref):
         is_content_row = not has_explicit_type and instance_id not in (None, "") and name not in (None, "")
         if "INSTANCE" not in node_type and not is_content_row and not any(node.get(field) not in (None, "") for field in ("serverName", "agentId")):
             continue
-        items.append(apply_action_contracts({"item_ref": f"instance-{len(items)+1:04d}", "item_type": "instance", "kind": "instance", "name": node.get("name") or str(instance_id), "source_run_id": run_id, "source_refs": [raw_ref], "scope": {"type": "instance", "business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "source": {"capability": source["capability"]}, "identity": {"business_system_id": source["business_system_id"], "application_id": source["application_id"], "instance_id": instance_id}, "wire_identity": {"bizSystemId": source["business_system_id"], "applicationId": source["application_id"], "instanceId": instance_id}}))
+        identity = dict(business_system_id=source["business_system_id"],
+                        application_id=source["application_id"], instance_id=instance_id)
+        wire = dict(bizSystemId=source["business_system_id"], applicationId=source["application_id"],
+                    instanceId=instance_id)
+        wire.update({k: node[k] for k in ("hostId", "processName", "ip", "env", "instanceIp")
+                     if node.get(k) not in (None, "")})
+        item = dict(item_ref=f"instance-{len(items)+1:04d}", item_type="instance", kind="instance",
+                    name=node.get("name") or str(instance_id), source_run_id=run_id, source_refs=[raw_ref],
+                    scope=dict(type="instance", **identity), source={"capability": source["capability"]},
+                    identity=identity, wire_identity=wire, metrics=metrics(node))
+        items.append(apply_action_contracts(item))
     return items
 
 
@@ -30,6 +41,10 @@ def _jvm_chart(response, source, run_id, raw_ref):
             chart_data = chart_body.get("data")
             if not isinstance(chart_data, Mapping) or not isinstance(chart_data.get("series"), list):
                 continue
+            if source.get("chart") == "thread_pool" and chart_key != source.get("metricCategory"):
+                continue
+            chart_data = _named_series(chart_key, chart_data, source.get("chart"))
+            chart_body = dict(chart_body, data=chart_data)
             series = []
             for raw_series in chart_data["series"]:
                 if not isinstance(raw_series, Mapping):
@@ -48,6 +63,7 @@ def _jvm_chart(response, source, run_id, raw_ref):
                     }
                 series.append({
                     "name": raw_series.get("name"),
+                    "raw_name": raw_series.get("raw_name"),
                     "point_count": len(points),
                     "summary": summary,
                     "points": points,
@@ -71,7 +87,35 @@ def _jvm_chart(response, source, run_id, raw_ref):
         "action_contracts": [],
         "action_blockers": [],
     }]
+    if source.get("metricCategory"):
+        items[0]["wire_identity"]["metricCategory"] = source["metricCategory"]
     return items
+
+
+def _named_series(key, data, chart):
+    axes = data.get("yAxis") or []
+    rows = [s for s in data["series"] if isinstance(s, Mapping)]
+    names = [s.get("name") for s in rows]
+    out = []
+    for i, s in enumerate(rows):
+        name = names[i]
+        axis = s.get("yAxis", 0)
+        unit = axes[axis].get("tickUnit") if type(axis) is int and 0 <= axis < len(axes) else None
+        label = name
+        if not name or name == "NULL" or names.count(name) > 1:
+            if chart == "gc":
+                role = "duration" if unit in ("ms", "s", "us") or (not unit and i == 1) else "count"
+                label = f"{name or key} / {role}"
+            elif chart == "thread_pool":
+                from .diag_sources import POOL_METRICS
+                labels = (POOL_METRICS + ",MaxThreads").split(",")
+                label = labels[i] if i < len(labels) else f"thread_pool_{i+1}"
+            else:
+                label = "thread_count" if chart == "threads" else str(name or key)
+            if any(row["name"] == label for row in out):
+                label += f" #{i+1}"
+        out.append(dict(s, name=label, raw_name=name, unit=unit))
+    return dict(data, series=out)
 
 
 def _jvm_metric_summaries(chart_name, chart_body):
@@ -94,7 +138,7 @@ def _jvm_metric_summaries(chart_name, chart_body):
         for point_index, point in enumerate(points):
             if not isinstance(point, Mapping):
                 continue
-            observations = _jvm_point_observations(point, base_name, default_unit)
+            observations = _jvm_point_observations(point, base_name, raw_series.get("unit") or default_unit)
             for metric, unit, value in observations:
                 if not isinstance(value, (int, float)) or isinstance(value, bool):
                     continue

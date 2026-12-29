@@ -94,6 +94,8 @@ def catalog_run(data_root: Path, run_id: str, *, preview_limit: int = 3, offset:
                         summary[key] = data[key]
                 if "trace_tabs" in data:
                     summary["trace_tabs"] = bounded_projection(data["trace_tabs"])
+                if artifact.get("kind") == "alarm_detail" and "chartable_item_refs" in artifact:
+                    summary["chartable_item_refs"] = artifact["chartable_item_refs"][:32]
                 if artifact.get("kind") == "global_topo" and isinstance(data.get("edges"), list):
                     summary["edges"] = bounded_projection(data["edges"])
                 if sort != "default":
