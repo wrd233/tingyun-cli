@@ -9,6 +9,11 @@ _PRIVATE = re.compile(r'authorization|cookie|password|passwd|pwd|token|secret|cr
 
 def scrub(value, *secrets):
     if isinstance(value, dict):
+        # --- v1.5 Track B ---
+        if value.keys() & {"logAk", "logSk", "hookUrlOrKey", "recipientEmail", "recipientSms",
+                           "enterpriseWechatId", "mobileNo", "email"}:
+            from .normalize_config import redact_config
+            value = redact_config(value)
         return {key: scrub(child, *secrets) for key, child in value.items()
                 if not _PRIVATE.search(re.sub('[^a-zA-Z]', '', str(key)))
                 and scrub(str(key), *secrets) == str(key)}

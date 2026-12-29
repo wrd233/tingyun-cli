@@ -18,6 +18,9 @@ from .local_navigation import LocalNavigationError, can_item, local_status, rece
 from .projection import display_for_item, navigation_for_item, sanitize_projection
 from .promotion import promotion_matrix
 from .refs import EvidenceRef, EvidenceRefError
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_PAGED, CONFIG_ROUTES
+from .local_analytics import CONFIG_ANALYSES, run_local_analysis
 from .runtime_sources import PAGED, PROCESS, ROUTES
 from .investigation_sources import ERROR_PATHS, OPTIONS
 from .transitions import runtime_source_capability, source_runtime_capabilities
@@ -166,6 +169,11 @@ def parse_args(argv=None, parser=None):
         if action.dest not in DEPRECATED_DEPTH_COMMANDS
     ]
 
+    # --- v1.5 Track B ---
+    analyze = sub.add_parser("analyze", help="Read finalized local evidence without HTTP or writes")
+    analyze.add_argument("--analysis", required=True, choices=CONFIG_ANALYSES)
+    for field in ("run-ids", "before", "incident"):
+        analyze.add_argument("--" + field)
     source = sub.add_parser("source", help="Advanced explicit read-only acquisition")
     source_sub = source.add_subparsers(dest="source_command", required=True)
     alarm_events = source_sub.add_parser("alarm-events")
@@ -183,11 +191,14 @@ def parse_args(argv=None, parser=None):
             source_parser.add_argument("--chart", choices=tuple(PROCESS), required=True)
         if runtime == "db_connection_pool":
             source_parser.add_argument("--chart", choices=tuple(ROUTES[runtime]))
-        if runtime in ("trace_search", "external_traces", *PAGED):
+        if runtime in ("trace_search", "external_traces", *PAGED, *CONFIG_PAGED):
             source_parser.add_argument("--page", type=int, choices=range(1, 21), default=1)
         for option in OPTIONS.get(runtime, ()):
             if option == "mode":
-                source_parser.add_argument("--mode", choices=tuple(ROUTES[runtime]))
+                if runtime in CONFIG_ROUTES:
+                    source_parser.add_argument("--mode", help=" | ".join(CONFIG_ROUTES[runtime]))
+                else:
+                    source_parser.add_argument("--mode", choices=tuple(ROUTES[runtime]))
                 continue
             source_parser.add_argument("--" + option.replace("_", "-"), type=int if option == "page_size" else str)
         if runtime in ERROR_PATHS:
@@ -223,11 +234,15 @@ def parse_args(argv=None, parser=None):
 def main(argv=None) -> int:
     args = parse_args(argv)
     result = dispatch(args, load_config(args.config, data_root=args.data_root) if args.command != "depth" else None)
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+    print(json.dumps(result, ensure_ascii=False, sort_keys=True, allow_nan=args.command != "analyze"))
     return 0
 
 
 def dispatch(args, config):
+    # --- v1.5 Track B ---
+    if args.command == "analyze":
+        options = {k: v for k, v in vars(args).items() if k in ("analysis", "run_ids", "before", "incident") and v is not None}
+        return run_local_analysis(config.data_root, options)
     if args.command == "depth":
         data_root = None
         if args.depth_command in {"evidence-compile", "system-model-compile"}:
@@ -375,6 +390,9 @@ def _normalize_source_identity(parser: argparse.ArgumentParser, args) -> None:
         args.source_run_id = ref.run_id
         args.source_item_ref = ref.item_ref
         return
+    # --- v1.5 Track B ---
+    if getattr(args, "source_command", "").replace("-", "_") in CONFIG_ROUTES and not (source_run_id or source_item_ref):
+        return
     if getattr(args, "source_command", None) == "global-topo" and not (source_run_id or source_item_ref):
         return
     if not source_run_id or not source_item_ref:
@@ -385,7 +403,7 @@ def _run_depth_command(args, *, data_root=None) -> dict:
     if args.depth_command in DEPRECATED_DEPTH_COMMANDS:
         return run_legacy_depth(args, _read_json)
     if args.depth_command == "promotion-matrix":
-        return {"schema_version": 1, "command": "depth promotion-matrix", "status": "SUCCESS", "actual_request_count": 0, "capabilities": promotion_matrix()}
+        return {"schema_version": 1, "command": "depth promotion-matrix", "status": "SUCCESS", "actual_request_count": 0, "capabilities": promotion_matrix(include_deltas=True)}
     if args.depth_command == "trace-url":
         return {
             "schema_version": 1,

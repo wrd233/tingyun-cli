@@ -73,6 +73,8 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
             },
             {
                 "source_agent_version",
+                # --- v1.5 Track B ---
+                "source_collection_settings",
                 "source_instance_cpu_chart",
                 "source_jvm_chart",
                 "source_trace_search",
@@ -104,6 +106,9 @@ def test_every_mature_evidence_item_kind_has_an_explicit_transition_policy():
             {
                 "source_alarm_metric_series", "source_application_instances",
                 "source_app_settings", "source_interface_list", "source_app_components", "source_app_callers",
+                # --- v1.5 Track B ---
+                "source_collection_settings",
+                "source_data_items", "source_error_config",
                 "source_app_callees", "source_app_problems", "source_app_problem_detail", "source_app_events",
             },
             {"investigate_trace"},
@@ -202,6 +207,8 @@ def test_every_identity_bound_runtime_source_has_a_registry_edge():
         "alarm-config-catalog",
         "apm-profiles",
         "alarm-summary",
+        # --- v1.5 Track B ---
+        "anomaly-policies",
     }
     identity_bound_commands = set(source_runtime_capabilities()) - global_commands
     registered_commands = {

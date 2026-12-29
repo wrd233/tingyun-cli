@@ -113,6 +113,10 @@ def test_can_projects_current_collect_transition_for_historical_discovery_item(t
         "source_error_impact_detail",
         "source_error_messages",
         "source_error_trend",
+        # --- v1.5 Track B ---
+        "source_collection_settings",
+        "source_data_items", "source_error_config",
+        "source_event_center", "source_system_catalog",
     }
     assert transitions["collect"] == {
         "transition_id": "collect",
@@ -179,6 +183,9 @@ def test_can_projects_current_candidate_transitions_without_historical_action_fi
         "source_app_problem_detail",
         "source_app_events",
         "source_app_settings",
+        # --- v1.5 Track B ---
+        "source_collection_settings",
+        "source_data_items", "source_error_config",
     }
     assert transitions["investigate_trace"]["invocation"] == {
         "command": "investigate",
@@ -259,6 +266,8 @@ def test_legacy_action_contract_adapter_is_registry_derived_and_emits_from_only(
         "source_jvm_chart",
         "source_trace_search",
         "source_interface_list",
+        # --- v1.5 Track B ---
+        "source_collection_settings",
     ]
     assert output["action_contracts"][0]["input"] == {
         "from": "run-source/item-0001"
@@ -442,6 +451,10 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_impact_detail",
                 "source_error_messages",
                 "source_error_trend",
+                # --- v1.5 Track B ---
+                "source_collection_settings",
+                "source_data_items", "source_error_config",
+                "source_event_center", "source_system_catalog",
             ],
         },
         {
@@ -465,6 +478,10 @@ def test_run_show_uses_bounded_item_catalog_preview_with_current_transition_ids(
                 "source_error_impact_detail",
                 "source_error_messages",
                 "source_error_trend",
+                # --- v1.5 Track B ---
+                "source_collection_settings",
+                "source_data_items", "source_error_config",
+                "source_event_center", "source_system_catalog",
             ],
         },
     ]

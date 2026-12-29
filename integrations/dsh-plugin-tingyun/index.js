@@ -75,6 +75,8 @@ const V2_ONLY_FIELDS = new Set([
   'cursor',
   'consumes_kind',
   'target',
+  // --- v1.5 Track B ---
+  'run_ids',
   'analysis',
   'before',
   'incident',
@@ -122,7 +124,8 @@ function registerTool(ctx, gateway, defineTool, stateController) {
     offset: { type: 'integer', minimum: 0, description: 'run show, zero-based' },
     sort: { type: 'string', enum: ['default', 'total_time_desc', 'excl_time_desc', 'response_desc', 'error_rate_desc'] },
     page: { type: 'integer', minimum: 1, maximum: 20 },
-    mode: { type: 'string', enum: ['actions', 'analysis'] },
+    // --- v1.5 Track B ---
+    mode: { type: 'string', pattern: '^[a-z0-9_-]{1,48}$' },
     page_size: { type: 'integer', minimum: 1, maximum: 50 },
     trace_status: { type: 'string', enum: ['2'] },
     timeframe: { type: 'string', pattern: '^[0-9]{1,9}-[0-9]{1,9}$' },
@@ -138,9 +141,10 @@ function registerTool(ctx, gateway, defineTool, stateController) {
     cursor: { type: 'string', pattern: '^(?:0|[1-9][0-9]{0,5})$', description: 'Pagination cursor for recipes' },
     consumes_kind: { type: 'string', maxLength: 64, description: 'Filter recipes by input item kind' },
     target: { type: 'string', maxLength: 64, description: 'Command name for help' },
-    analysis: { type: 'string', enum: ['compare_windows', 'assess_trace'], description: '0-HTTP local deterministic analysis mode' },
-    before: { type: 'string', description: 'Baseline typed ref for analyze compare_windows' },
-    incident: { type: 'string', description: 'Incident typed ref for analyze compare_windows' },
+    run_ids: { type: 'string', pattern: '^[A-Za-z0-9_.,-]{1,1024}$', maxLength: 1024, description: '1-8 distinct finalized Run IDs separated by commas' },
+    analysis: { type: 'string', enum: ['compare_windows', 'assess_trace', 'audit_observability_config', 'diff_app_configs', 'evidence_readiness'], description: '0-HTTP local deterministic analysis mode' },
+    before: { type: 'string', description: 'Baseline typed ref for compare_windows or diff_app_configs' },
+    incident: { type: 'string', description: 'Incident typed ref for compare_windows or diff_app_configs' },
     candidate: { type: 'string', description: 'Candidate typed ref for analyze assess_trace' },
     trace: { type: 'string', description: 'Trace typed ref for analyze assess_trace' },
     alarm: { type: 'string', description: 'Optional authorized alarm typed ref for analyze assess_trace' },
@@ -162,7 +166,7 @@ function registerTool(ctx, gateway, defineTool, stateController) {
   const tool = defineTool({
     name: 'tingyun_read',
     description:
-      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from), or pass inline_preview:"top" on acquire calls to get <=3 refs directly in the receipt. Use help / recipes (0 HTTP) to inspect valid fields and source recipes, or analyze (compare_windows / assess_trace, 0 HTTP) on finalized refs. Collect requires from and time_context. Only use AVAILABLE transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
+      'Read one Tingyun command. Use discover then run show (run_id), item show / can (from), or pass inline_preview:"top" on acquire calls to get <=3 refs directly in the receipt. Use help / recipes (0 HTTP) to inspect valid fields and source recipes, or analyze (compare_windows / assess_trace / audit_observability_config / diff_app_configs / evidence_readiness, 0 HTTP) on finalized refs. Collect requires from and time_context. Only use AVAILABLE transitions. Source requires recipe and time_context. FAILED differs from EMPTY. PARTIAL retains evidence.',
     // dsh accepts a subset of JSON Schema. Keep the extra bounds in execute.
     parameters: Object.fromEntries(Object.entries(parameters).map(([key, rule]) => {
       const { minimum, maximum, maxLength, pattern, ...schema } = rule
@@ -183,6 +187,12 @@ function registerTool(ctx, gateway, defineTool, stateController) {
         if (rule.type === 'string' && (typeof value !== 'string' || value.length > (rule.maxLength || 512) ||
             !value || /[\x00-\x1f\x7f]/.test(value) || (rule.pattern && !new RegExp(rule.pattern).test(value)) ||
             (rule.enum && !rule.enum.includes(value)))) throw Error('Invalid string')
+      }
+      // --- v1.5 Track B ---
+      if (args.run_ids !== undefined) {
+        const ids = args.run_ids.split(',')
+        if (ids.length > 8 || new Set(ids).size !== ids.length || ids.some(id => !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id)))
+          throw Error('Invalid run_ids')
       }
       if (args.timeframe) {
         const [low, high] = args.timeframe.split('-').map(Number)

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import re
+# --- v1.5 Track B ---
+from .config_sources import PROBLEM_PATH, config_route_endpoints, numeric_id
 from .runtime_sources import ROUTES
 
 
@@ -20,6 +22,8 @@ STABLE_READ_ENDPOINTS = {
 }
 
 ADVANCED_SOURCE_READ_ENDPOINTS = {
+    # --- v1.5 Track B ---
+    *config_route_endpoints(),
     *(("POST", path) for routes in ROUTES.values() for path in routes.values()),
     ("POST", "/server-api/application/business/overview/{bizSystemId}"),
     ("POST", "/server-api/application/ext/charts/response-throught"),
@@ -77,6 +81,11 @@ def assert_read_endpoint(method: str, path: str) -> None:
 
 def assert_source_read_endpoint(method: str, path: str) -> None:
     key = (method.upper(), path)
+    # --- v1.5 Track B ---
+    if path.startswith(PROBLEM_PATH):
+        if method.upper() == "POST" and numeric_id(path[len(PROBLEM_PATH):]):
+            return
+        raise ValueError("invalid problem detail path")
     prefix = "/server-api/application/business/overview/"
     if path.startswith(prefix):
         if method.upper() == "POST" and valid_business_id(path[len(prefix):]):

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_PAGED, CONFIG_ROUTES
 from .runtime_sources import PAGED, ROUTES
 from .config import Config
 from .http import ExecutionResult, HttpExecutor
@@ -39,7 +41,7 @@ def run_source_capability(
     clock=None,
     **options,
 ) -> Dict[str, Any]:
-    if chart is None and capability not in ROUTES:
+    if chart is None and capability not in ROUTES and capability not in CONFIG_ROUTES:
         chart = "heap"
     requested_intent = {
         "capability": capability,
@@ -47,7 +49,7 @@ def run_source_capability(
         "source_item_ref": source_item_ref,
         "time_context": time_context_value,
         "ranking": ranking,
-        **({"page": page} if capability in ("alarm_events", "trace_search", "external_traces", *PAGED) else {}),
+        **({"page": page} if capability in ("alarm_events", "trace_search", "external_traces", *PAGED, *CONFIG_PAGED) else {}),
         **scrub(options, config.auth_value, *config.private_values),
         "event_type": event_type,
         "chart": chart,

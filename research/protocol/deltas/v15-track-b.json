@@ -1,0 +1,914 @@
+{
+  "schema_version": 1,
+  "track": "v15-track-b",
+  "capabilities": [
+    "collection_settings",
+    "data_items",
+    "error_config",
+    "anomaly_policies",
+    "alarm_delivery",
+    "event_center",
+    "problem_detail",
+    "system_catalog"
+  ],
+  "analyses": [
+    "audit_observability_config",
+    "diff_app_configs",
+    "evidence_readiness"
+  ],
+  "endpoints": [
+    {
+      "id": "ep_post_server_api_data_business_queryglobalsetting",
+      "capability": "collection_settings",
+      "mode": "global",
+      "method": "POST",
+      "path": "/server-api/data/business/queryGlobalSetting",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "query_global_setting",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "collection_setting"
+    },
+    {
+      "id": "ep_post_server_api_data_business_querybizsystemsetting",
+      "capability": "collection_settings",
+      "mode": "biz-system",
+      "method": "POST",
+      "path": "/server-api/data/business/queryBizSystemSetting",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "collection_setting"
+    },
+    {
+      "id": "ep_post_server_api_data_business_queryapplicationsetting",
+      "capability": "collection_settings",
+      "mode": "application",
+      "method": "POST",
+      "path": "/server-api/data/business/queryApplicationSetting",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": "query_application_setting",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "collection_setting"
+    },
+    {
+      "id": "ep_post_server_api_data_business_queryinstancesetting",
+      "capability": "collection_settings",
+      "mode": "instance",
+      "method": "POST",
+      "path": "/server-api/data/business/queryInstanceSetting",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "instance"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "collection_setting"
+    },
+    {
+      "id": "ep_post_server_api_data_business_queryapplicationsnapshotsetting",
+      "capability": "collection_settings",
+      "mode": "snapshot",
+      "method": "POST",
+      "path": "/server-api/data/business/queryApplicationSnapShotSetting",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail",
+        "business_system_candidate",
+        "business_system"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "snapshot_setting"
+    },
+    {
+      "id": "ep_post_server_api_data_business_applicationsetting_actionnaminglist",
+      "capability": "collection_settings",
+      "mode": "action-naming",
+      "method": "POST",
+      "path": "/server-api/data/business/applicationSetting/actionNamingList",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "action_naming"
+    },
+    {
+      "id": "ep_post_server_api_data_business_applicationsetting_customindicatorslist",
+      "capability": "collection_settings",
+      "mode": "custom-indicators",
+      "method": "POST",
+      "path": "/server-api/data/business/applicationSetting/customIndicatorsList",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "custom_indicator"
+    },
+    {
+      "id": "ep_post_server_api_data_business_querygloballogbacksetting",
+      "capability": "collection_settings",
+      "mode": "logback-global",
+      "method": "POST",
+      "path": "/server-api/data/business/queryGlobalLogBackSetting",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "logback_setting"
+    },
+    {
+      "id": "ep_post_server_api_data_business_querybizsystemlogbacksetting",
+      "capability": "collection_settings",
+      "mode": "logback-biz",
+      "method": "POST",
+      "path": "/server-api/data/business/queryBizSystemLogBackSetting",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "logback_setting"
+    },
+    {
+      "id": "ep_post_server_api_config_dataitem_pagelist",
+      "capability": "data_items",
+      "mode": "list",
+      "method": "POST",
+      "path": "/server-api/config/dataitem/pagelist",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null,
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_config_dataitem_pagelistforerror",
+      "capability": "data_items",
+      "mode": "error-list",
+      "method": "POST",
+      "path": "/server-api/config/dataitem/pagelistForError",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null,
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_config_dataitem_sourcefrom_pagelist",
+      "capability": "data_items",
+      "mode": "source-list",
+      "method": "POST",
+      "path": "/server-api/config/dataitem/sourcefrom/pagelist",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_config_dataitem_loaditemstatus",
+      "capability": "data_items",
+      "mode": "status",
+      "method": "POST",
+      "path": "/server-api/config/dataitem/loadItemStatus",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_status"
+    },
+    {
+      "id": "ep_post_server_api_data_business_applicationsetting_dataitemlist",
+      "capability": "data_items",
+      "mode": "app-items",
+      "method": "POST",
+      "path": "/server-api/data/business/applicationSetting/dataItemList",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_data_business_applicationsetting_findondataitembyapplicationid",
+      "capability": "data_items",
+      "mode": "app-on",
+      "method": "POST",
+      "path": "/server-api/data/business/applicationSetting/findOnDataItemByApplicationId",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_data_business_applicationsetting_findoffdataitembyapplicationid",
+      "capability": "data_items",
+      "mode": "app-off",
+      "method": "POST",
+      "path": "/server-api/data/business/applicationSetting/findOffDataItemByApplicationId",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_data_business_applicationsetting_findondataitembybizsystemid",
+      "capability": "data_items",
+      "mode": "biz-on",
+      "method": "POST",
+      "path": "/server-api/data/business/applicationSetting/findOnDataItemByBizSystemId",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_data_business_applicationsetting_findoffdataitembybizsystemid",
+      "capability": "data_items",
+      "mode": "biz-off",
+      "method": "POST",
+      "path": "/server-api/data/business/applicationSetting/findOffDataItemByBizSystemId",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "data_item_set"
+    },
+    {
+      "id": "ep_post_server_api_error_smart_settings_load_basic",
+      "capability": "error_config",
+      "mode": "basic",
+      "method": "POST",
+      "path": "/server-api/error/smart/settings/load/basic",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "error_setting"
+    },
+    {
+      "id": "ep_post_server_api_error_smart_settings_load_biz",
+      "capability": "error_config",
+      "mode": "biz",
+      "method": "POST",
+      "path": "/server-api/error/smart/settings/load/biz",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "error_setting"
+    },
+    {
+      "id": "ep_post_server_api_error_smart_settings_load_codes",
+      "capability": "error_config",
+      "mode": "codes",
+      "method": "POST",
+      "path": "/server-api/error/smart/settings/load/codes",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "error_setting"
+    },
+    {
+      "id": "ep_post_server_api_error_smart_settings_load_ignore_class",
+      "capability": "error_config",
+      "mode": "ignore-class",
+      "method": "POST",
+      "path": "/server-api/error/smart/settings/load/ignore/class",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "error_setting"
+    },
+    {
+      "id": "ep_post_server_api_error_smart_settings_load_msg",
+      "capability": "error_config",
+      "mode": "msg",
+      "method": "POST",
+      "path": "/server-api/error/smart/settings/load/msg",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "error_setting"
+    },
+    {
+      "id": "ep_post_server_api_error_smart_settings_load_pages",
+      "capability": "error_config",
+      "mode": "pages",
+      "method": "POST",
+      "path": "/server-api/error/smart/settings/load/pages",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system",
+        "application",
+        "application_info",
+        "candidate",
+        "alarm_detail"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "error_setting"
+    },
+    {
+      "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_100",
+      "capability": "anomaly_policies",
+      "mode": "c100",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/getProblemTemplatePolicy/condition/100",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "anomaly_policy"
+    },
+    {
+      "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_200",
+      "capability": "anomaly_policies",
+      "mode": "c200",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/getProblemTemplatePolicy/condition/200",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "anomaly_policy"
+    },
+    {
+      "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_300",
+      "capability": "anomaly_policies",
+      "mode": "c300",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/getProblemTemplatePolicy/condition/300",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "anomaly_policy"
+    },
+    {
+      "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_400",
+      "capability": "anomaly_policies",
+      "mode": "c400",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/getProblemTemplatePolicy/condition/400",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "anomaly_policy"
+    },
+    {
+      "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_500",
+      "capability": "anomaly_policies",
+      "mode": "c500",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/getProblemTemplatePolicy/condition/500",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "anomaly_policy"
+    },
+    {
+      "id": "ep_post_nalarm_api_config_setting_problem_getresettime",
+      "capability": "anomaly_policies",
+      "mode": "reset-time",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/problem/getResetTime",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "anomaly_reset"
+    },
+    {
+      "id": "ep_post_platform_api_platform_baseline_defaultbaseline",
+      "capability": "anomaly_policies",
+      "mode": "default-baseline",
+      "method": "POST",
+      "path": "/platform-api/platform/baseline/defaultBaseline",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "baseline"
+    },
+    {
+      "id": "ep_post_nalarm_api_config_setting_defaultlist",
+      "capability": "alarm_delivery",
+      "mode": "default-policies",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/defaultList",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "default_alarm_policy_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "default_policy"
+    },
+    {
+      "id": "ep_post_platform_api_config_event_policy_pagelist",
+      "capability": "alarm_delivery",
+      "mode": "response-policies",
+      "method": "POST",
+      "path": "/platform-api/config/event/policy/pageList",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "event_policy_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "response_policy"
+    },
+    {
+      "id": "ep_post_platform_api_config_event_policy_searchinitview",
+      "capability": "alarm_delivery",
+      "mode": "response-init",
+      "method": "POST",
+      "path": "/platform-api/config/event/policy/searchInitView",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "event_policy_search_init",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "response_catalog"
+    },
+    {
+      "id": "ep_post_platform_api_config_notification_tmpl_pagelist",
+      "capability": "alarm_delivery",
+      "mode": "notify-templates",
+      "method": "POST",
+      "path": "/platform-api/config/notification/tmpl/pageList",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "notify_tmpl_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "notify_template"
+    },
+    {
+      "id": "ep_post_platform_api_config_notification_tmpl_initview",
+      "capability": "alarm_delivery",
+      "mode": "notify-template-init",
+      "method": "POST",
+      "path": "/platform-api/config/notification/tmpl/initView",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "notify_template"
+      ],
+      "fixture": "notify_tmpl_init",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "notify_template_detail"
+    },
+    {
+      "id": "ep_post_platform_api_platform_recipient_getpagegrouplist",
+      "capability": "alarm_delivery",
+      "mode": "recipient-groups",
+      "method": "POST",
+      "path": "/platform-api/platform/recipient/getPageGroupList",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "recipient_group_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "recipient_group"
+    },
+    {
+      "id": "ep_post_platform_api_platform_recipient_getpagerecipientlist",
+      "capability": "alarm_delivery",
+      "mode": "recipients",
+      "method": "POST",
+      "path": "/platform-api/platform/recipient/getPageRecipientList",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "recipient_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "recipient"
+    },
+    {
+      "id": "ep_post_platform_api_platform_push_list",
+      "capability": "alarm_delivery",
+      "mode": "push-channels",
+      "method": "POST",
+      "path": "/platform-api/platform/push/list",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "push_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "push_channel"
+    },
+    {
+      "id": "ep_post_platform_api_platform_push_platforms",
+      "capability": "alarm_delivery",
+      "mode": "push-platforms",
+      "method": "POST",
+      "path": "/platform-api/platform/push/platforms",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "push_platforms",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "push_platform"
+    },
+    {
+      "id": "ep_post_platform_api_platform_push_pushes",
+      "capability": "alarm_delivery",
+      "mode": "push-summary",
+      "method": "POST",
+      "path": "/platform-api/platform/push/pushes",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "push_pushes",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "push_summary"
+    },
+    {
+      "id": "ep_post_platform_api_platform_worktime_getlist",
+      "capability": "alarm_delivery",
+      "mode": "worktimes",
+      "method": "POST",
+      "path": "/platform-api/platform/worktime/getList",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "worktime_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "worktime"
+    },
+    {
+      "id": "ep_post_nalarm_api_query_event_pagelist",
+      "capability": "event_center",
+      "mode": "events",
+      "method": "POST",
+      "path": "/nalarm-api/query/event/pageList",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "event_center_page_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "center_event"
+    },
+    {
+      "id": "ep_post_nalarm_api_query_event_count",
+      "capability": "event_center",
+      "mode": "count",
+      "method": "POST",
+      "path": "/nalarm-api/query/event/count",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "event_center_count",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "event_count"
+    },
+    {
+      "id": "ep_post_nalarm_api_query_event_chartofstatus",
+      "capability": "event_center",
+      "mode": "by-status",
+      "method": "POST",
+      "path": "/nalarm-api/query/event/chartOfStatus",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "event_center_chart_status",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "event_chart"
+    },
+    {
+      "id": "ep_post_nalarm_api_query_event_chartofdatasource",
+      "capability": "event_center",
+      "mode": "by-source",
+      "method": "POST",
+      "path": "/nalarm-api/query/event/chartOfDataSource",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "event_center_chart_source",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "event_chart"
+    },
+    {
+      "id": "ep_post_nalarm_api_event_trace_resolvechartstate",
+      "capability": "event_center",
+      "mode": "resolve-chart",
+      "method": "POST",
+      "path": "/nalarm-api/event/trace/resolveChartState",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "event_chart"
+    },
+    {
+      "id": "ep_post_nalarm_api_api_event_getwarnandcriticalcounts",
+      "capability": "event_center",
+      "mode": "warn-critical",
+      "method": "POST",
+      "path": "/nalarm-api/api/event/getWarnAndCriticalCounts",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system"
+      ],
+      "fixture": "warn_and_critical_counts",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "event_count"
+    },
+    {
+      "id": "ep_post_nalarm_api_problem_detail_problemid_by_problemid",
+      "capability": "problem_detail",
+      "mode": "default",
+      "method": "POST",
+      "path": "/nalarm-api/problem/detail/problemId/{problemId}",
+      "body_kind": "json",
+      "access": "READ",
+      "parents": [
+        "global_problem",
+        "app_problem"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "problem_detail"
+    },
+    {
+      "id": "ep_post_server_api_application_business_list",
+      "capability": "system_catalog",
+      "mode": "biz-list",
+      "method": "POST",
+      "path": "/server-api/application/business/list",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "business_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "business_system"
+    },
+    {
+      "id": "ep_post_server_api_application_business_systemconflist",
+      "capability": "system_catalog",
+      "mode": "biz-conf",
+      "method": "POST",
+      "path": "/server-api/application/business/systemConfList",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "business_system_conf_list",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "business_configuration"
+    },
+    {
+      "id": "ep_post_server_api_application_app_list_score",
+      "capability": "system_catalog",
+      "mode": "app-scores",
+      "method": "POST",
+      "path": "/server-api/application/app/list/score",
+      "body_kind": "form",
+      "access": "READ",
+      "parents": [
+        "business_system_candidate",
+        "business_system"
+      ],
+      "fixture": null,
+      "source": "endpoint-contracts.yaml",
+      "item_type": "score_profile"
+    },
+    {
+      "id": "ep_get_server_api_web_config_profile",
+      "capability": "system_catalog",
+      "mode": "web-profile",
+      "method": "GET",
+      "path": "/server-api/web/config/profile",
+      "body_kind": "none",
+      "access": "READ",
+      "parents": [
+        null
+      ],
+      "fixture": "web_config_profile",
+      "source": "capture_2026_12_29_mgmt_config",
+      "item_type": "web_profile"
+    }
+  ],
+  "gaps_advanced": [
+    {
+      "id": "gap_doc_observed_prefix_conflicts",
+      "evidence": "Observed read paths only. No documented prefix alias promoted."
+    },
+    {
+      "id": "gap_write_readback_completeness",
+      "evidence": "Read side only. No writes, restoration tests or closure claims."
+    },
+    {
+      "id": "gap_recent_requests_error_empty",
+      "evidence": "Capture and suppression checks identify possible explanations only."
+    }
+  ],
+  "boundaries": [
+    "warn-critical requires business_system evidence for both target IDs. status requires application scope.",
+    "app-scores carries only lang in the observed request. showscore is a display setting, not a numeric health measurement.",
+    "Session 04 observed settings scope 0 for business and 1 for app. Application snapshot uses the latter mapping.",
+    "DataItem root list uses the global (0,0) filter observed on the error list. A page is not an entire inventory.",
+    "channelTypeId on template rows maps to the channelType form field. No default channel or template ID.",
+    "Response policy descriptions alone do not establish typed links to a channel, group, template or calendar.",
+    "Session 04 error reads use the common observed agentLanguageId=1 filter. No implicit multi-language fanout."
+  ]
+}

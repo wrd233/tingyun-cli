@@ -92,4 +92,6 @@ def test_instance_runtime_chain_keeps_instance_identity_for_all_charts(tmp_path)
     assert actions == {"source_agent_version", "source_instance_cpu_chart", "source_jvm_chart",
         "source_trace_search",
         "source_interface_list",
+        # --- v1.5 Track B ---
+        "source_collection_settings",
     }

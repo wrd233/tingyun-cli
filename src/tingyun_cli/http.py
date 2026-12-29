@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
 
 from .config import Config
+# --- v1.5 Track B ---
+from .normalize_config import config_response
 from .privacy import scrub
 from .safety import assert_read_endpoint, assert_source_read_endpoint
 from .upstream_governor import RateLimitError, Reservation
@@ -215,6 +217,8 @@ class HttpExecutor:
                     reason_code="TRANSPORT_ERROR",
                 )
             response_ref = f"raw/response-{self.sequence:04d}.json"
+            # --- v1.5 Track B ---
+            response = config_response(request["path"], response)
             self.store.write_json(self.run.path / response_ref, {
                 "request_id": request_id,
                 "attempt": attempt,

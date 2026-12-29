@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Tuple
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES
+from .normalize_config import normalize_config, problem_refs
 from .runtime_sources import ROUTES
 from .normalize_infra import normalize_runtime
 from .investigation_sources import PATHS
@@ -31,6 +34,12 @@ __all__ = ['normalize_source', 'classify_exception_signal']
 
 
 def normalize_source(kind: str, response: Mapping[str, Any], source: Mapping[str, Any], *, run_id: str, raw_ref: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    # --- v1.5 Track B ---
+    if kind in CONFIG_ROUTES:
+        return normalize_config(kind, response, source, run_id, raw_ref)
+    if kind in ("global_problems", "app_problems", "app_problem_detail"):
+        normalizer = normalize_runtime if kind in ROUTES else normalize_investigation
+        return problem_refs(kind, normalizer(kind, response, source, run_id, raw_ref))
     if kind in ROUTES:
         return normalize_runtime(kind, response, source, run_id, raw_ref)
     if kind in PATHS:

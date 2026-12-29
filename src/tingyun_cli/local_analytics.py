@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
@@ -21,6 +22,19 @@ from .item_catalog import (
 )
 from .refs import EvidenceRef, EvidenceRefError
 from .trace_sample_assessment import assess_trace_sample
+
+
+# --- v1.5 Track B ---
+CONFIG_ANALYSES = ("audit_observability_config", "diff_app_configs", "evidence_readiness")
+
+
+def parse_run_ids(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.,-]{1,1024}", value):
+        raise ValueError("INVALID_RUN_IDS")
+    ids = value.split(",")
+    if not 1 <= len(ids) <= 8 or len(set(ids)) != len(ids):
+        raise ValueError("INVALID_RUN_IDS")
+    return [EvidenceRef(run, "item").run_id for run in ids]
 
 
 MAX_ANALYZE_RUNS = 8
@@ -77,7 +91,9 @@ class _BoundedReader:
         if self.bytes_decoded + size > MAX_ANALYZE_DECODE_BYTES:
             raise LocalAnalyticsError("INPUT_BUDGET")
         try:
-            raw = path.read_bytes()
+            # --- v1.5 Track B ---
+            with path.open("rb") as stream:
+                raw = stream.read(MAX_ANALYZE_DECODE_BYTES - self.bytes_decoded + 1)
         except OSError:
             raise LocalAnalyticsError("REF_UNAVAILABLE") from None
         self.bytes_decoded += len(raw)
@@ -85,7 +101,8 @@ class _BoundedReader:
             raise LocalAnalyticsError("INPUT_BUDGET")
         try:
             parsed = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+            json.dumps(parsed, allow_nan=False)
+        except (ValueError, OverflowError, RecursionError):
             raise LocalAnalyticsError("REF_UNAVAILABLE") from None
         if not isinstance(parsed, dict):
             raise LocalAnalyticsError("REF_UNAVAILABLE")
@@ -401,6 +418,10 @@ def analyze_assess_trace(
 
 def run_local_analysis(data_root: Path, options: Mapping[str, Any]) -> Dict[str, Any]:
     analysis = options.get("analysis")
+    # --- v1.5 Track B ---
+    if analysis in CONFIG_ANALYSES:
+        from .config_analytics import analyze_config
+        return analyze_config(data_root, options)
     if analysis == "compare_windows":
         return analyze_compare_windows(
             data_root,

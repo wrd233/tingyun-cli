@@ -2,12 +2,21 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+# --- v1.5 Track B ---
+from .config_sources import CONFIG_ROUTES
 from .runtime_sources import ROUTES, route_id
 from .investigation_sources import PATHS, endpoint_id
 
 
-def promotion_matrix() -> Dict[str, Dict[str, Any]]:
+# --- v1.5 Track B ---
+def promotion_matrix(*, include_deltas=False) -> Dict[str, Dict[str, Any]]:
+    """The canonical research view tracks merged ledgers. CLI also exposes pending deltas."""
+    pending = [
+        _advanced(kind + "_" + mode.replace("-", "_"), route.endpoint_id, kind, variants={"mode": [mode]})
+        for kind, routes in CONFIG_ROUTES.items() for mode, route in routes.items()
+    ] if include_deltas else []
     rows = [
+        *pending,
         *(_advanced(kind + "_" + variant, route_id(path), kind)
           for kind, routes in ROUTES.items() for variant, path in routes.items()),
         *(_advanced(name, endpoint_id(name), "search_trace_candidates" if name == "trace_search" else name) for name in PATHS),

@@ -152,6 +152,9 @@ def test_advanced_source_safety_surface_is_exactly_the_formal_recipe_paths():
         ("POST", "/server-api/data/business/queryApplicationSetting"),
         ("POST", "/sys-api/log/getLogContentOverviewList"),
     })
+    # --- v1.5 Track B ---
+    from tingyun_cli.config_sources import config_route_endpoints
+    actual.update(config_route_endpoints())
     assert actual == ADVANCED_SOURCE_READ_ENDPOINTS
     with pytest.raises(ValueError):
         assert_read_endpoint("POST", "/server-api/webaction/list/responseList")

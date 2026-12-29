@@ -99,6 +99,9 @@ def test_alarm_bridge_exposes_proven_sources_and_blocks_unproven_trace_jump():
         "source_app_problem_detail",
         "source_app_events",
         "source_app_settings",
+        # --- v1.5 Track B ---
+        "source_collection_settings",
+        "source_data_items", "source_error_config",
     }
     assert actions["action_contracts"][0]["surface"] == "ADVANCED_READ_ONLY"
     blocker = next(row for row in actions["action_blockers"] if row["action"] == "investigate_trace")
