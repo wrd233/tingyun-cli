@@ -16,8 +16,8 @@ Runtime 保持三层：Core Collect 固定 3 个逻辑请求；Advanced Source �
 - `official_documents_inventoried`: 2/2
 - `export_files_inspected`: 12/12
 - `export_sheets_inspected`: 12
-- `catalogued_endpoint_entries`: 421
-- `identified_variants`: 463
+- `catalogued_endpoint_entries`: 478
+- `identified_variants`: 520
 
 ## Endpoint / Variant 原则
 

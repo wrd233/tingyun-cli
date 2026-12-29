@@ -2,7 +2,11 @@
   "runtime_integration_2026_07_10": {
     "core_collect": {
       "expected_logical_request_count": 3,
-      "capabilities": ["read_business_topology", "read_performance_timeseries.response", "list_request_overview_candidates"]
+      "capabilities": [
+        "read_business_topology",
+        "read_performance_timeseries.response",
+        "list_request_overview_candidates"
+      ]
     },
     "advanced_source": {
       "execution": "one fixed serial READ recipe per SOURCE Run",
@@ -23,7 +27,13 @@
     },
     "local_plans": {
       "execution": "zero HTTP and zero Run",
-      "names": ["slow_transaction", "external_dependency_timeout", "instance_anomaly", "transaction_error", "alarm_to_trace"]
+      "names": [
+        "slow_transaction",
+        "external_dependency_timeout",
+        "instance_anomaly",
+        "transaction_error",
+        "alarm_to_trace"
+      ]
     }
   },
   "runtime_integration_2026_07_11_v1_1": {
@@ -32,12 +42,21 @@
     "candidate_semantics": "semantic_kind plus exact wire requestType; no composite splitting",
     "trace_target_rule": "HTTP success is insufficient; source_run_id plus source_item_ref is checked independently",
     "composition": "explicit Investigation Manifest plus immutable Runs; zero HTTP and zero Run",
-    "excluded_access": ["WRITE", "UNKNOWN"],
+    "excluded_access": [
+      "WRITE",
+      "UNKNOWN"
+    ],
     "qualification": "does not add or promote an endpoint and does not claim DubboProvider TX,IF direct Trace proof"
   },
   "capture_integration_2026_07_15": {
     "source": "private Raw Capture inspected locally; no Raw evidence committed and no Live request executed",
-    "evidence_model": ["OBSERVED", "VALUE_MATCHED", "LIVE_VERIFIED", "CROSS_RUN_VERIFIED", "UNRESOLVED"],
+    "evidence_model": [
+      "OBSERVED",
+      "VALUE_MATCHED",
+      "LIVE_VERIFIED",
+      "CROSS_RUN_VERIFIED",
+      "UNRESOLVED"
+    ],
     "paths": [
       {
         "id": "alarm_event_center_read",
@@ -49,42 +68,85 @@
           "POST /nalarm-api/query/event/chartOfDataSource",
           "POST /nalarm-api/query/event/pageList"
         ],
-        "rules": ["pageList is the event-center list, not an alias of event/traceList", "bounded pagination and searchText are explicit", "no Runtime promotion in this pass"]
+        "rules": [
+          "pageList is the event-center list, not an alias of event/traceList",
+          "bounded pagination and searchText are explicit",
+          "no Runtime promotion in this pass"
+        ]
       },
       {
         "id": "alarm_to_transaction_context",
         "status": "VALUE_MATCHED",
-        "steps": ["list_alarm_events", "read_alarm_event_detail", "resolve_action_context", "list_transactions"],
+        "steps": [
+          "list_alarm_events",
+          "read_alarm_event_detail",
+          "resolve_action_context",
+          "list_transactions"
+        ],
         "lineage": "alarm target.value and parentGroup values -> new-tab transaction URL -> action/get path and actionItemList request",
-        "rules": ["verified only for $$transaction alarm targets", "ordinary transaction-page cold start is a separate open gap", "an EMPTY actionItemList response does not invalidate the identity lineage"]
+        "rules": [
+          "verified only for $$transaction alarm targets",
+          "ordinary transaction-page cold start is a separate open gap",
+          "an EMPTY actionItemList response does not invalidate the identity lineage"
+        ]
       },
       {
         "id": "alarm_to_metric_series",
         "status": "LIVE_VERIFIED",
-        "steps": ["read_alarm_event_detail", "read_alarm_metric_series"],
+        "steps": [
+          "read_alarm_event_detail",
+          "read_alarm_metric_series"
+        ],
         "lineage": "metrics[].metric/codeIndex + target.key + alarmEventItems + policy context -> metric/chart request",
-        "rules": ["metric semantics and units remain endpoint/sample scoped"]
+        "rules": [
+          "metric semantics and units remain endpoint/sample scoped"
+        ]
       },
       {
         "id": "trace_search_list_to_detail",
         "status": "LIVE_VERIFIED",
-        "steps": ["search_trace_candidates", "get_trace_detail", "get_trace_call_tree"],
+        "steps": [
+          "search_trace_candidates",
+          "get_trace_detail",
+          "get_trace_call_tree"
+        ],
         "lineage": "trace_current_overview content[].id -> detail.traceId; detail.actionGuid and data.id -> callTree",
-        "rules": ["this path bypasses Candidate-direct actionType resolution", "DubboProvider direct TX/IF remains unresolved"]
+        "rules": [
+          "this path bypasses Candidate-direct actionType resolution",
+          "DubboProvider direct TX/IF remains unresolved"
+        ]
       },
       {
         "id": "transaction_error_to_trace",
         "status": "VALUE_MATCHED",
-        "steps": ["analyze_transaction_errors", "get_trace_detail", "get_trace_call_tree", "list_trace_exceptions", "get_trace_stack"],
+        "steps": [
+          "analyze_transaction_errors",
+          "get_trace_detail",
+          "get_trace_call_tree",
+          "list_trace_exceptions",
+          "get_trace_stack"
+        ],
         "lineage": "exceptionStatistics content[].traceGuid -> detail.traceGuid; detail/tree identity -> exceptions and stackTraces",
-        "rules": ["aggregate lists without trace identity are discovery only", "server-side export task creation is WRITE and excluded"]
+        "rules": [
+          "aggregate lists without trace identity are discovery only",
+          "server-side export task creation is WRITE and excluded"
+        ]
       },
       {
         "id": "trace_node_exception_stack",
         "status": "LIVE_VERIFIED",
-        "steps": ["get_trace_detail", "get_trace_call_tree", "list_trace_exceptions", "get_trace_stack"],
+        "steps": [
+          "get_trace_detail",
+          "get_trace_call_tree",
+          "list_trace_exceptions",
+          "get_trace_stack"
+        ],
         "lineage": "treeId + traceId + bizSystemId + queryTimestamp remain bound to one trace-node context",
-        "rules": ["exceptions/stackTraces are node-scoped", "no automatic node fan-out", "Runtime trace-exceptions requires an exact trace-node item"]
+        "rules": [
+          "exceptions/stackTraces are node-scoped",
+          "no automatic node fan-out",
+          "Runtime trace-exceptions requires an exact trace-node item"
+        ]
       }
     ]
   },
@@ -94,42 +156,300 @@
     "runtime_surface": "ADVANCED_READ_ONLY",
     "identity_rule": "source_run_id + source_item_ref must resolve to an exact trace_tree_node carrying treeId + traceId + bizSystemId + queryTimestamp",
     "request_budget": 1,
-    "excluded_forms": ["plain Trace input", "treeId guessing", "automatic node fan-out", "generic endpoint execution"],
+    "excluded_forms": [
+      "plain Trace input",
+      "treeId guessing",
+      "automatic node fan-out",
+      "generic endpoint execution"
+    ],
     "withheld_capabilities": {
       "search_trace_candidates": "verified protocol path lacks a safe Runtime Evidence seed and committed minimal search fixture",
       "analyze_transaction_errors": "representative exception Trace identity exists, but generic error selection remains unresolved"
     },
-    "local_foundations": ["deterministic Research View/Health/Diff", "Evidence-backed Living System Model v0 compile/validate/diff"]
+    "local_foundations": [
+      "deterministic Research View/Health/Diff",
+      "Evidence-backed Living System Model v0 compile/validate/diff"
+    ]
   },
   "capabilities": [
-    {"id": "db_list", "title": "数据库组件", "verification": "VERIFIED", "uses": ["ep_post_server_api_database_componentname_list"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "db_sql_list", "title": "数据库调用动作与 SQL 排行", "verification": "VERIFIED", "uses": ["ep_post_server_api_component_database_actionlist", "ep_post_server_api_database_analysis"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "db_sql_traces", "title": "数据库动作样本", "verification": "VERIFIED", "uses": ["ep_post_server_api_component_database_actiontracelist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "db_operations", "title": "操作类型统计", "verification": "VERIFIED", "uses": ["ep_post_server_api_database_operate_analysislist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "db_errors", "title": "数据库异常", "verification": "VERIFIED", "uses": ["ep_post_server_api_component_database_errorlist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "db_connection_pool", "title": "连接池清单与趋势", "verification": "VERIFIED", "uses": ["ep_post_server_api_connection_list", "ep_post_server_api_connection_database_chart", "ep_post_server_api_connection_chart"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "deploy_hosts", "title": "部署主机", "verification": "VERIFIED", "uses": ["ep_post_server_api_config_deploy_hosts"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "host_processes", "title": "部署进程与运行指标", "verification": "VERIFIED", "uses": ["ep_post_server_api_config_deploy_processinstances", "ep_post_sys_api_host_process_getprocesspage"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "process_chart", "title": "Linux 进程图表", "verification": "VERIFIED", "uses": ["ep_post_sys_api_host_linux_druid_processcpu", "ep_post_sys_api_host_linux_druid_processmemory", "ep_post_sys_api_host_linux_druid_processmemoryratio", "ep_post_sys_api_host_linux_druid_processdiskio", "ep_post_sys_api_host_linux_druid_processopenfile", "ep_post_sys_api_host_linux_druid_processopenfileratio", "ep_post_sys_api_host_linux_druid_processswap", "ep_post_sys_api_host_linux_druid_processnum", "ep_post_sys_api_host_linux_druid_processmajorpagefault"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "global_topo", "title": "横向与纵向拓扑", "verification": "VERIFIED", "uses": ["ep_post_nalarm_api_topo_cross", "ep_post_nalarm_api_topo_vertical"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "global_problems", "title": "平台问题请求与失败观测（仅验证业务码 1005）", "verification": "VERIFIED", "uses": ["ep_post_nalarm_api_problem_list"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "app_settings", "title": "应用采样和异常栈配置", "verification": "VERIFIED", "uses": ["ep_post_server_api_data_business_queryapplicationsetting"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "log_overview", "title": "应用日志概览（仅验证空列表）", "verification": "VERIFIED", "uses": ["ep_post_sys_api_log_getlogcontentoverviewlist"], "scope": "HTTP 200 capture replay only", "logical_request_budget": 1},
-    {"id": "app_components", "title": "应用组件清单", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A27/47/68 · one identity-bound POST READ"},
-    {"id": "app_callers", "title": "应用上游", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A15 · one identity-bound POST READ"},
-    {"id": "app_callees", "title": "应用下游", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A13 · one identity-bound POST READ"},
-    {"id": "app_problems", "title": "平台疑似问题", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A8 · one identity-bound POST READ"},
-    {"id": "app_problem_detail", "title": "平台疑似问题详情（仅观察到空列表）", "uses": ["ep_post_server_api_graph_query_overview"], "verification": "VERIFIED", "semantic": "A28/48/67 · one identity-bound POST READ"},
-    {"id": "error_impact_detail", "title": "错误影响分布", "uses": ["ep_post_server_api_error_smart_errorandexception_detail"], "verification": "VERIFIED", "semantic": "B203/230/256 · one identity-bound POST READ"},
-    {"id": "error_messages", "title": "异常消息", "uses": ["ep_post_server_api_error_smart_exceptionmessages_list"], "verification": "VERIFIED", "semantic": "B206 · one identity-bound POST READ"},
-    {"id": "error_trend", "title": "异常次数趋势", "uses": ["ep_post_server_api_error_smart_exceptiontrend_chart"], "verification": "VERIFIED", "semantic": "B204 · one identity-bound POST READ"},
-    {"id": "external_response_chart", "title": "外调响应与吞吐", "uses": ["ep_post_server_api_application_ext_charts_response_throught"], "verification": "VERIFIED", "semantic": "A72 · one identity-bound POST READ"},
-    {"id": "external_time_percentage", "title": "外调耗时占比", "uses": ["ep_post_server_api_component_chart_time_consuming_percentage"], "verification": "VERIFIED", "semantic": "A74 · one identity-bound POST READ"},
-    {"id": "interface_list", "title": "服务接口清单", "uses": ["ep_post_server_api_webaction_list_interfacelist"], "verification": "VERIFIED", "semantic": "A100 · one identity-bound POST READ"},
-    {"id": "action_decompose", "title": "事务或接口组件分解", "uses": ["ep_post_server_api_component_performancedecompose_list"], "verification": "VERIFIED", "semantic": "A106 · one identity-bound POST READ"},
-    {"id": "action_response_quantile", "title": "响应分位序列", "uses": ["ep_post_server_api_webaction_charts_response_quantlie"], "verification": "VERIFIED", "semantic": "A107 · one identity-bound POST READ"},
-    {"id": "biz_overview", "title": "业务系统总览", "uses": ["ep_post_server_api_application_business_overview_by_bizsystemid"], "verification": "VERIFIED", "semantic": "B28 · one identity-bound POST READ"},
-    {"id": "app_events", "title": "应用事件", "uses": ["ep_post_server_api_graph_event"], "verification": "VERIFIED", "semantic": "A19/39 · one identity-bound POST READ"},
+    {
+      "id": "db_list",
+      "title": "数据库组件",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_database_componentname_list"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "db_sql_list",
+      "title": "数据库调用动作与 SQL 排行",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_component_database_actionlist",
+        "ep_post_server_api_database_analysis"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "db_sql_traces",
+      "title": "数据库动作样本",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_component_database_actiontracelist"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "db_operations",
+      "title": "操作类型统计",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_database_operate_analysislist"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "db_errors",
+      "title": "数据库异常",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_component_database_errorlist"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "db_connection_pool",
+      "title": "连接池清单与趋势",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_connection_list",
+        "ep_post_server_api_connection_database_chart",
+        "ep_post_server_api_connection_chart"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "deploy_hosts",
+      "title": "部署主机",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_config_deploy_hosts"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "host_processes",
+      "title": "部署进程与运行指标",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_config_deploy_processinstances",
+        "ep_post_sys_api_host_process_getprocesspage"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "process_chart",
+      "title": "Linux 进程图表",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_sys_api_host_linux_druid_processcpu",
+        "ep_post_sys_api_host_linux_druid_processmemory",
+        "ep_post_sys_api_host_linux_druid_processmemoryratio",
+        "ep_post_sys_api_host_linux_druid_processdiskio",
+        "ep_post_sys_api_host_linux_druid_processopenfile",
+        "ep_post_sys_api_host_linux_druid_processopenfileratio",
+        "ep_post_sys_api_host_linux_druid_processswap",
+        "ep_post_sys_api_host_linux_druid_processnum",
+        "ep_post_sys_api_host_linux_druid_processmajorpagefault"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "global_topo",
+      "title": "横向与纵向拓扑",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_nalarm_api_topo_cross",
+        "ep_post_nalarm_api_topo_vertical"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "global_problems",
+      "title": "平台问题请求与失败观测（仅验证业务码 1005）",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_nalarm_api_problem_list"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "app_settings",
+      "title": "应用采样和异常栈配置",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_data_business_queryapplicationsetting"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "log_overview",
+      "title": "应用日志概览（仅验证空列表）",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_sys_api_log_getlogcontentoverviewlist"
+      ],
+      "scope": "HTTP 200 capture replay only",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "app_components",
+      "title": "应用组件清单",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A27/47/68 · one identity-bound POST READ"
+    },
+    {
+      "id": "app_callers",
+      "title": "应用上游",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A15 · one identity-bound POST READ"
+    },
+    {
+      "id": "app_callees",
+      "title": "应用下游",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A13 · one identity-bound POST READ"
+    },
+    {
+      "id": "app_problems",
+      "title": "平台疑似问题",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A8 · one identity-bound POST READ"
+    },
+    {
+      "id": "app_problem_detail",
+      "title": "平台疑似问题详情（仅观察到空列表）",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A28/48/67 · one identity-bound POST READ"
+    },
+    {
+      "id": "error_impact_detail",
+      "title": "错误影响分布",
+      "uses": [
+        "ep_post_server_api_error_smart_errorandexception_detail"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "B203/230/256 · one identity-bound POST READ"
+    },
+    {
+      "id": "error_messages",
+      "title": "异常消息",
+      "uses": [
+        "ep_post_server_api_error_smart_exceptionmessages_list"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "B206 · one identity-bound POST READ"
+    },
+    {
+      "id": "error_trend",
+      "title": "异常次数趋势",
+      "uses": [
+        "ep_post_server_api_error_smart_exceptiontrend_chart"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "B204 · one identity-bound POST READ"
+    },
+    {
+      "id": "external_response_chart",
+      "title": "外调响应与吞吐",
+      "uses": [
+        "ep_post_server_api_application_ext_charts_response_throught"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A72 · one identity-bound POST READ"
+    },
+    {
+      "id": "external_time_percentage",
+      "title": "外调耗时占比",
+      "uses": [
+        "ep_post_server_api_component_chart_time_consuming_percentage"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A74 · one identity-bound POST READ"
+    },
+    {
+      "id": "interface_list",
+      "title": "服务接口清单",
+      "uses": [
+        "ep_post_server_api_webaction_list_interfacelist"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A100 · one identity-bound POST READ"
+    },
+    {
+      "id": "action_decompose",
+      "title": "事务或接口组件分解",
+      "uses": [
+        "ep_post_server_api_component_performancedecompose_list"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A106 · one identity-bound POST READ"
+    },
+    {
+      "id": "action_response_quantile",
+      "title": "响应分位序列",
+      "uses": [
+        "ep_post_server_api_webaction_charts_response_quantlie"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A107 · one identity-bound POST READ"
+    },
+    {
+      "id": "biz_overview",
+      "title": "业务系统总览",
+      "uses": [
+        "ep_post_server_api_application_business_overview_by_bizsystemid"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "B28 · one identity-bound POST READ"
+    },
+    {
+      "id": "app_events",
+      "title": "应用事件",
+      "uses": [
+        "ep_post_server_api_graph_event"
+      ],
+      "verification": "VERIFIED",
+      "semantic": "A19/39 · one identity-bound POST READ"
+    },
     {
       "id": "list_business_systems",
       "title": "业务系统发现",
@@ -662,8 +982,16 @@
     {
       "id": "normalize_candidate_semantics",
       "title": "Candidate 语义与 actionType 解析",
-      "inputs": ["Candidate Evidence Envelope", "semantic_kind", "wire requestType"],
-      "outputs": ["conservative semantic kind", "resolved or unresolved Trace action type", "strict available_actions"],
+      "inputs": [
+        "Candidate Evidence Envelope",
+        "semantic_kind",
+        "wire requestType"
+      ],
+      "outputs": [
+        "conservative semantic kind",
+        "resolved or unresolved Trace action type",
+        "strict available_actions"
+      ],
       "uses": [],
       "semantic": "Web、Background、DubboProvider 与 Unknown 保守分类；Web TX,IF 可解析为 TX，DubboProvider TX,IF 在直接 Live proof 前保持 UNRESOLVED_TRACE_ACTION_TYPE。",
       "verification": "VERIFIED"
@@ -671,8 +999,15 @@
     {
       "id": "match_investigation_candidate",
       "title": "历史 Candidate 确定性匹配",
-      "inputs": ["exact Collect Run", "Candidate item_ref/name/application/route/requestType constraints"],
-      "outputs": ["EXACT/STRONG/WEAK/NOT_FOUND", "match basis", "execution eligibility"],
+      "inputs": [
+        "exact Collect Run",
+        "Candidate item_ref/name/application/route/requestType constraints"
+      ],
+      "outputs": [
+        "EXACT/STRONG/WEAK/NOT_FOUND",
+        "match basis",
+        "execution eligibility"
+      ],
       "uses": [],
       "semantic": "名称只用于发现；执行身份始终是 exact collect_run_id + item_ref。WEAK 不可自动执行。",
       "verification": "VERIFIED"
@@ -680,8 +1015,16 @@
     {
       "id": "assess_trace_sample",
       "title": "Trace 样本与聚合指标分离评估",
-      "inputs": ["Candidate aggregate", "target-correct Trace", "optional alarm metric"],
-      "outputs": ["duration position", "ABNORMAL_ALIGNED/NORMAL_CONTRAST/UNKNOWN", "counter-signals"],
+      "inputs": [
+        "Candidate aggregate",
+        "target-correct Trace",
+        "optional alarm metric"
+      ],
+      "outputs": [
+        "duration position",
+        "ABNORMAL_ALIGNED/NORMAL_CONTRAST/UNKNOWN",
+        "counter-signals"
+      ],
       "uses": [],
       "semantic": "样本不代表聚合；正常 Trace 与异常 Candidate 可同时保留，不输出根因。",
       "verification": "VERIFIED"
@@ -689,8 +1032,18 @@
     {
       "id": "compile_investigation_evidence",
       "title": "确定性 Evidence Composition",
-      "inputs": ["Investigation Manifest v1", "immutable Runs"],
-      "outputs": ["source of truth", "Evidence Map", "coverage", "validation", "report readiness", "deep extractions"],
+      "inputs": [
+        "Investigation Manifest v1",
+        "immutable Runs"
+      ],
+      "outputs": [
+        "source of truth",
+        "Evidence Map",
+        "coverage",
+        "validation",
+        "report readiness",
+        "deep extractions"
+      ],
       "uses": [],
       "semantic": "验证 Window、Item、Incident、Trace、Call Tree、Source 与 Raw 血缘；只传播已验证 URL；相同输入 byte-stable；不生成报告。",
       "verification": "VERIFIED"
@@ -698,8 +1051,13 @@
     {
       "id": "validate_compiled_evidence",
       "title": "编译证据验证",
-      "inputs": ["compiled evidence directory"],
-      "outputs": ["PASS or FAIL", "deterministic issue list"],
+      "inputs": [
+        "compiled evidence directory"
+      ],
+      "outputs": [
+        "PASS or FAIL",
+        "deterministic issue list"
+      ],
       "uses": [],
       "semantic": "校验核心输出、hash、source-of-truth counts 与非空 Evidence Map；0 HTTP、0 Run。",
       "verification": "VERIFIED"
@@ -707,63 +1065,145 @@
     {
       "id": "read_jvm_chart",
       "title": "实例 JVM 图表",
-      "inputs": ["bizSystemId", "applicationId", "instanceId", "chart (heap|gc|threads|session)", "time_context"],
-      "outputs": ["platform chart key", "series name", "time points", "deterministic min/max/avg/point_count summary"],
-      "uses": ["ep_post_server_api_instance_jvm_chart"],
+      "inputs": [
+        "bizSystemId",
+        "applicationId",
+        "instanceId",
+        "chart (heap|gc|threads|session)",
+        "time_context"
+      ],
+      "outputs": [
+        "platform chart key",
+        "series name",
+        "time points",
+        "deterministic min/max/avg/point_count summary"
+      ],
+      "uses": [
+        "ep_post_server_api_instance_jvm_chart"
+      ],
       "semantic": "Capture 2026-07-05 观察到 Heap Used/Committed/Max、Threads Count、GC Count,Time、Session 四类请求；GC 请求不带 metricCategory，Threads 带 NULL。只挂载精确 instance item，禁止按名称猜实例。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_application_info",
       "title": "应用元信息",
-      "inputs": ["applicationId"],
-      "outputs": ["language", "technology", "techDesc", "bizSystemName", "applicationName"],
-      "uses": ["ep_post_server_api_graph_information"],
+      "inputs": [
+        "applicationId"
+      ],
+      "outputs": [
+        "language",
+        "technology",
+        "techDesc",
+        "bizSystemName",
+        "applicationName"
+      ],
+      "uses": [
+        "ep_post_server_api_graph_information"
+      ],
       "semantic": "graph/information?metric=application_info 稳定返回应用语言/技术栈/展示名；56 次观察、响应结构一致。不把该接口当实例列表。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_agent_version",
       "title": "实例探针版本",
-      "inputs": ["instanceId"],
-      "outputs": ["agentVersion", "oneAgentVersion", "stackSnapshotEnabled", "os", "hostIp", "hostName", "idc", "instanceName"],
-      "uses": ["ep_post_server_api_action_trace_detail_queryagentversioninfo"],
+      "inputs": [
+        "instanceId"
+      ],
+      "outputs": [
+        "agentVersion",
+        "oneAgentVersion",
+        "stackSnapshotEnabled",
+        "os",
+        "hostIp",
+        "hostName",
+        "idc",
+        "instanceName"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_detail_queryagentversioninfo"
+      ],
       "semantic": "queryAgentVersionInfo 以 instanceId 单参数返回 Java Agent / OneAgent 版本与运行环境；56 次观察、5 个 session，字段稳定。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_instance_cpu_chart",
       "title": "实例 CPU 图表",
-      "inputs": ["bizSystemId", "applicationId", "instanceId", "time_context"],
-      "outputs": ["CPU使用率 series", "time points", "deterministic min/max/avg/point_count summary"],
-      "uses": ["ep_post_server_api_instance_cpu_chart"],
+      "inputs": [
+        "bizSystemId",
+        "applicationId",
+        "instanceId",
+        "time_context"
+      ],
+      "outputs": [
+        "CPU使用率 series",
+        "time points",
+        "deterministic min/max/avg/point_count summary"
+      ],
+      "uses": [
+        "ep_post_server_api_instance_cpu_chart"
+      ],
       "semantic": "instance/cpu/chart 与 jvm-chart 同身份形状，name 固定为平台内部标识 Tyapm3ad6e1fc；单位 %。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_health_windows",
       "title": "应用健康状态窗口",
-      "inputs": ["bizSystemId", "applicationId", "time_context"],
-      "outputs": ["begin/end/actualBeginTime", "eventLevel", "eventType", "event_level_counts"],
-      "uses": ["ep_post_server_api_health_simpletrace"],
+      "inputs": [
+        "bizSystemId",
+        "applicationId",
+        "time_context"
+      ],
+      "outputs": [
+        "begin/end/actualBeginTime",
+        "eventLevel",
+        "eventType",
+        "event_level_counts"
+      ],
+      "uses": [
+        "ep_post_server_api_health_simpletrace"
+      ],
       "semantic": "health/simpleTrace 返回健康状态时间窗口而非代表性 Trace；代表性 Trace 入口仍由 recent-requests + investigate 承担。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_trace_sql",
       "title": "Trace 节点 SQL 读取",
-      "inputs": ["treeId", "traceId", "bizSystemId", "queryTimestamp", "time_context"],
-      "outputs": ["sql text with platform parameter placeholders"],
-      "uses": ["ep_post_server_api_action_trace_detail_tracesqlinfo"],
+      "inputs": [
+        "treeId",
+        "traceId",
+        "bizSystemId",
+        "queryTimestamp",
+        "time_context"
+      ],
+      "outputs": [
+        "sql text with platform parameter placeholders"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_detail_tracesqlinfo"
+      ],
       "semantic": "traceSqlInfo 仅接受 exact trace_tree_node；观察响应只含 data.sql，不含耗时与数据源字段；参数以 ? 占位。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_trace_snapshot",
       "title": "Trace 快照上下文",
-      "inputs": ["traceId", "bizSystemId", "optional queryTimestamp", "time_context"],
-      "outputs": ["真实 URL", "action/application/instance", "responseTime/duration/exclusiveTime", "thread 与 async span", "errorNames", "params"],
-      "uses": ["ep_post_server_api_action_trace_detail_snapshottimeinfo"],
+      "inputs": [
+        "traceId",
+        "bizSystemId",
+        "optional queryTimestamp",
+        "time_context"
+      ],
+      "outputs": [
+        "真实 URL",
+        "action/application/instance",
+        "responseTime/duration/exclusiveTime",
+        "thread 与 async span",
+        "errorNames",
+        "params"
+      ],
+      "uses": [
+        "ep_post_server_api_action_trace_detail_snapshottimeinfo"
+      ],
       "semantic": "snapshotTimeInfo 提供 Trace 的请求上下文与真实 URL（一等证据）；不是 JVM 快照。字段 tranceId 为平台原始命名。",
       "verification": "VERIFIED"
     },
@@ -771,8 +1211,16 @@
       "id": "read_alarm_rules",
       "title": "告警规则清单",
       "inputs": [],
-      "outputs": ["rule id/name/product", "target parent and target type", "duration/waitTime", "metrics", "status"],
-      "uses": ["ep_post_nalarm_api_config_setting_pagelist"],
+      "outputs": [
+        "rule id/name/product",
+        "target parent and target type",
+        "duration/waitTime",
+        "metrics",
+        "status"
+      ],
+      "uses": [
+        "ep_post_nalarm_api_config_setting_pagelist"
+      ],
       "semantic": "pageList 一次返回全部非模板告警规则；pageSize=100 单请求覆盖（实测 80 条）。不含阈值/通知人明细。",
       "verification": "VERIFIED"
     },
@@ -780,62 +1228,134 @@
       "id": "read_alarm_config_catalog",
       "title": "告警可配目标目录",
       "inputs": [],
-      "outputs": ["targetCode", "groupCode/groupName per target", "product"],
-      "uses": ["ep_post_nalarm_api_config_setting_initview"],
+      "outputs": [
+        "targetCode",
+        "groupCode/groupName per target",
+        "product"
+      ],
+      "uses": [
+        "ep_post_nalarm_api_config_setting_initview"
+      ],
       "semantic": "initView 返回全部可监控目标类型及其分组维度（版本/实例/城市/运营商/VIP 等）。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_request_info",
       "title": "事务上下文信息",
-      "inputs": ["applicationId", "actionId", "requestType", "time_context"],
-      "outputs": ["actionName", "actionDisplayName", "bizSystemName", "labelDtoList"],
-      "uses": ["ep_post_server_api_graph_information"],
+      "inputs": [
+        "applicationId",
+        "actionId",
+        "requestType",
+        "time_context"
+      ],
+      "outputs": [
+        "actionName",
+        "actionDisplayName",
+        "bizSystemName",
+        "labelDtoList"
+      ],
+      "uses": [
+        "ep_post_server_api_graph_information"
+      ],
       "semantic": "graph/information 的 request_info 变体（查询参数 request_info）返回事务级上下文；与 application_info 同端点不同变体。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_action_chart",
       "title": "事务图表",
-      "inputs": ["applicationId", "actionId", "requestType", "chart variant", "time_context"],
-      "outputs": ["series", "points", "min/max/avg summary"],
-      "uses": ["ep_post_server_api_graph_query_diagram"],
+      "inputs": [
+        "applicationId",
+        "actionId",
+        "requestType",
+        "chart variant",
+        "time_context"
+      ],
+      "outputs": [
+        "series",
+        "points",
+        "min/max/avg summary"
+      ],
+      "uses": [
+        "ep_post_server_api_graph_query_diagram"
+      ],
       "semantic": "query/diagram 的 request_trace_type/response_time_breakdown/throughput_diagram 变体（9 个协议变体中的 3 个已证明）；response_time_breakdown 提供响应时间构成。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_apdex_series",
       "title": "业务系统 Apdex 序列",
-      "inputs": ["bizSystemId", "time_context"],
-      "outputs": ["Apdex series", "min/max/avg summary"],
-      "uses": ["ep_post_server_api_application_charts_apdex"],
+      "inputs": [
+        "bizSystemId",
+        "time_context"
+      ],
+      "outputs": [
+        "Apdex series",
+        "min/max/avg summary"
+      ],
+      "uses": [
+        "ep_post_server_api_application_charts_apdex"
+      ],
       "semantic": "application/charts/apdex 与 response/error/throught 同形状，补全性能系列。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_external_traces",
       "title": "外部组件 Trace 列表",
-      "inputs": ["bizSystemId", "applicationId", "componentType", "componentSubtype", "componentName", "optional opName", "time_context"],
-      "outputs": ["external trace rows", "instanceId", "actionType", "timestamp"],
-      "uses": ["ep_post_server_api_external_trace"],
+      "inputs": [
+        "bizSystemId",
+        "applicationId",
+        "componentType",
+        "componentSubtype",
+        "componentName",
+        "optional opName",
+        "time_context"
+      ],
+      "outputs": [
+        "external trace rows",
+        "instanceId",
+        "actionType",
+        "timestamp"
+      ],
+      "uses": [
+        "ep_post_server_api_external_trace"
+      ],
       "semantic": "External/trace 按外部组件列出调用 Trace，衔接 external-calls 与 investigate。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_error_smart_actions",
       "title": "智能错误-事务列表",
-      "inputs": ["bizSystemId", "optional bizSystemName/applicationId", "time_context"],
-      "outputs": ["action error aggregates", "count/errorCount/slowCount"],
-      "uses": ["ep_post_server_api_error_smart_action_list"],
+      "inputs": [
+        "bizSystemId",
+        "optional bizSystemName/applicationId",
+        "time_context"
+      ],
+      "outputs": [
+        "action error aggregates",
+        "count/errorCount/slowCount"
+      ],
+      "uses": [
+        "ep_post_server_api_error_smart_action_list"
+      ],
       "semantic": "error/smart/action/list 提供错误事务聚合（错误率/慢调用计数），是错误聚合→Trace 的桥。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_error_smart_exceptions",
       "title": "智能错误-异常聚合",
-      "inputs": ["bizSystemId", "optional bizSystemName/applicationId", "time_context"],
-      "outputs": ["error/exception aggregates", "traceCount", "begin/end time"],
-      "uses": ["ep_post_server_api_error_smart_errorandexception_list"],
+      "inputs": [
+        "bizSystemId",
+        "optional bizSystemName/applicationId",
+        "time_context"
+      ],
+      "outputs": [
+        "error/exception aggregates",
+        "traceCount",
+        "begin/end time"
+      ],
+      "uses": [
+        "ep_post_server_api_error_smart_errorandexception_list"
+      ],
       "semantic": "error/smart/errorAndException/list 提供错误与异常聚合窗口（traceCount/userCount）。",
       "verification": "VERIFIED"
     },
@@ -843,55 +1363,428 @@
       "id": "read_apm_profiles",
       "title": "内存/CPU 分析配置",
       "inputs": [],
-      "outputs": ["profile settings object"],
-      "uses": ["ep_post_server_api_apm_profile_search"],
+      "outputs": [
+        "profile settings object"
+      ],
+      "uses": [
+        "ep_post_server_api_apm_profile_search"
+      ],
       "semantic": "apm/profile/search 返回内存/CPU 分析入口的当前配置；不启动任何分析。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_instance_agent_check",
       "title": "实例探针在位检查",
-      "inputs": ["applicationId"],
-      "outputs": ["agent_present boolean"],
-      "uses": ["ep_post_server_api_data_instance_istingyunagent"],
+      "inputs": [
+        "applicationId"
+      ],
+      "outputs": [
+        "agent_present boolean"
+      ],
+      "uses": [
+        "ep_post_server_api_data_instance_istingyunagent"
+      ],
       "semantic": "isTingYunAgent 按 applicationId 返回探针在位状态（message true/false）。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_health_level_statistics",
       "title": "健康等级统计",
-      "inputs": ["bizSystemId", "time_context"],
-      "outputs": ["bizSystem/application/instance normal/warn/criteria counts"],
-      "uses": ["ep_post_server_api_health_healthlevelstatistics"],
+      "inputs": [
+        "bizSystemId",
+        "time_context"
+      ],
+      "outputs": [
+        "bizSystem/application/instance normal/warn/criteria counts"
+      ],
+      "uses": [
+        "ep_post_server_api_health_healthlevelstatistics"
+      ],
       "semantic": "healthLevelStatistics 汇总业务系统/应用/实例的健康等级计数，补 health-windows。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_alarm_summary",
       "title": "告警态势统计",
-      "inputs": ["chart (trigger|count)", "time_context", "event_type"],
-      "outputs": ["trigger series or status counts 1/2/3"],
-      "uses": ["ep_post_nalarm_api_event_trace_triggerchartstate", "ep_post_nalarm_api_event_trace_countstate"],
+      "inputs": [
+        "chart (trigger|count)",
+        "time_context",
+        "event_type"
+      ],
+      "outputs": [
+        "trigger series or status counts 1/2/3"
+      ],
+      "uses": [
+        "ep_post_nalarm_api_event_trace_triggerchartstate",
+        "ep_post_nalarm_api_event_trace_countstate"
+      ],
       "semantic": "triggerChartState/countState 提供告警触发趋势与按状态计数。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_trace_logs",
       "title": "Trace 关联日志",
-      "inputs": ["traceId", "optional applicationId", "time_context"],
-      "outputs": ["log rows with timestamp and content"],
-      "uses": ["ep_post_server_api_data_logtrace_searchlogtrace"],
+      "inputs": [
+        "traceId",
+        "optional applicationId",
+        "time_context"
+      ],
+      "outputs": [
+        "log rows with timestamp and content"
+      ],
+      "uses": [
+        "ep_post_server_api_data_logtrace_searchlogtrace"
+      ],
       "semantic": "searchLogTrace 按 traceId 检索关联应用日志；内容为原始日志行，敏感信息按证据策略处理。",
       "verification": "VERIFIED"
     },
     {
       "id": "read_error_traces",
       "title": "错误 Trace 列表读取",
-      "inputs": ["bizSystemId", "applicationId", "errorName", "time_context"],
-      "outputs": ["error trace rows", "traceGuid", "timestampTrace", "actionId", "instanceId", "error_url"],
-      "uses": ["ep_post_server_api_errortrace"],
+      "inputs": [
+        "bizSystemId",
+        "applicationId",
+        "errorName",
+        "time_context"
+      ],
+      "outputs": [
+        "error trace rows",
+        "traceGuid",
+        "timestampTrace",
+        "actionId",
+        "instanceId",
+        "error_url"
+      ],
+      "uses": [
+        "ep_post_server_api_errortrace"
+      ],
       "semantic": "errorTrace 按错误签名（errorName）列出具体错误 Trace；traceGuid+timestampTrace 是定位 Trace Detail 的精确入口。",
       "verification": "VERIFIED"
+    },
+    {
+      "id": "instance_metrics",
+      "title": "应用实例运行指标与宿主机身份列表",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "instance_meta",
+      "title": "实例元数据与 IP/环境宿主机映射",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_graph_instance_receive",
+        "ep_post_sys_api_host_linux_gethostbyipenv"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "jvm_thread_pools",
+      "title": "JVM 线程池清单及线程/CPU 状态图",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_graph_query_diagram",
+        "ep_post_server_api_instance_jvm_threadpool_getnames"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "host_info",
+      "title": "宿主机详情、设备、存活与日志路径",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_sys_api_host_linux_gethostlogpathlist",
+        "ep_post_sys_api_host_linux_getlinuxdevice",
+        "ep_post_sys_api_overview_getup",
+        "ep_post_sys_api_overview_queryhostinfo"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "host_chart",
+      "title": "宿主机 Linux Druid 与远程多维监控图",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_sys_api__remote_host_chart_cpuusage",
+        "ep_post_sys_api__remote_host_chart_diskiops",
+        "ep_post_sys_api__remote_host_chart_diskioutil",
+        "ep_post_sys_api__remote_host_chart_diskrwtime",
+        "ep_post_sys_api__remote_host_chart_diskthroughput",
+        "ep_post_sys_api__remote_host_chart_diskusage",
+        "ep_post_sys_api__remote_host_chart_load1percore",
+        "ep_post_sys_api__remote_host_chart_majorpagefault",
+        "ep_post_sys_api__remote_host_chart_memory",
+        "ep_post_sys_api__remote_host_chart_network",
+        "ep_post_sys_api_host_linux_druid_cpuusage",
+        "ep_post_sys_api_host_linux_druid_cpuusagedetail",
+        "ep_post_sys_api_host_linux_druid_diskthroughput",
+        "ep_post_sys_api_host_linux_druid_diskusage",
+        "ep_post_sys_api_host_linux_druid_forks",
+        "ep_post_sys_api_host_linux_druid_memory",
+        "ep_post_sys_api_host_linux_druid_memorydistribution",
+        "ep_post_sys_api_host_linux_druid_network"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "process_remote_chart",
+      "title": "应用关联进程远程 OS 指标图",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_sys_api__remote_process_chart_cpuusage",
+        "ep_post_sys_api__remote_process_chart_diskio",
+        "ep_post_sys_api__remote_process_chart_majorpagefault",
+        "ep_post_sys_api__remote_process_chart_memory",
+        "ep_post_sys_api__remote_process_chart_openfile",
+        "ep_post_sys_api__remote_process_chart_swap"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "app_backtrace",
+      "title": "应用上游调用回溯树",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "app_service_flow",
+      "title": "应用下游多跳服务流树",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "topo_line",
+      "title": "跨系统与外调拓扑边上下游明细与趋势",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_get_server_api_topo_line_application_chart_down_response",
+        "ep_get_server_api_topo_line_application_chart_up_response",
+        "ep_get_server_api_topo_line_application_chart_up_response_throught_error_error",
+        "ep_get_server_api_topo_line_application_chart_up_response_throught_error_response",
+        "ep_get_server_api_topo_line_application_chart_up_response_throught_error_throught",
+        "ep_get_server_api_topo_line_external_chart_down_response",
+        "ep_get_server_api_topo_line_external_chart_up_response",
+        "ep_post_server_api_topo_line_application_chart_up_response_throught_error",
+        "ep_post_server_api_topo_line_application_downlist",
+        "ep_post_server_api_topo_line_application_uplist",
+        "ep_post_server_api_topo_line_external_downlist",
+        "ep_post_server_api_topo_line_external_uplist"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "edge_traces",
+      "title": "跨系统/跨应用调用边 Trace 检索",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_action_trace"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "background_list",
+      "title": "后台任务列表、单事务拓扑与 Top 排行",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_graph_query_overview",
+        "ep_post_server_api_graph_queryactiongraph",
+        "ep_post_server_api_webaction_list_backgroundlist"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "db_deep",
+      "title": "数据库详情、调用拓扑、归因与组合图",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_component_chart_errorrate_errorcount_count",
+        "ep_post_server_api_component_chart_resptime_throughput_database",
+        "ep_post_server_api_database_actionname_list",
+        "ep_post_server_api_database_applicationname_list",
+        "ep_post_server_api_database_idc",
+        "ep_post_server_api_database_info",
+        "ep_post_server_api_graph_component_querydatabasegraph"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "nosql_deep",
+      "title": "NoSQL 组件列表、概览、分析、拓扑与趋势",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_component_chart_resptime_throughput",
+        "ep_post_server_api_graph_component_querynosqlgraph",
+        "ep_post_server_api_nosql_actionname_list",
+        "ep_post_server_api_nosql_analysis",
+        "ep_post_server_api_nosql_applicationname_list",
+        "ep_post_server_api_nosql_componentname_list",
+        "ep_post_server_api_nosql_overview",
+        "ep_post_server_api_nosql_trace"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "request_deep",
+      "title": "请求耗时分解、受影响用户与错误多维分析",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_action_affectusers",
+        "ep_post_server_api_error_smart_errorapmdata_list",
+        "ep_post_server_api_error_smart_errordecompose_chart",
+        "ep_post_server_api_error_smart_erroruserdata_list",
+        "ep_post_server_api_error_smart_exceptiondecompose_chart",
+        "ep_post_server_api_error_smart_exceptionstatistics_list",
+        "ep_post_server_api_graph_query_diagram",
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "collection_settings",
+      "title": "四层只读采集配置与日志/快照/自定义指标设置",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_data_business_applicationsetting_actionnaminglist",
+        "ep_post_server_api_data_business_applicationsetting_customindicatorslist",
+        "ep_post_server_api_data_business_queryapplicationsetting",
+        "ep_post_server_api_data_business_queryapplicationsnapshotsetting",
+        "ep_post_server_api_data_business_querybizsystemlogbacksetting",
+        "ep_post_server_api_data_business_querybizsystemsetting",
+        "ep_post_server_api_data_business_querygloballogbacksetting",
+        "ep_post_server_api_data_business_queryglobalsetting",
+        "ep_post_server_api_data_business_queryinstancesetting"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "data_items",
+      "title": "业务数据项清单与应用/系统启用状态",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_config_dataitem_loaditemstatus",
+        "ep_post_server_api_config_dataitem_pagelist",
+        "ep_post_server_api_config_dataitem_pagelistforerror",
+        "ep_post_server_api_config_dataitem_sourcefrom_pagelist",
+        "ep_post_server_api_data_business_applicationsetting_dataitemlist",
+        "ep_post_server_api_data_business_applicationsetting_findoffdataitembyapplicationid",
+        "ep_post_server_api_data_business_applicationsetting_findoffdataitembybizsystemid",
+        "ep_post_server_api_data_business_applicationsetting_findondataitembyapplicationid",
+        "ep_post_server_api_data_business_applicationsetting_findondataitembybizsystemid"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "error_config",
+      "title": "错误分析采集与忽略规则配置",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_server_api_error_smart_settings_load_basic",
+        "ep_post_server_api_error_smart_settings_load_biz",
+        "ep_post_server_api_error_smart_settings_load_codes",
+        "ep_post_server_api_error_smart_settings_load_ignore_class",
+        "ep_post_server_api_error_smart_settings_load_msg",
+        "ep_post_server_api_error_smart_settings_load_pages"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "anomaly_policies",
+      "title": "异常检测条件模板、重置时间与默认基线",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_100",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_200",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_300",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_400",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_500",
+        "ep_post_nalarm_api_config_setting_problem_getresettime",
+        "ep_post_platform_api_platform_baseline_defaultbaseline"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "alarm_delivery",
+      "title": "告警默认模板、响应策略、通知模板、接收组、推送与工作时段",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_nalarm_api_config_setting_defaultlist",
+        "ep_post_platform_api_config_event_policy_pagelist",
+        "ep_post_platform_api_config_event_policy_searchinitview",
+        "ep_post_platform_api_config_notification_tmpl_initview",
+        "ep_post_platform_api_config_notification_tmpl_pagelist",
+        "ep_post_platform_api_platform_push_list",
+        "ep_post_platform_api_platform_push_platforms",
+        "ep_post_platform_api_platform_push_pushes",
+        "ep_post_platform_api_platform_recipient_getpagegrouplist",
+        "ep_post_platform_api_platform_recipient_getpagerecipientlist",
+        "ep_post_platform_api_platform_worktime_getlist"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "event_center",
+      "title": "全局告警事件中心分页、统计与收敛态势",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_nalarm_api_api_event_getwarnandcriticalcounts",
+        "ep_post_nalarm_api_event_trace_resolvechartstate",
+        "ep_post_nalarm_api_query_event_chartofdatasource",
+        "ep_post_nalarm_api_query_event_chartofstatus",
+        "ep_post_nalarm_api_query_event_count",
+        "ep_post_nalarm_api_query_event_pagelist"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "problem_detail",
+      "title": "全局平台 Problem 详情",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_post_nalarm_api_problem_detail_problemid_by_problemid"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
+    },
+    {
+      "id": "system_catalog",
+      "title": "业务系统配置列表、应用评分与 Web Profile",
+      "verification": "VERIFIED",
+      "uses": [
+        "ep_get_server_api_web_config_profile",
+        "ep_post_server_api_application_app_list_score",
+        "ep_post_server_api_application_business_list",
+        "ep_post_server_api_application_business_systemconflist"
+      ],
+      "scope": "2026-12-29 sanitized capture & verified session contract replay",
+      "logical_request_budget": 1
     }
   ],
   "recipes": [
@@ -1067,11 +1960,26 @@
         "explicit selected trace_current_overview item"
       ],
       "steps": [
-        {"capability": "search_trace_candidates", "required": true},
-        {"capability": "get_trace_detail", "required": true},
-        {"capability": "get_trace_call_tree", "required": true},
-        {"capability": "list_trace_exceptions", "required": false},
-        {"capability": "get_trace_stack", "required": false}
+        {
+          "capability": "search_trace_candidates",
+          "required": true
+        },
+        {
+          "capability": "get_trace_detail",
+          "required": true
+        },
+        {
+          "capability": "get_trace_call_tree",
+          "required": true
+        },
+        {
+          "capability": "list_trace_exceptions",
+          "required": false
+        },
+        {
+          "capability": "get_trace_stack",
+          "required": false
+        }
       ],
       "rules": [
         "只把 selected content[].id 作为 detail.traceId；不得以 traceGuid 代替",
@@ -1083,17 +1991,48 @@
       "id": "alarm_driven_investigation_reliability",
       "title": "Alarm Seed 到确定性 Evidence Map",
       "verification": "PARTIALLY_VERIFIED",
-      "inputs": ["external Alarm Seed", "exact historical time context", "explicit Investigation Manifest"],
+      "inputs": [
+        "external Alarm Seed",
+        "exact historical time context",
+        "explicit Investigation Manifest"
+      ],
       "steps": [
-        {"capability": "list_alarm_events", "required": false},
-        {"capability": "list_request_overview_candidates", "required": true},
-        {"capability": "normalize_candidate_semantics", "required": true},
-        {"capability": "match_investigation_candidate", "required": true},
-        {"capability": "get_trace_detail", "required": false},
-        {"capability": "assess_trace_sample", "required": false},
-        {"capability": "get_trace_call_tree", "required": false},
-        {"capability": "compile_investigation_evidence", "required": true},
-        {"capability": "validate_compiled_evidence", "required": true}
+        {
+          "capability": "list_alarm_events",
+          "required": false
+        },
+        {
+          "capability": "list_request_overview_candidates",
+          "required": true
+        },
+        {
+          "capability": "normalize_candidate_semantics",
+          "required": true
+        },
+        {
+          "capability": "match_investigation_candidate",
+          "required": true
+        },
+        {
+          "capability": "get_trace_detail",
+          "required": false
+        },
+        {
+          "capability": "assess_trace_sample",
+          "required": false
+        },
+        {
+          "capability": "get_trace_call_tree",
+          "required": false
+        },
+        {
+          "capability": "compile_investigation_evidence",
+          "required": true
+        },
+        {
+          "capability": "validate_compiled_evidence",
+          "required": true
+        }
       ],
       "rules": [
         "Window 来自 bound Collect Run，不复制或近似时间范围",

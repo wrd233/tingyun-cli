@@ -10,8 +10,8 @@ from .runtime_sources import ROUTES, route_id
 from .investigation_sources import PATHS, endpoint_id
 
 
-def promotion_matrix(*, include_deltas=False) -> Dict[str, Dict[str, Any]]:
-    """The canonical research view tracks merged ledgers. CLI also exposes pending deltas."""
+def promotion_matrix(*, include_deltas=True) -> Dict[str, Dict[str, Any]]:
+    """All consolidated runtime promotion rows (v1.5 Track A + Track B included in canonical ledgers)."""
     pending_a = [
         _advanced(kind + "_" + variant, diag_id(method_for(kind, variant), path), kind)
         for kind, routes in DIAG_ROUTES.items() if include_deltas for variant, path in routes.items()

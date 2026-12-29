@@ -2,19 +2,19 @@
   "canonical_sources": [
     {
       "path": "endpoint-contracts.yaml",
-      "sha256": "1e4d30a2cd2a89901a1feb0f8b39c2c96731306a0705d856b32785bd85f24452"
+      "sha256": "7e6a481bd6de8541432c096d1ad0ba389cab59026268385dd86fc2c1559845f2"
     },
     {
       "path": "workflows.yaml",
-      "sha256": "e1e6e89182404c00eac5f43ec5cb22bfe7084efbae2c28982c0bc65cc9f5a1c7"
+      "sha256": "bbd5c74a5ec2f5578504b9cefa5302edbc79cad37a9552eb9d4c4281e7814ea0"
     },
     {
       "path": "gaps-and-conflicts.md",
-      "sha256": "2609d4e40ae1655e9eb565391cd1c6b50d656d919641fbf22846fb3c62da6f7b"
+      "sha256": "e1e08f9a7708475ef9286534de02203d2387de431dd694c9bfd21d7e5b87cc89"
     },
     {
       "path": "tingyun-capability-protocol.md",
-      "sha256": "af24e3aa14330b5295ddedd4e450a5ab6765dee3a230ea6a34e0ea9e02a42495"
+      "sha256": "f8fdabdd0824074d22e65dfe8f23c971f981984851ebf1b1395375e5089a4150"
     }
   ],
   "capabilities": [
@@ -68,6 +68,195 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_nalarm_api_config_setting_defaultlist",
+        "ep_post_platform_api_config_event_policy_pagelist",
+        "ep_post_platform_api_config_event_policy_searchinitview",
+        "ep_post_platform_api_config_notification_tmpl_initview",
+        "ep_post_platform_api_config_notification_tmpl_pagelist",
+        "ep_post_platform_api_platform_push_list",
+        "ep_post_platform_api_platform_push_platforms",
+        "ep_post_platform_api_platform_push_pushes",
+        "ep_post_platform_api_platform_recipient_getpagegrouplist",
+        "ep_post_platform_api_platform_recipient_getpagerecipientlist",
+        "ep_post_platform_api_platform_worktime_getlist"
+      ],
+      "fingerprint": "e7a50e83fcdcda0fed4060e1ce75b16642d278e032c0612245b660d79f120292",
+      "gap_ids": [],
+      "id": "alarm_delivery",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_default_policies",
+          "endpoint_id": "ep_post_nalarm_api_config_setting_defaultlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "default-policies"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_notify_template_init",
+          "endpoint_id": "ep_post_platform_api_config_notification_tmpl_initview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "notify-template-init"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_notify_templates",
+          "endpoint_id": "ep_post_platform_api_config_notification_tmpl_pagelist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "notify-templates"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_push_channels",
+          "endpoint_id": "ep_post_platform_api_platform_push_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "push-channels"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_push_platforms",
+          "endpoint_id": "ep_post_platform_api_platform_push_platforms",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "push-platforms"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_push_summary",
+          "endpoint_id": "ep_post_platform_api_platform_push_pushes",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "push-summary"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_recipient_groups",
+          "endpoint_id": "ep_post_platform_api_platform_recipient_getpagegrouplist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "recipient-groups"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_recipients",
+          "endpoint_id": "ep_post_platform_api_platform_recipient_getpagerecipientlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "recipients"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_response_init",
+          "endpoint_id": "ep_post_platform_api_config_event_policy_searchinitview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "response-init"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_response_policies",
+          "endpoint_id": "ep_post_platform_api_config_event_policy_pagelist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "response-policies"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "alarm_delivery_worktimes",
+          "endpoint_id": "ep_post_platform_api_platform_worktime_getlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "alarm_delivery",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "worktimes"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "告警默认模板、响应策略、通知模板、接收组、推送与工作时段",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_server_api_error_smart_errorandexception_detail",
         "ep_post_server_api_error_smart_errorandexception_list",
         "ep_post_server_api_error_smart_exceptionmessages_list",
@@ -86,6 +275,157 @@
       "workflow_ids": [
         "alarm_to_trace"
       ]
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_100",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_200",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_300",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_400",
+        "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_500",
+        "ep_post_nalarm_api_config_setting_problem_getresettime",
+        "ep_post_platform_api_platform_baseline_defaultbaseline"
+      ],
+      "fingerprint": "c9254e206727957d8a05cbd2efd845e013eff9317585fa77430ed402f59e9803",
+      "gap_ids": [],
+      "id": "anomaly_policies",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "anomaly_policies_c100",
+          "endpoint_id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_100",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "anomaly_policies",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "c100"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "anomaly_policies_c200",
+          "endpoint_id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_200",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "anomaly_policies",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "c200"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "anomaly_policies_c300",
+          "endpoint_id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_300",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "anomaly_policies",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "c300"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "anomaly_policies_c400",
+          "endpoint_id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_400",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "anomaly_policies",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "c400"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "anomaly_policies_c500",
+          "endpoint_id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_500",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "anomaly_policies",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "c500"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "anomaly_policies_default_baseline",
+          "endpoint_id": "ep_post_platform_api_platform_baseline_defaultbaseline",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "anomaly_policies",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "default-baseline"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "anomaly_policies_reset_time",
+          "endpoint_id": "ep_post_nalarm_api_config_setting_problem_getresettime",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "anomaly_policies",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "reset-time"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "异常检测条件模板、重置时间与默认基线",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "fingerprint": "100946d5851cc1b3597cad197a380e28286866958481e4f64a1c18bb326be5cb",
+      "gap_ids": [
+        "gap_cross_system_boundary"
+      ],
+      "id": "app_backtrace",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "app_backtrace_default",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "app_backtrace",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "应用上游调用回溯树",
+      "verification": "VERIFIED",
+      "workflow_ids": []
     },
     {
       "endpoint_ids": [
@@ -233,6 +573,32 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "fingerprint": "f670fc779c0ff0edf338673c6482196195386a0c7a46740fad35cb2075166910",
+      "gap_ids": [
+        "gap_cross_system_boundary"
+      ],
+      "id": "app_service_flow",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "app_service_flow_default",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "app_service_flow",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "应用下游多跳服务流树",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_server_api_data_business_queryapplicationsetting"
       ],
       "fingerprint": "f0158627a21b58318e94836a24d2f3ae9fbce2191d2a33543883509776f13f02",
@@ -270,6 +636,72 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_server_api_graph_query_overview",
+        "ep_post_server_api_graph_queryactiongraph",
+        "ep_post_server_api_webaction_list_backgroundlist"
+      ],
+      "fingerprint": "3ad49abc630340c20df1644ec960e5a56b4bf5b8f1e738c31780f58c96066306",
+      "gap_ids": [],
+      "id": "background_list",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "background_list_graph",
+          "endpoint_id": "ep_post_server_api_graph_queryactiongraph",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "background_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "background_list_list",
+          "endpoint_id": "ep_post_server_api_webaction_list_backgroundlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "background_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "background_list_top-error",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "background_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "background_list_top-response",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "background_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "background_list_top-throughput",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "background_list",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "后台任务列表、单事务拓扑与 Top 排行",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_server_api_application_business_overview_by_bizsystemid"
       ],
       "fingerprint": "f057b02741fdb14a54be234842aa892b4dc7ff78034183d4093d8ab16496ded7",
@@ -293,6 +725,163 @@
       "workflow_ids": []
     },
     {
+      "endpoint_ids": [
+        "ep_post_server_api_data_business_applicationsetting_actionnaminglist",
+        "ep_post_server_api_data_business_applicationsetting_customindicatorslist",
+        "ep_post_server_api_data_business_queryapplicationsetting",
+        "ep_post_server_api_data_business_queryapplicationsnapshotsetting",
+        "ep_post_server_api_data_business_querybizsystemlogbacksetting",
+        "ep_post_server_api_data_business_querybizsystemsetting",
+        "ep_post_server_api_data_business_querygloballogbacksetting",
+        "ep_post_server_api_data_business_queryglobalsetting",
+        "ep_post_server_api_data_business_queryinstancesetting"
+      ],
+      "fingerprint": "5f2dfba715a273c35c23721fe4cd969bbceba86c727627c3dabfbe02388654a8",
+      "gap_ids": [],
+      "id": "collection_settings",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "collection_settings_action_naming",
+          "endpoint_id": "ep_post_server_api_data_business_applicationsetting_actionnaminglist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "action-naming"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_application",
+          "endpoint_id": "ep_post_server_api_data_business_queryapplicationsetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "application"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_biz_system",
+          "endpoint_id": "ep_post_server_api_data_business_querybizsystemsetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "biz-system"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_custom_indicators",
+          "endpoint_id": "ep_post_server_api_data_business_applicationsetting_customindicatorslist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "custom-indicators"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_global",
+          "endpoint_id": "ep_post_server_api_data_business_queryglobalsetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "global"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_instance",
+          "endpoint_id": "ep_post_server_api_data_business_queryinstancesetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "instance"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_logback_biz",
+          "endpoint_id": "ep_post_server_api_data_business_querybizsystemlogbacksetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "logback-biz"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_logback_global",
+          "endpoint_id": "ep_post_server_api_data_business_querygloballogbacksetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "logback-global"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "collection_settings_snapshot",
+          "endpoint_id": "ep_post_server_api_data_business_queryapplicationsnapshotsetting",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "collection_settings",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "snapshot"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "四层只读采集配置与日志/快照/自定义指标设置",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
       "endpoint_ids": [],
       "fingerprint": "9d196cf0360a8e4b595be3aafa209270cc14d1a83b2d345292c042d4684939a4",
       "gap_ids": [],
@@ -304,6 +893,163 @@
       "workflow_ids": [
         "alarm_driven_investigation_reliability"
       ]
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_config_dataitem_loaditemstatus",
+        "ep_post_server_api_config_dataitem_pagelist",
+        "ep_post_server_api_config_dataitem_pagelistforerror",
+        "ep_post_server_api_config_dataitem_sourcefrom_pagelist",
+        "ep_post_server_api_data_business_applicationsetting_dataitemlist",
+        "ep_post_server_api_data_business_applicationsetting_findoffdataitembyapplicationid",
+        "ep_post_server_api_data_business_applicationsetting_findoffdataitembybizsystemid",
+        "ep_post_server_api_data_business_applicationsetting_findondataitembyapplicationid",
+        "ep_post_server_api_data_business_applicationsetting_findondataitembybizsystemid"
+      ],
+      "fingerprint": "2e0521d9cc018344d96e8fded1cae95ab78a0ca894970894133b48c4d8d83991",
+      "gap_ids": [],
+      "id": "data_items",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "data_items_app_items",
+          "endpoint_id": "ep_post_server_api_data_business_applicationsetting_dataitemlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "app-items"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_app_off",
+          "endpoint_id": "ep_post_server_api_data_business_applicationsetting_findoffdataitembyapplicationid",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "app-off"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_app_on",
+          "endpoint_id": "ep_post_server_api_data_business_applicationsetting_findondataitembyapplicationid",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "app-on"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_biz_off",
+          "endpoint_id": "ep_post_server_api_data_business_applicationsetting_findoffdataitembybizsystemid",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "biz-off"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_biz_on",
+          "endpoint_id": "ep_post_server_api_data_business_applicationsetting_findondataitembybizsystemid",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "biz-on"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_error_list",
+          "endpoint_id": "ep_post_server_api_config_dataitem_pagelistforerror",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "error-list"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_list",
+          "endpoint_id": "ep_post_server_api_config_dataitem_pagelist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "list"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_source_list",
+          "endpoint_id": "ep_post_server_api_config_dataitem_sourcefrom_pagelist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "source-list"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "data_items_status",
+          "endpoint_id": "ep_post_server_api_config_dataitem_loaditemstatus",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "data_items",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "status"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "业务数据项清单与应用/系统启用状态",
+      "verification": "VERIFIED",
+      "workflow_ids": []
     },
     {
       "endpoint_ids": [
@@ -350,6 +1096,98 @@
       ],
       "runtime_status": "ADVANCED_READ_ONLY",
       "title": "连接池清单与趋势",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_component_chart_errorrate_errorcount_count",
+        "ep_post_server_api_component_chart_resptime_throughput_database",
+        "ep_post_server_api_database_actionname_list",
+        "ep_post_server_api_database_applicationname_list",
+        "ep_post_server_api_database_idc",
+        "ep_post_server_api_database_info",
+        "ep_post_server_api_graph_component_querydatabasegraph"
+      ],
+      "fingerprint": "991392ecb9b51ae642be672cadd66a7f68cf0c0d6938a06cd7e29081525d82c7",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "db_deep",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "db_deep_actions",
+          "endpoint_id": "ep_post_server_api_database_actionname_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_deep_apps",
+          "endpoint_id": "ep_post_server_api_database_applicationname_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_deep_chart-error",
+          "endpoint_id": "ep_post_server_api_component_chart_errorrate_errorcount_count",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_deep_chart-resp-throughput",
+          "endpoint_id": "ep_post_server_api_component_chart_resptime_throughput_database",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_deep_graph",
+          "endpoint_id": "ep_post_server_api_graph_component_querydatabasegraph",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_deep_idc",
+          "endpoint_id": "ep_post_server_api_database_idc",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "db_deep_info",
+          "endpoint_id": "ep_post_server_api_database_info",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "db_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "数据库详情、调用拓扑、归因与组合图",
       "verification": "VERIFIED",
       "workflow_ids": []
     },
@@ -522,6 +1360,141 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_server_api_action_trace"
+      ],
+      "fingerprint": "fa95c6cc922503b029f55dfd609334a6989f4de2270d4ab18a46cc727188d440",
+      "gap_ids": [
+        "gap_cross_system_boundary"
+      ],
+      "id": "edge_traces",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "edge_traces_default",
+          "endpoint_id": "ep_post_server_api_action_trace",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "edge_traces",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "跨系统/跨应用调用边 Trace 检索",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_error_smart_settings_load_basic",
+        "ep_post_server_api_error_smart_settings_load_biz",
+        "ep_post_server_api_error_smart_settings_load_codes",
+        "ep_post_server_api_error_smart_settings_load_ignore_class",
+        "ep_post_server_api_error_smart_settings_load_msg",
+        "ep_post_server_api_error_smart_settings_load_pages"
+      ],
+      "fingerprint": "88550ed66ecd935c3c1e9f4d0b7ce03436fa3c03b85bae2be3d18a03362ee0eb",
+      "gap_ids": [],
+      "id": "error_config",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "error_config_basic",
+          "endpoint_id": "ep_post_server_api_error_smart_settings_load_basic",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "error_config",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "basic"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "error_config_biz",
+          "endpoint_id": "ep_post_server_api_error_smart_settings_load_biz",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "error_config",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "biz"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "error_config_codes",
+          "endpoint_id": "ep_post_server_api_error_smart_settings_load_codes",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "error_config",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "codes"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "error_config_ignore_class",
+          "endpoint_id": "ep_post_server_api_error_smart_settings_load_ignore_class",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "error_config",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "ignore-class"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "error_config_msg",
+          "endpoint_id": "ep_post_server_api_error_smart_settings_load_msg",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "error_config",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "msg"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "error_config_pages",
+          "endpoint_id": "ep_post_server_api_error_smart_settings_load_pages",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "error_config",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "pages"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "错误分析采集与忽略规则配置",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_server_api_error_smart_errorandexception_detail"
       ],
       "fingerprint": "51e3dad8dbe6b4f4ba8cea9d7a0e83e12c56c886c24fa937828c2887317dd981",
@@ -589,6 +1562,115 @@
       ],
       "runtime_status": "ADVANCED_READ_ONLY",
       "title": "异常次数趋势",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_nalarm_api_api_event_getwarnandcriticalcounts",
+        "ep_post_nalarm_api_event_trace_resolvechartstate",
+        "ep_post_nalarm_api_query_event_chartofdatasource",
+        "ep_post_nalarm_api_query_event_chartofstatus",
+        "ep_post_nalarm_api_query_event_count",
+        "ep_post_nalarm_api_query_event_pagelist"
+      ],
+      "fingerprint": "1274fe70d575be515a85032d82a436f299bd9c84359bb1890f549131c8348d2f",
+      "gap_ids": [],
+      "id": "event_center",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "event_center_by_source",
+          "endpoint_id": "ep_post_nalarm_api_query_event_chartofdatasource",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "event_center",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "by-source"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "event_center_by_status",
+          "endpoint_id": "ep_post_nalarm_api_query_event_chartofstatus",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "event_center",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "by-status"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "event_center_count",
+          "endpoint_id": "ep_post_nalarm_api_query_event_count",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "event_center",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "count"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "event_center_events",
+          "endpoint_id": "ep_post_nalarm_api_query_event_pagelist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "event_center",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "events"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "event_center_resolve_chart",
+          "endpoint_id": "ep_post_nalarm_api_event_trace_resolvechartstate",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "event_center",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "resolve-chart"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "event_center_warn_critical",
+          "endpoint_id": "ep_post_nalarm_api_api_event_getwarnandcriticalcounts",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "event_center",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "warn-critical"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "全局告警事件中心分页、统计与收敛态势",
       "verification": "VERIFIED",
       "workflow_ids": []
     },
@@ -805,6 +1887,278 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_sys_api__remote_host_chart_cpuusage",
+        "ep_post_sys_api__remote_host_chart_diskiops",
+        "ep_post_sys_api__remote_host_chart_diskioutil",
+        "ep_post_sys_api__remote_host_chart_diskrwtime",
+        "ep_post_sys_api__remote_host_chart_diskthroughput",
+        "ep_post_sys_api__remote_host_chart_diskusage",
+        "ep_post_sys_api__remote_host_chart_load1percore",
+        "ep_post_sys_api__remote_host_chart_majorpagefault",
+        "ep_post_sys_api__remote_host_chart_memory",
+        "ep_post_sys_api__remote_host_chart_network",
+        "ep_post_sys_api_host_linux_druid_cpuusage",
+        "ep_post_sys_api_host_linux_druid_cpuusagedetail",
+        "ep_post_sys_api_host_linux_druid_diskthroughput",
+        "ep_post_sys_api_host_linux_druid_diskusage",
+        "ep_post_sys_api_host_linux_druid_forks",
+        "ep_post_sys_api_host_linux_druid_memory",
+        "ep_post_sys_api_host_linux_druid_memorydistribution",
+        "ep_post_sys_api_host_linux_druid_network"
+      ],
+      "fingerprint": "70ba830c845aaee36d5b03fe2df82cdbe549ba3026bbc3a0f72cbbb1fe458e8a",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "host_chart",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_cpu",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_cpuusage",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_cpu_detail",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_cpuusagedetail",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_disk_throughput",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_diskthroughput",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_disk_usage",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_diskusage",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_forks",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_forks",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_memory",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_memory",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_memory_dist",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_memorydistribution",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_druid_network",
+          "endpoint_id": "ep_post_sys_api_host_linux_druid_network",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_cpu",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_cpuusage",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_disk_io_util",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_diskioutil",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_disk_iops",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_diskiops",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_disk_rw_time",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_diskrwtime",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_disk_throughput",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_diskthroughput",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_disk_usage",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_diskusage",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_load",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_load1percore",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_memory",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_memory",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_network",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_network",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_chart_remote_page_fault",
+          "endpoint_id": "ep_post_sys_api__remote_host_chart_majorpagefault",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "宿主机 Linux Druid 与远程多维监控图",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_sys_api_host_linux_gethostlogpathlist",
+        "ep_post_sys_api_host_linux_getlinuxdevice",
+        "ep_post_sys_api_overview_getup",
+        "ep_post_sys_api_overview_queryhostinfo"
+      ],
+      "fingerprint": "ab4c2cc87b1191a028dae05c0ddeb7b5679b3d7c5ba9c3172ab5f6d784627ea6",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "host_info",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "host_info_devices",
+          "endpoint_id": "ep_post_sys_api_host_linux_getlinuxdevice",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_info",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_info_info",
+          "endpoint_id": "ep_post_sys_api_overview_queryhostinfo",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_info",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_info_log-paths",
+          "endpoint_id": "ep_post_sys_api_host_linux_gethostlogpathlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_info",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "host_info_up",
+          "endpoint_id": "ep_post_sys_api_overview_getup",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "host_info",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "宿主机详情、设备、存活与日志路径",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_server_api_config_deploy_processinstances",
         "ep_post_sys_api_host_process_getprocesspage"
       ],
@@ -842,6 +2196,69 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_server_api_graph_instance_receive",
+        "ep_post_sys_api_host_linux_gethostbyipenv"
+      ],
+      "fingerprint": "bbbf8ea273cab86c214dc91490e36afbc9a2049d1285ddc763074d57a943669d",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "instance_meta",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "instance_meta_by-ip",
+          "endpoint_id": "ep_post_sys_api_host_linux_gethostbyipenv",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "instance_meta",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "instance_meta_meta",
+          "endpoint_id": "ep_post_server_api_graph_instance_receive",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "instance_meta",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "实例元数据与 IP/环境宿主机映射",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "fingerprint": "f26732eae691660f8f8d9463c80b8615c3d1e6f45bf7bce8dd18e7c11141a726",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "instance_metrics",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "instance_metrics_default",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "instance_metrics",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "应用实例运行指标与宿主机身份列表",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_server_api_webaction_list_interfacelist"
       ],
       "fingerprint": "a7ec2dc9544759c2bbecc36750359467cc519dae1159bee18911ca3c82fea7f9",
@@ -861,6 +2278,53 @@
       ],
       "runtime_status": "ADVANCED_READ_ONLY",
       "title": "服务接口清单",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_server_api_graph_query_diagram",
+        "ep_post_server_api_instance_jvm_threadpool_getnames"
+      ],
+      "fingerprint": "6c22e7b43339bafd33988b3c1d5f29a18a9b7a237b200f116b44f83ee53ce009",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "jvm_thread_pools",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "jvm_thread_pools_cpu-state",
+          "endpoint_id": "ep_post_server_api_graph_query_diagram",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "jvm_thread_pools",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "jvm_thread_pools_pools",
+          "endpoint_id": "ep_post_server_api_instance_jvm_threadpool_getnames",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "jvm_thread_pools",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "jvm_thread_pools_thread-state",
+          "endpoint_id": "ep_post_server_api_graph_query_diagram",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "jvm_thread_pools",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "JVM 线程池清单及线程/CPU 状态图",
       "verification": "VERIFIED",
       "workflow_ids": []
     },
@@ -1230,6 +2694,138 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_server_api_component_chart_resptime_throughput",
+        "ep_post_server_api_graph_component_querynosqlgraph",
+        "ep_post_server_api_nosql_actionname_list",
+        "ep_post_server_api_nosql_analysis",
+        "ep_post_server_api_nosql_applicationname_list",
+        "ep_post_server_api_nosql_componentname_list",
+        "ep_post_server_api_nosql_overview",
+        "ep_post_server_api_nosql_trace"
+      ],
+      "fingerprint": "45e0e19cae4fc0dcbe43ec68578927550c2517479d411b3fe4d2e8703ab631d2",
+      "gap_ids": [
+        "gap_database_nosql_mq_metrics"
+      ],
+      "id": "nosql_deep",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "nosql_deep_actions",
+          "endpoint_id": "ep_post_server_api_nosql_actionname_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "nosql_deep_analysis",
+          "endpoint_id": "ep_post_server_api_nosql_analysis",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "nosql_deep_apps",
+          "endpoint_id": "ep_post_server_api_nosql_applicationname_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "nosql_deep_chart",
+          "endpoint_id": "ep_post_server_api_component_chart_resptime_throughput",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "nosql_deep_components",
+          "endpoint_id": "ep_post_server_api_nosql_componentname_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "nosql_deep_graph",
+          "endpoint_id": "ep_post_server_api_graph_component_querynosqlgraph",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "nosql_deep_overview",
+          "endpoint_id": "ep_post_server_api_nosql_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "nosql_deep_traces",
+          "endpoint_id": "ep_post_server_api_nosql_trace",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "nosql_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "NoSQL 组件列表、概览、分析、拓扑与趋势",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_nalarm_api_problem_detail_problemid_by_problemid"
+      ],
+      "fingerprint": "b0cd58bd7068f81b7d02ad0e3a7999fc78d4a68ccb663efffa56bbb400d4396b",
+      "gap_ids": [],
+      "id": "problem_detail",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "problem_detail_default",
+          "endpoint_id": "ep_post_nalarm_api_problem_detail_problemid_by_problemid",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "problem_detail",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "default"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "全局平台 Problem 详情",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_post_sys_api_host_linux_druid_processcpu",
         "ep_post_sys_api_host_linux_druid_processdiskio",
         "ep_post_sys_api_host_linux_druid_processmajorpagefault",
@@ -1339,6 +2935,87 @@
       ],
       "runtime_status": "ADVANCED_READ_ONLY",
       "title": "Linux 进程图表",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_post_sys_api__remote_process_chart_cpuusage",
+        "ep_post_sys_api__remote_process_chart_diskio",
+        "ep_post_sys_api__remote_process_chart_majorpagefault",
+        "ep_post_sys_api__remote_process_chart_memory",
+        "ep_post_sys_api__remote_process_chart_openfile",
+        "ep_post_sys_api__remote_process_chart_swap"
+      ],
+      "fingerprint": "42931fa4bd430a9cc67e75f308aa88eba2336aff47d490c5cda3f04e5a64e8c1",
+      "gap_ids": [
+        "gap_host_process_agent_depth"
+      ],
+      "id": "process_remote_chart",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "process_remote_chart_cpu",
+          "endpoint_id": "ep_post_sys_api__remote_process_chart_cpuusage",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_remote_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_remote_chart_disk_io",
+          "endpoint_id": "ep_post_sys_api__remote_process_chart_diskio",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_remote_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_remote_chart_memory",
+          "endpoint_id": "ep_post_sys_api__remote_process_chart_memory",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_remote_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_remote_chart_openfile",
+          "endpoint_id": "ep_post_sys_api__remote_process_chart_openfile",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_remote_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_remote_chart_page_fault",
+          "endpoint_id": "ep_post_sys_api__remote_process_chart_majorpagefault",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_remote_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "process_remote_chart_swap",
+          "endpoint_id": "ep_post_sys_api__remote_process_chart_swap",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "process_remote_chart",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "应用关联进程远程 OS 指标图",
       "verification": "VERIFIED",
       "workflow_ids": []
     },
@@ -1869,7 +3546,8 @@
               "heap",
               "gc",
               "threads",
-              "session"
+              "session",
+              "thread_pool"
             ]
           },
           "verification": "EXISTING_PROTOCOL_EVIDENCE"
@@ -2042,6 +3720,137 @@
     },
     {
       "endpoint_ids": [
+        "ep_post_server_api_action_affectusers",
+        "ep_post_server_api_error_smart_errorapmdata_list",
+        "ep_post_server_api_error_smart_errordecompose_chart",
+        "ep_post_server_api_error_smart_erroruserdata_list",
+        "ep_post_server_api_error_smart_exceptiondecompose_chart",
+        "ep_post_server_api_error_smart_exceptionstatistics_list",
+        "ep_post_server_api_graph_query_diagram",
+        "ep_post_server_api_graph_query_overview"
+      ],
+      "fingerprint": "ea89870d717eddcc03dd16e0936e536b072749e1cd99f8930913e355f39c55bc",
+      "gap_ids": [],
+      "id": "request_deep",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "request_deep_affect-users",
+          "endpoint_id": "ep_post_server_api_action_affectusers",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_breakdown-table",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_breakdown-trend",
+          "endpoint_id": "ep_post_server_api_graph_query_diagram",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_components",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_error-apm-data",
+          "endpoint_id": "ep_post_server_api_error_smart_errorapmdata_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_error-decompose",
+          "endpoint_id": "ep_post_server_api_error_smart_errordecompose_chart",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_error-user-data",
+          "endpoint_id": "ep_post_server_api_error_smart_erroruserdata_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_exception-decompose",
+          "endpoint_id": "ep_post_server_api_error_smart_exceptiondecompose_chart",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_exception-stats",
+          "endpoint_id": "ep_post_server_api_error_smart_exceptionstatistics_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_hosts",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "request_deep_instances",
+          "endpoint_id": "ep_post_server_api_graph_query_overview",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "request_deep",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "请求耗时分解、受影响用户与错误多维分析",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
         "ep_get_server_api_action_alias_12489",
         "ep_get_server_api_action_alias_13354",
         "ep_get_server_api_action_alias_13458",
@@ -2114,6 +3923,230 @@
       ]
     },
     {
+      "endpoint_ids": [
+        "ep_get_server_api_web_config_profile",
+        "ep_post_server_api_application_app_list_score",
+        "ep_post_server_api_application_business_list",
+        "ep_post_server_api_application_business_systemconflist"
+      ],
+      "fingerprint": "648e0adcbeae4a73c3cac7185aa90f0ef11b667c8cd0c2f0d73700f69421351c",
+      "gap_ids": [],
+      "id": "system_catalog",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "system_catalog_app_scores",
+          "endpoint_id": "ep_post_server_api_application_app_list_score",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "system_catalog",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "app-scores"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "system_catalog_biz_conf",
+          "endpoint_id": "ep_post_server_api_application_business_systemconflist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "system_catalog",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "biz-conf"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "system_catalog_biz_list",
+          "endpoint_id": "ep_post_server_api_application_business_list",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "system_catalog",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "biz-list"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "system_catalog_web_profile",
+          "endpoint_id": "ep_get_server_api_web_config_profile",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "system_catalog",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "variants": {
+            "mode": [
+              "web-profile"
+            ]
+          },
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "业务系统配置列表、应用评分与 Web Profile",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
+      "endpoint_ids": [
+        "ep_get_server_api_topo_line_application_chart_down_response",
+        "ep_get_server_api_topo_line_application_chart_up_response",
+        "ep_get_server_api_topo_line_application_chart_up_response_throught_error_error",
+        "ep_get_server_api_topo_line_application_chart_up_response_throught_error_response",
+        "ep_get_server_api_topo_line_application_chart_up_response_throught_error_throught",
+        "ep_get_server_api_topo_line_external_chart_down_response",
+        "ep_get_server_api_topo_line_external_chart_up_response",
+        "ep_post_server_api_topo_line_application_chart_up_response_throught_error",
+        "ep_post_server_api_topo_line_application_downlist",
+        "ep_post_server_api_topo_line_application_uplist",
+        "ep_post_server_api_topo_line_external_downlist",
+        "ep_post_server_api_topo_line_external_uplist"
+      ],
+      "fingerprint": "bf8c5a68fe0556f834610c043214935a288e70da07c35dcab31f98f30008d895",
+      "gap_ids": [
+        "gap_cross_system_boundary"
+      ],
+      "id": "topo_line",
+      "runtime_promotions": [
+        {
+          "access": "READ",
+          "capability": "topo_line_down-chart",
+          "endpoint_id": "ep_get_server_api_topo_line_application_chart_down_response",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_down-list",
+          "endpoint_id": "ep_post_server_api_topo_line_application_downlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_edge-error",
+          "endpoint_id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_error",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_edge-overview",
+          "endpoint_id": "ep_post_server_api_topo_line_application_chart_up_response_throught_error",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_edge-response",
+          "endpoint_id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_response",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_edge-throughput",
+          "endpoint_id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_throught",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_ext-down-chart",
+          "endpoint_id": "ep_get_server_api_topo_line_external_chart_down_response",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_ext-down-list",
+          "endpoint_id": "ep_post_server_api_topo_line_external_downlist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_ext-up-chart",
+          "endpoint_id": "ep_get_server_api_topo_line_external_chart_up_response",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_ext-up-list",
+          "endpoint_id": "ep_post_server_api_topo_line_external_uplist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_up-chart",
+          "endpoint_id": "ep_get_server_api_topo_line_application_chart_up_response",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        },
+        {
+          "access": "READ",
+          "capability": "topo_line_up-list",
+          "endpoint_id": "ep_post_server_api_topo_line_application_uplist",
+          "lineage": "SCOPED",
+          "promotion_status": "PORTED_ADVANCED_READ_ONLY",
+          "protocol_capability": "topo_line",
+          "runtime_status": "ADVANCED_READ_ONLY",
+          "verification": "EXISTING_PROTOCOL_EVIDENCE"
+        }
+      ],
+      "runtime_status": "ADVANCED_READ_ONLY",
+      "title": "跨系统与外调拓扑边上下游明细与趋势",
+      "verification": "VERIFIED",
+      "workflow_ids": []
+    },
+    {
       "endpoint_ids": [],
       "fingerprint": "33ba83209dfd2f80b7bd3802e0ced4de14bd304c68bb9a153a3fce200a3de0ed",
       "gap_ids": [],
@@ -2130,22 +4163,22 @@
   "distributions": {
     "capability_verification": {
       "PARTIALLY_VERIFIED": 7,
-      "VERIFIED": 71
+      "VERIFIED": 93
     },
     "endpoint_access": {
-      "READ": 338,
+      "READ": 395,
       "WRITE": 83
     },
     "endpoint_role": {
       "BACKGROUND": 4,
-      "CORE": 310,
+      "CORE": 367,
       "SUPPORTING": 56,
       "UNKNOWN": 51
     },
     "endpoint_verification": {
-      "DOCUMENTED_ONLY": 187,
-      "PARTIALLY_VERIFIED": 13,
-      "VERIFIED": 221
+      "DOCUMENTED_ONLY": 180,
+      "PARTIALLY_VERIFIED": 12,
+      "VERIFIED": 286
     },
     "gap_status": {
       "CLOSED": 2,
@@ -2153,7 +4186,7 @@
       "SPLIT": 1
     },
     "runtime_status": {
-      "ADVANCED_READ_ONLY": 77,
+      "ADVANCED_READ_ONLY": 210,
       "CORE_LIVE_VALIDATED": 1,
       "REJECTED": 1,
       "RESEARCH_ONLY": 2
@@ -2582,6 +4615,91 @@
     },
     {
       "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "0efbd85fb45909a215258bc3febdb8c08544b4b47bebe922c46e5ef4422f16ca",
+      "gap_ids": [],
+      "id": "ep_get_server_api_topo_line_application_chart_down_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/down-response",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "fca56cbddacd4fa25de84dd28c4589cbb2fc83120fcb82647820acbf5e9341f7",
+      "gap_ids": [],
+      "id": "ep_get_server_api_topo_line_application_chart_up_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "c22d0003bbb697455381daaefd40bc1b5c33d8e8dba32498bdb7d4d431413945",
+      "gap_ids": [],
+      "id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_error",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error/error",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "5df3d1b6df024fa15abd39c5b4659cf82315e95afb09723ba51f475a1d86ee49",
+      "gap_ids": [],
+      "id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_response",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error/response",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "092a1daf3892fed8cc3857241143af70643b7fcb4b799f144d83e5a203212f9a",
+      "gap_ids": [],
+      "id": "ep_get_server_api_topo_line_application_chart_up_response_throught_error_throught",
+      "method": "GET",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error/throught",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
       "capability_ids": [],
       "fingerprint": "c7284a535c75177bb21a312cbba9849a9ade87f01826d23e8b9afabb424944ec",
       "gap_ids": [],
@@ -2597,7 +4715,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "topo_line"
+      ],
       "fingerprint": "14ec6c1537caba62d730f40793fbe269e696a0d352ab0b81cb5b150b03160cd3",
       "gap_ids": [],
       "id": "ep_get_server_api_topo_line_external_chart_down_response",
@@ -2612,7 +4732,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "topo_line"
+      ],
       "fingerprint": "8ff81e34d9c6f5cc22d9b9f2cf35a065b28c77e4c578839346aabd486e99f7bf",
       "gap_ids": [],
       "id": "ep_get_server_api_topo_line_external_chart_up_response",
@@ -2627,8 +4749,10 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "3067ba62ad84e94749ceac1a82a8b879ac0e46995b09421bde8ec4033bee9b05",
+      "capability_ids": [
+        "system_catalog"
+      ],
+      "fingerprint": "8b973dc872ab87453de965fe01b588d6945198b8a5f65d528bb5c33e55531148",
       "gap_ids": [],
       "id": "ep_get_server_api_web_config_profile",
       "method": "GET",
@@ -2638,7 +4762,7 @@
       "variant_ids": [
         "variant_default"
       ],
-      "verification": "PARTIALLY_VERIFIED"
+      "verification": "VERIFIED"
     },
     {
       "access": "READ",
@@ -2867,7 +4991,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "event_center"
+      ],
       "fingerprint": "7b1bfd28987821c901c23aea2fadfdf2ee6a383e6671e2ccb6c50607ad83aefc",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_api_event_getwarnandcriticalcounts",
@@ -2956,6 +5082,23 @@
       "verification": "DOCUMENTED_ONLY"
     },
     {
+      "access": "READ",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "3e2e933808eeddc39a500e215ecb1e580a6d08c5678c8f2620070144cd88ae54",
+      "gap_ids": [],
+      "id": "ep_post_nalarm_api_config_setting_defaultlist",
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/defaultList",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
       "access": "WRITE",
       "capability_ids": [
         "manage_alarm_rules"
@@ -3009,6 +5152,7 @@
     {
       "access": "READ",
       "capability_ids": [
+        "anomaly_policies",
         "manage_anomaly_detection_policy"
       ],
       "fingerprint": "47130286726779b7ef553f77537e7f129ccaa6cfa6b650c0b446a3c42851362e",
@@ -3026,6 +5170,7 @@
     {
       "access": "READ",
       "capability_ids": [
+        "anomaly_policies",
         "manage_anomaly_detection_policy"
       ],
       "fingerprint": "a3ff39a91cf239fde325dee9a0d2547305b02fdb3d618f414ade8a74b26fc278",
@@ -3042,7 +5187,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "anomaly_policies"
+      ],
       "fingerprint": "8f7a99d68a00135b10d0d5daa7cffc5c5f5cd31390175f07310961145358790a",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_300",
@@ -3057,7 +5204,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "anomaly_policies"
+      ],
       "fingerprint": "386e42fc38c9d7042305a91231bad42ba544119fc6d0135b8a6fabae996b5368",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_400",
@@ -3072,7 +5221,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "anomaly_policies"
+      ],
       "fingerprint": "09d3226f28962db3a6f34a18c653d05e7a1a926f5c926ba6b288b6a3bb422d9d",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_500",
@@ -3138,7 +5289,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "anomaly_policies"
+      ],
       "fingerprint": "e1ed036160b0b39a01437a15192c4812d851a49bbe7bde485822dee9aa5e26c5",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_config_setting_problem_getresettime",
@@ -3320,7 +5473,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "event_center"
+      ],
       "fingerprint": "4f2cde911db2f859579fff0cccd8a8bfc3e766771e2a72d01500fbcd190342de",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_event_trace_resolvechartstate",
@@ -3401,6 +5556,23 @@
     {
       "access": "READ",
       "capability_ids": [
+        "problem_detail"
+      ],
+      "fingerprint": "87c54266d864b24b19222861cecc6d8546164f1d0c518577b0e557dc1b3cb747",
+      "gap_ids": [],
+      "id": "ep_post_nalarm_api_problem_detail_problemid_by_problemid",
+      "method": "POST",
+      "path": "/nalarm-api/problem/detail/problemId/{problemId}",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
         "global_problems"
       ],
       "fingerprint": "a2763001f4348c0139a1512acd0d1115a40b48058d753e4ff538f76e287abd60",
@@ -3417,7 +5589,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "event_center"
+      ],
       "fingerprint": "d4f24b82c65716a18ac3b0f6abba16afed788b5517d2a7c557ca4bba518caa52",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_query_event_chartofdatasource",
@@ -3432,7 +5606,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "event_center"
+      ],
       "fingerprint": "0320390f1287c0c0d24ec4264c2dd75a469bd8a04ef5974711339207d5361529",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_query_event_chartofstatus",
@@ -3447,7 +5623,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "event_center"
+      ],
       "fingerprint": "e90d89c59f2973902fe26ea767855b2a600512d8d33007f96ed04bbb18b84c0f",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_query_event_count",
@@ -3462,7 +5640,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "event_center"
+      ],
       "fingerprint": "7fb46fdef4f5817b58fe1d7db8215edfc0d517cfc2cdb85855d3b03db5a5f874",
       "gap_ids": [],
       "id": "ep_post_nalarm_api_query_event_pagelist",
@@ -3631,8 +5811,10 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "c012ad7e9a10690bd0c3a6f0514972b9bda441600dcde4e00fb0ef0ea5bab851",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "7ea5c841bc565b27539cd7e441990c74cbffd11222aaa857f20abecd8bc4151a",
       "gap_ids": [],
       "id": "ep_post_platform_api_config_event_policy_pagelist",
       "method": "POST",
@@ -3642,7 +5824,7 @@
       "variant_ids": [
         "variant_documented_default"
       ],
-      "verification": "DOCUMENTED_ONLY"
+      "verification": "VERIFIED"
     },
     {
       "access": "WRITE",
@@ -3658,6 +5840,23 @@
         "variant_documented_default"
       ],
       "verification": "DOCUMENTED_ONLY"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "1f2d303aa3ad088e2cd05d6a9c98a63a3751267de6f3c6746a6b8ebb3c64e88a",
+      "gap_ids": [],
+      "id": "ep_post_platform_api_config_event_policy_searchinitview",
+      "method": "POST",
+      "path": "/platform-api/config/event/policy/searchInitView",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
     },
     {
       "access": "WRITE",
@@ -3886,8 +6085,10 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "e49f729f4b10e946823852b4b87ec0e43dbad09fe926981b3f5cfd988390b523",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "297c514eb4fe38d73e261a57c6d9be1ede01bf5b26cc8f6a5e37e08b4fbf84b1",
       "gap_ids": [],
       "id": "ep_post_platform_api_config_notification_tmpl_initview",
       "method": "POST",
@@ -3897,12 +6098,14 @@
       "variant_ids": [
         "variant_documented_default"
       ],
-      "verification": "DOCUMENTED_ONLY"
+      "verification": "VERIFIED"
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "a3066d3d497801d79c6ca6c51e83390774ee924fce231c5cc8b35836d0403d88",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "63c8c3aab789dcc2c2ed542d900c32353b83be646bfb2083d0c2825df795521f",
       "gap_ids": [],
       "id": "ep_post_platform_api_config_notification_tmpl_pagelist",
       "method": "POST",
@@ -3912,7 +6115,7 @@
       "variant_ids": [
         "variant_documented_default"
       ],
-      "verification": "DOCUMENTED_ONLY"
+      "verification": "VERIFIED"
     },
     {
       "access": "WRITE",
@@ -4156,13 +6359,100 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "anomaly_policies"
+      ],
       "fingerprint": "0b2e69f8646271f4190aacfabdc2435c00660415ccbae09e7771866f10eb453e",
       "gap_ids": [],
       "id": "ep_post_platform_api_platform_baseline_defaultbaseline",
       "method": "POST",
       "path": "/platform-api/platform/baseline/defaultBaseline",
       "role": "UNKNOWN",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "4c1c6be41afac87f204e363d05944729baad2f0dcfd57851c6393b0508cdedda",
+      "gap_ids": [],
+      "id": "ep_post_platform_api_platform_push_list",
+      "method": "POST",
+      "path": "/platform-api/platform/push/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "e08872bccd5f83e61e595c5cd228c78889c0266a7218198e508673db7160b295",
+      "gap_ids": [],
+      "id": "ep_post_platform_api_platform_push_platforms",
+      "method": "POST",
+      "path": "/platform-api/platform/push/platforms",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "af158593abdaaf48b2374834e09716e1c8cd17132edc53c260f05c3f6b4a158b",
+      "gap_ids": [],
+      "id": "ep_post_platform_api_platform_push_pushes",
+      "method": "POST",
+      "path": "/platform-api/platform/push/pushes",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "c5ce6c9e0a486090cc7950e6b5d50f58966ea5e275c0e2a1b11c6ec1659571e7",
+      "gap_ids": [],
+      "id": "ep_post_platform_api_platform_recipient_getpagegrouplist",
+      "method": "POST",
+      "path": "/platform-api/platform/recipient/getPageGroupList",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "alarm_delivery"
+      ],
+      "fingerprint": "2a9774ed841f489b0619332dcb678c3bd6fe4a4902cc98865327c1fbdf3c0b0c",
+      "gap_ids": [],
+      "id": "ep_post_platform_api_platform_recipient_getpagerecipientlist",
+      "method": "POST",
+      "path": "/platform-api/platform/recipient/getPageRecipientList",
+      "role": "CORE",
       "variant_count": 1,
       "variant_ids": [
         "variant_default"
@@ -4246,7 +6536,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "alarm_delivery"
+      ],
       "fingerprint": "4381f1d3a103f00a7aff4983bceca8d682aa05df1d0c4feb87fe5fe9bb6be936",
       "gap_ids": [],
       "id": "ep_post_platform_api_platform_worktime_getlist",
@@ -4276,7 +6568,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "request_deep"
+      ],
       "fingerprint": "96cbc2ea9480752b988bff4590b1620a910873289010473690ec3ad469955df0",
       "gap_ids": [],
       "id": "ep_post_server_api_action_affectusers",
@@ -4366,8 +6660,10 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "d77ac3b7f98143d83b40666015ce6a6d71bc8a7ede2eeb7296f380739259c52f",
+      "capability_ids": [
+        "edge_traces"
+      ],
+      "fingerprint": "97ecab927f15f73609a96aafc726c5c44ec910d5d6ffa1ede593b7962ac437c0",
       "gap_ids": [],
       "id": "ep_post_server_api_action_trace",
       "method": "POST",
@@ -4377,7 +6673,7 @@
       "variant_ids": [
         "variant_documented_default"
       ],
-      "verification": "DOCUMENTED_ONLY"
+      "verification": "VERIFIED"
     },
     {
       "access": "READ",
@@ -4560,7 +6856,8 @@
     {
       "access": "READ",
       "capability_ids": [
-        "read_application_overview"
+        "read_application_overview",
+        "system_catalog"
       ],
       "fingerprint": "a264e6b4ed8ef976266b17e787d66dbe7bcf405ff81639c82e039e63bcf1a7f8",
       "gap_ids": [],
@@ -4607,7 +6904,8 @@
     {
       "access": "READ",
       "capability_ids": [
-        "list_business_systems"
+        "list_business_systems",
+        "system_catalog"
       ],
       "fingerprint": "9e9908fb28af4e5087ac9001906af5de0385050fce737024422b218392be1938",
       "gap_ids": [],
@@ -4655,7 +6953,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "system_catalog"
+      ],
       "fingerprint": "1b3558feadb7b586e2cc5709efa9eddd9ad6602d612f495250403fef6d6761b6",
       "gap_ids": [],
       "id": "ep_post_server_api_application_business_systemconflist",
@@ -4910,6 +7210,23 @@
     },
     {
       "access": "READ",
+      "capability_ids": [
+        "db_deep"
+      ],
+      "fingerprint": "b256ac32a307f8162c635731937a860254391b295007adea11918a23ba64b8c6",
+      "gap_ids": [],
+      "id": "ep_post_server_api_component_chart_errorrate_errorcount_count",
+      "method": "POST",
+      "path": "/server-api/component/chart/errorRate-errorCount-count",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
       "capability_ids": [],
       "fingerprint": "b4987049a755b28efc5ff621565aac7548e5daf99b624f312c0306db442edab8",
       "gap_ids": [],
@@ -4961,6 +7278,40 @@
       "id": "ep_post_server_api_component_chart_resptime",
       "method": "POST",
       "path": "/server-api/component/chart/respTime",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "nosql_deep"
+      ],
+      "fingerprint": "c8213eef4393f8b17198de0e112170b705b0739e2e65292700d7e1ee2d2da4b9",
+      "gap_ids": [],
+      "id": "ep_post_server_api_component_chart_resptime_throughput",
+      "method": "POST",
+      "path": "/server-api/component/chart/respTime-throughput",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "db_deep"
+      ],
+      "fingerprint": "e00552b909c76e7592bac324267c5de3c605b133a3ff56925f4335bb78e99876",
+      "gap_ids": [],
+      "id": "ep_post_server_api_component_chart_resptime_throughput_database",
+      "method": "POST",
+      "path": "/server-api/component/chart/respTime-throughput-database",
       "role": "CORE",
       "variant_count": 1,
       "variant_ids": [
@@ -5208,7 +7559,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "3324ec701eed016e992e7e0bebc4be6b64f666025e82786a91ac31825e862e2d",
       "gap_ids": [],
       "id": "ep_post_server_api_config_dataitem_loaditemstatus",
@@ -5223,7 +7576,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "3f5049586b438dacac255897d81d8eac5f895e23cc8cf5d55e885b7b915f230f",
       "gap_ids": [],
       "id": "ep_post_server_api_config_dataitem_pagelist",
@@ -5238,7 +7593,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "59cbdefa0c1248ae2f00630ffd5ab04009aa582ad8ee2c17ebfe474ab5774e55",
       "gap_ids": [],
       "id": "ep_post_server_api_config_dataitem_pagelistforerror",
@@ -5268,7 +7625,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "d0e4d3678eb5d90177b0f758ed3dca162a9c91da53dd15948de09e1bfa31623d",
       "gap_ids": [],
       "id": "ep_post_server_api_config_dataitem_sourcefrom_pagelist",
@@ -5383,7 +7742,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "collection_settings"
+      ],
       "fingerprint": "8e13035b49b460479d0cf52b5db3a8add8ab859bdb86eaaea40fd4772f63ebbb",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_applicationsetting_actionnaminglist",
@@ -5398,7 +7759,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "collection_settings"
+      ],
       "fingerprint": "1e72191d29a42d141387f04287354852cf0adacb48cb4a76575b15e44ed3135d",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_applicationsetting_customindicatorslist",
@@ -5413,7 +7776,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "e13f3917b91ccb18c5e4dce1705337ffaf4b5f8258508ef4589fc51eabef250f",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_applicationsetting_dataitemlist",
@@ -5443,7 +7808,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "327259553e5a1b4a13e723146ca1bdfd4c8be5d26c13f2ff70a5dd38d3f6c35e",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_applicationsetting_findoffdataitembyapplicationid",
@@ -5458,7 +7825,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "e1f49bc7ef89f0c199766fb9ec0c9c9729eda7e17b351f921ea03c2106933449",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_applicationsetting_findoffdataitembybizsystemid",
@@ -5473,7 +7842,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "e26b67b0d538a7761dc6d5a4da4811c1bd6a101a678d99cecac3fadb13ea3a28",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_applicationsetting_findondataitembyapplicationid",
@@ -5488,7 +7859,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "data_items"
+      ],
       "fingerprint": "1f63f17f97461837a9102cd9254731c2ef06c9df18f4667242021b74db70a8f4",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_applicationsetting_findondataitembybizsystemid",
@@ -5654,7 +8027,8 @@
     {
       "access": "READ",
       "capability_ids": [
-        "app_settings"
+        "app_settings",
+        "collection_settings"
       ],
       "fingerprint": "17f2451640e75d23a9fa6c1e35a2547773248d1e3ff9e396b64ad6ed1a651c06",
       "gap_ids": [],
@@ -5670,7 +8044,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "collection_settings"
+      ],
       "fingerprint": "d359b5a29ff055b46dfc34c629a4a85048e209ef93b2038e331fa32bb5829dca",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_queryapplicationsnapshotsetting",
@@ -5702,7 +8078,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "collection_settings"
+      ],
       "fingerprint": "4adb7e83df6e38d2aedd89bdfc7d92ccb33058ab281e9fe9819ba636d28420d1",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_querybizsystemlogbacksetting",
@@ -5733,6 +8111,7 @@
     {
       "access": "READ",
       "capability_ids": [
+        "collection_settings",
         "manage_business_settings"
       ],
       "fingerprint": "9bed1f7d0db7726d75a1f35900918588acaaf94758969f72e9f42e6b7cc14bf9",
@@ -5749,7 +8128,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "collection_settings"
+      ],
       "fingerprint": "6188c295cf4948d2262ae87d784741bb91f0966ddc404a24c035e60969a62250",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_querygloballogbacksetting",
@@ -5765,6 +8146,7 @@
     {
       "access": "READ",
       "capability_ids": [
+        "collection_settings",
         "manage_business_settings"
       ],
       "fingerprint": "a241e2214f35b49c223dee9e7047a29a357852ae3b8d31e07afbe72791706857",
@@ -5781,7 +8163,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "collection_settings"
+      ],
       "fingerprint": "da5a5ce7a401d3a83879c62973aee0c9db206db52bfb4222845c198af60b8b18",
       "gap_ids": [],
       "id": "ep_post_server_api_data_business_queryinstancesetting",
@@ -5913,6 +8297,23 @@
     {
       "access": "READ",
       "capability_ids": [
+        "db_deep"
+      ],
+      "fingerprint": "e54f99162c1211b6ee0255f0d99e715d58bedd522591d2af1b05858f6dba2d6d",
+      "gap_ids": [],
+      "id": "ep_post_server_api_database_actionname_list",
+      "method": "POST",
+      "path": "/server-api/Database/actionName/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
         "db_sql_list"
       ],
       "fingerprint": "fd90ce459d441eb922a3d178ef923fda9226261a2c9a61a13989788b391557f8",
@@ -5930,6 +8331,23 @@
     {
       "access": "READ",
       "capability_ids": [
+        "db_deep"
+      ],
+      "fingerprint": "9ac3f1e6702b72f0b06bf19b83b1d59f5dadcaff6d76a53c075c52277709a9f3",
+      "gap_ids": [],
+      "id": "ep_post_server_api_database_applicationname_list",
+      "method": "POST",
+      "path": "/server-api/Database/applicationName/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
         "db_list"
       ],
       "fingerprint": "0e17895e6aeb01b0e55375272ce74c14f170292facfc2a6cf9ae7b74282e1232",
@@ -5937,6 +8355,40 @@
       "id": "ep_post_server_api_database_componentname_list",
       "method": "POST",
       "path": "/server-api/Database/componentName/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "db_deep"
+      ],
+      "fingerprint": "2f4f45c2e36eda04886b844aa22cb53315aa55a842998942c300def562ab7070",
+      "gap_ids": [],
+      "id": "ep_post_server_api_database_idc",
+      "method": "POST",
+      "path": "/server-api/Database/idc",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "db_deep"
+      ],
+      "fingerprint": "6655db3bea0d94544f89cb8f25a85ba9a6c26584cc498c154d1552122c46749a",
+      "gap_ids": [],
+      "id": "ep_post_server_api_database_info",
+      "method": "POST",
+      "path": "/server-api/Database/info",
       "role": "CORE",
       "variant_count": 1,
       "variant_ids": [
@@ -6061,7 +8513,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "request_deep"
+      ],
       "fingerprint": "197dbd197ee2592d68735e18dba1256cc8a2473b7398104153ef0741692b3ef7",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_errorapmdata_list",
@@ -6076,7 +8530,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "request_deep"
+      ],
       "fingerprint": "b59f838291118cb342ceeae51483b5b21b7fc0356fd152a0a6fac02a83ebdefd",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_errordecompose_chart",
@@ -6196,7 +8652,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "request_deep"
+      ],
       "fingerprint": "15daf3afcf94ea5857e03161b78eb915c568f09a2917b738a82d9e2fbc2dde6b",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_erroruserdata_list",
@@ -6226,7 +8684,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "request_deep"
+      ],
       "fingerprint": "71095e0ceac0d45f9e66ceebcc9471e51a918fcdcdfacbbacf5e027bb5d925a3",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_exceptiondecompose_chart",
@@ -6260,7 +8720,8 @@
     {
       "access": "READ",
       "capability_ids": [
-        "analyze_transaction_errors"
+        "analyze_transaction_errors",
+        "request_deep"
       ],
       "fingerprint": "9780c2140b7851af8eab3e59ef3ae0c14b7710633eec73e0d6cd8441ab74b079",
       "gap_ids": [],
@@ -6293,7 +8754,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "error_config"
+      ],
       "fingerprint": "632e59ccb398843e1414022c8411360bef8d11882b872970be9dd5ad5e3943dd",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_settings_load_basic",
@@ -6308,7 +8771,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "error_config"
+      ],
       "fingerprint": "df5f0dc69694f153c3c57136592fb92a81d6721dd5e8fd00f79e8e0f5bb085ce",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_settings_load_biz",
@@ -6323,7 +8788,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "error_config"
+      ],
       "fingerprint": "d451faf8634d436eedc078c3ca030bb652a5c4d0e8cccbf81f776d47e513fc2d",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_settings_load_codes",
@@ -6338,7 +8805,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "error_config"
+      ],
       "fingerprint": "57eaab1caad1f7c90ae7088ebd953921aa3896ae4c396e34ecf559e086df599d",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_settings_load_ignore_class",
@@ -6353,7 +8822,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "error_config"
+      ],
       "fingerprint": "937382e1f5da1d6b53499a08c82e833879f0767de4d87af11acbfd191d6e6478",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_settings_load_msg",
@@ -6368,7 +8839,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "error_config"
+      ],
       "fingerprint": "f5a28a8004a38a52a003a23339c54186c33cc603a00728a052b138fb0e5b896c",
       "gap_ids": [],
       "id": "ep_post_server_api_error_smart_settings_load_pages",
@@ -6479,8 +8952,10 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "dc699689bd1136b62bc6000d360ae0c14f77f520910263d6f999c697f67859c9",
+      "capability_ids": [
+        "db_deep"
+      ],
+      "fingerprint": "f5567c89f69d2a712c461c695ddd8655c645a989460bf0a2c022cad6a1120062",
       "gap_ids": [],
       "id": "ep_post_server_api_graph_component_querydatabasegraph",
       "method": "POST",
@@ -6490,11 +8965,13 @@
       "variant_ids": [
         "variant_documented_default"
       ],
-      "verification": "DOCUMENTED_ONLY"
+      "verification": "VERIFIED"
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "nosql_deep"
+      ],
       "fingerprint": "25d9c94712aaa9c04075301abb0f5b43e53550f2bded2d5d64880ece84c6cabe",
       "gap_ids": [],
       "id": "ep_post_server_api_graph_component_querynosqlgraph",
@@ -6567,7 +9044,9 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "instance_meta"
+      ],
       "fingerprint": "67594cd711160b6d476c0660d4325bf8bb4574b8b56a52b0f21068a347bf020d",
       "gap_ids": [],
       "id": "ep_post_server_api_graph_instance_receive",
@@ -6583,7 +9062,9 @@
     {
       "access": "READ",
       "capability_ids": [
-        "read_action_chart"
+        "jvm_thread_pools",
+        "read_action_chart",
+        "request_deep"
       ],
       "fingerprint": "fdd2e735ec37506061153ab7cc42f261660fcdfdf6deae3146012c27494d306d",
       "gap_ids": [],
@@ -6608,12 +9089,17 @@
     {
       "access": "READ",
       "capability_ids": [
+        "app_backtrace",
         "app_callees",
         "app_callers",
         "app_components",
         "app_problem_detail",
         "app_problems",
+        "app_service_flow",
+        "background_list",
+        "instance_metrics",
         "list_request_overview_candidates",
+        "request_deep",
         "search_trace_candidates"
       ],
       "fingerprint": "ee9c796e588472e7f4f83cb87b23bb046ff999660805ffa87ccbd862d14c3b10",
@@ -6673,8 +9159,10 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "7ed6f4001b914365f440b46c5252d8297c7175cc905c7e81615319d3bd3afa55",
+      "capability_ids": [
+        "background_list"
+      ],
+      "fingerprint": "537637c3ef4ecf564d7a28bed77e4482b8e7acde889da35c8af1e7b47e3c646f",
       "gap_ids": [],
       "id": "ep_post_server_api_graph_queryactiongraph",
       "method": "POST",
@@ -6684,7 +9172,7 @@
       "variant_ids": [
         "variant_documented_default"
       ],
-      "verification": "DOCUMENTED_ONLY"
+      "verification": "VERIFIED"
     },
     {
       "access": "READ",
@@ -6921,6 +9409,23 @@
     },
     {
       "access": "READ",
+      "capability_ids": [
+        "jvm_thread_pools"
+      ],
+      "fingerprint": "34b9fa0af831e1d0f63d20594e6c788b5c090d9b922bdc1c00f0261b3d9fbb7b",
+      "gap_ids": [],
+      "id": "ep_post_server_api_instance_jvm_threadpool_getnames",
+      "method": "POST",
+      "path": "/server-api/instance/jvm/threadPool/getNames",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
       "capability_ids": [],
       "fingerprint": "ae8981f8f376837ba256c190d6664d7c9c4598012ceab256aba2d1a31aa7325f",
       "gap_ids": [],
@@ -7035,7 +9540,59 @@
     {
       "access": "READ",
       "capability_ids": [
-        "list_component_operations"
+        "nosql_deep"
+      ],
+      "fingerprint": "f9c0d156433e59a1e64f6eaa791fb5f16082f44075db5bf525827f3345dfeea1",
+      "gap_ids": [],
+      "id": "ep_post_server_api_nosql_actionname_list",
+      "method": "POST",
+      "path": "/server-api/NoSQL/actionName/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "nosql_deep"
+      ],
+      "fingerprint": "531aa85a2ef83d77b5ce6572d446b8fb160151adebde7538aadd1e6e0d48dce1",
+      "gap_ids": [],
+      "id": "ep_post_server_api_nosql_analysis",
+      "method": "POST",
+      "path": "/server-api/NoSQL/analysis",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "nosql_deep"
+      ],
+      "fingerprint": "283d8e31ffcafb370064a80ff3017a5156d6c1d0d9f34cb0d42abc040fe2bd0c",
+      "gap_ids": [],
+      "id": "ep_post_server_api_nosql_applicationname_list",
+      "method": "POST",
+      "path": "/server-api/NoSQL/applicationName/list",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "list_component_operations",
+        "nosql_deep"
       ],
       "fingerprint": "0c604c6514bcf374e59a73d6e2a773b3ba18a7c076db57eaa8ee5d117094cb07",
       "gap_ids": [
@@ -7053,12 +9610,31 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
+      "capability_ids": [
+        "nosql_deep"
+      ],
       "fingerprint": "831de96fb2cafebcab96322222bcd20cdf0114f53a1731cea841e6735d90fce7",
       "gap_ids": [],
       "id": "ep_post_server_api_nosql_overview",
       "method": "POST",
       "path": "/server-api/NoSQL/overview",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "nosql_deep"
+      ],
+      "fingerprint": "c9bcdaf68ddba3124dc99b746d46501d77ea4ef73a3fc69a50c9f16f56f04674",
+      "gap_ids": [],
+      "id": "ep_post_server_api_nosql_trace",
+      "method": "POST",
+      "path": "/server-api/NoSQL/trace",
       "role": "CORE",
       "variant_count": 1,
       "variant_ids": [
@@ -7098,6 +9674,57 @@
     },
     {
       "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "4ff18e7b1709d1eb08b9072f6792c4e35fe8b8def2df6a6599e7fd073e50a7cf",
+      "gap_ids": [],
+      "id": "ep_post_server_api_topo_line_application_chart_up_response_throught_error",
+      "method": "POST",
+      "path": "/server-api/topo/line/application/chart/up-response-throught-error",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "621c0427648ceb31d92dbf9adbcb328bb5a45d92aec0f30014820811aa6f653d",
+      "gap_ids": [],
+      "id": "ep_post_server_api_topo_line_application_downlist",
+      "method": "POST",
+      "path": "/server-api/topo/line/application/downList",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "topo_line"
+      ],
+      "fingerprint": "6c4c90552c4fcd60a4ce742565dc13418b59bc2051fdd0b34d2af5903b3af013",
+      "gap_ids": [],
+      "id": "ep_post_server_api_topo_line_application_uplist",
+      "method": "POST",
+      "path": "/server-api/topo/line/application/upList",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
       "capability_ids": [],
       "fingerprint": "7122136506e818d0d0d4cd0159f92085df724963f8c85997b01d075e7e9dea07",
       "gap_ids": [],
@@ -7114,7 +9741,8 @@
     {
       "access": "READ",
       "capability_ids": [
-        "list_external_calls"
+        "list_external_calls",
+        "topo_line"
       ],
       "fingerprint": "ffab63175f8948f77aaafee0fa631115d123806982b3a91164f2cbc0ecc5b403",
       "gap_ids": [],
@@ -7131,7 +9759,8 @@
     {
       "access": "READ",
       "capability_ids": [
-        "list_external_calls"
+        "list_external_calls",
+        "topo_line"
       ],
       "fingerprint": "fef96a3e35b6d22be9e4c5081799bfd71d6656f4817ce788cf0ee65dfeeb2ce4",
       "gap_ids": [],
@@ -7327,8 +9956,10 @@
     },
     {
       "access": "READ",
-      "capability_ids": [],
-      "fingerprint": "9330c7e15c6d54c27b6ce6474f2f7cda95f1efb7432140f324fbe6cdc7455e96",
+      "capability_ids": [
+        "background_list"
+      ],
+      "fingerprint": "f57f776a2c1d85bbdde6f539d655cdb9c301f10973aa76cac097779cf13d9c0b",
       "gap_ids": [],
       "id": "ep_post_server_api_webaction_list_backgroundlist",
       "method": "POST",
@@ -7338,7 +9969,7 @@
       "variant_ids": [
         "variant_documented_default"
       ],
-      "verification": "DOCUMENTED_ONLY"
+      "verification": "VERIFIED"
     },
     {
       "access": "READ",
@@ -8635,6 +11266,414 @@
     {
       "access": "READ",
       "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "f0c844991efaca1a4f64d2e4f74d85b77672b047c8221933e4c65d3447b09435",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_cpuusage",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/cpuUsage",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "a77f9af4ca0c30623c7d0e05fe4afbc709ad2cb9c62f0a120fd0ab227443464d",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_diskiops",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskIOPS",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "cd412965d6e21de853ee5818671643ea81298fb0737e12c390b08faefe585732",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_diskioutil",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskIoUtil",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "bead3a79d44d2815d0821a0bf140d285e357578315049a384bd140de5ce94af6",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_diskrwtime",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskRWTime",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "e922606751b47a0a9b685452a6c93504486f7c7534e2355b4f8aec5d9d994b25",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_diskthroughput",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskThroughput",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "67d5e4e3a94635f8053bb87d5698cf6337dc7677035708d6ff0decca60d7c606",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_diskusage",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/diskUsage",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "390f1afbf783f8f41e399f1adc5d6e320ac8b5b0f1985a59b0ec2c55b3a4be19",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_load1percore",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/load1PerCore",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "47eb61c7bedea72571f9ad797fd1d539deec8e648c2c4ec667085106283e3003",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_majorpagefault",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/majorPageFault",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "9955e3498e24ff75f239e6ed2dbb7ee525eb8ab563ab7f2019cc090b131ec514",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_memory",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/memory",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "0255d2e1beeae1a21e200900c98d659dadd4ac7a47d0d7049b807be4b7a87848",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_host_chart_network",
+      "method": "POST",
+      "path": "/sys-api//remote/host/chart/network",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_remote_chart"
+      ],
+      "fingerprint": "c1d856dbf971ee1bc8cac77cd8aa4f8c96a6a3a77045e61e1175a45f338ef7c5",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_process_chart_cpuusage",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/cpuUsage",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_remote_chart"
+      ],
+      "fingerprint": "76d79feb22529c7553165a1e97667260c1b47f4abac7dc4a1947c97c8ee49364",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_process_chart_diskio",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/diskIO",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_remote_chart"
+      ],
+      "fingerprint": "7d01f63f860339d06496ce08c36f536b839a43bca56a5d0438bccd756ce97c8e",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_process_chart_majorpagefault",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/majorPageFault",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_remote_chart"
+      ],
+      "fingerprint": "96334ba82bc25e2441f6524ebd02539a5d83ed261f0eedd6470ba20ab01e5dbc",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_process_chart_memory",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/memory",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_remote_chart"
+      ],
+      "fingerprint": "479173acbc112fc59e61f6299698e448f42b198243199436f905a60f8d98e1e9",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_process_chart_openfile",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/openfile",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "process_remote_chart"
+      ],
+      "fingerprint": "67812be30d36b20e643e8f0c41ec8fb4172a2430d6452260724f8ba042d1d7e2",
+      "gap_ids": [],
+      "id": "ep_post_sys_api__remote_process_chart_swap",
+      "method": "POST",
+      "path": "/sys-api//remote/process/chart/swap",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "e24011106f60e3259d4c9fa123bdcfd3794f1579d6ac2abfb758d1a0b534a601",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_cpuusage",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/cpuUsage",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "dd0888ad792690b2aea5639d81e0d27253eca6640dda09c6268e3ac973947ce4",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_cpuusagedetail",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/cpuUsageDetail",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "cb850309be47713dc0d6e1d9cccb435b74b817ee2503c7ff82eddabf67043690",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_diskthroughput",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/diskThroughput",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "2e658bf09b1967ad27436b40df7f78f3440f781774aa3ed58096f6d8d112fdea",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_diskusage",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/diskUsage",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "5bc707df54bd319d6aced6bb7ae283eefd09e61da3782acac47f72272d7fc2f1",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_forks",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/forks",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "012e15bd50ce33f27f6e8767d369e33fcd617458322fe42599d69e7ce34fd8bf",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_memory",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/memory",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "aefe215cc5d83be555c32e5d97dcb529e3712128474e3a376665c30763bac4c5",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_memorydistribution",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/memoryDistribution",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_chart"
+      ],
+      "fingerprint": "c6e9305c5a116241de1b79d26370f2118bcc4bbc556ffbf770581e398dbd5802",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_druid_network",
+      "method": "POST",
+      "path": "/sys-api/host/linux/druid/network",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
         "process_chart"
       ],
       "fingerprint": "505beb0cd66f1b6c5c210a67166fccce6175ebc93ed8193d05c037d15ceadc14",
@@ -8788,6 +11827,57 @@
     {
       "access": "READ",
       "capability_ids": [
+        "instance_meta"
+      ],
+      "fingerprint": "0f4eb0a6a38c7405635407166d709b689c5bf7a2fac8736a357d8fb45715e6bf",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_gethostbyipenv",
+      "method": "POST",
+      "path": "/sys-api/host/linux/getHostByIpEnv",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_info"
+      ],
+      "fingerprint": "c2993bdcc7a6ce16c3b5b7edc95fccbfe1f3a4d9719ee35ea4c491660038d2ca",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_gethostlogpathlist",
+      "method": "POST",
+      "path": "/sys-api/host/linux/getHostLogPathList",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_info"
+      ],
+      "fingerprint": "94479046bbe34928e649a5f6d8846f70285688762158711750737d3b5d7f9b6a",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_host_linux_getlinuxdevice",
+      "method": "POST",
+      "path": "/sys-api/host/linux/getLinuxDevice",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
         "host_processes"
       ],
       "fingerprint": "67d02f52d02001fe07f244373fa70b7c508ad504f57ecac865901913b9b9f7b8",
@@ -8812,6 +11902,40 @@
       "id": "ep_post_sys_api_log_getlogcontentoverviewlist",
       "method": "POST",
       "path": "/sys-api/log/getLogContentOverviewList",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_info"
+      ],
+      "fingerprint": "2634dc658fc6620839587b45ba3eff3070dea4e4f96c61a8ed2b78763b25c3fc",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_overview_getup",
+      "method": "POST",
+      "path": "/sys-api/overview/getUp",
+      "role": "CORE",
+      "variant_count": 1,
+      "variant_ids": [
+        "variant_default"
+      ],
+      "verification": "VERIFIED"
+    },
+    {
+      "access": "READ",
+      "capability_ids": [
+        "host_info"
+      ],
+      "fingerprint": "3f814fd965841be12bb069ec66d7575bf2473c6e1c88aa2345eb25780ee37736",
+      "gap_ids": [],
+      "id": "ep_post_sys_api_overview_queryhostinfo",
+      "method": "POST",
+      "path": "/sys-api/overview/queryHostInfo",
       "role": "CORE",
       "variant_count": 1,
       "variant_ids": [
@@ -8862,15 +11986,19 @@
     },
     {
       "capability_ids": [
+        "app_backtrace",
+        "app_service_flow",
+        "edge_traces",
         "get_trace_detail",
         "list_transactions",
-        "read_business_topology"
+        "read_business_topology",
+        "topo_line"
       ],
       "endpoint_ids": [
         "ep_post_server_api_graph_querybizdetailgraph",
         "ep_post_server_api_graph_querybizsystengraph"
       ],
-      "fingerprint": "bb228f9cdafe22a477ee24e578d8805893e6f0be13e6ae12638f1145be20b8b6",
+      "fingerprint": "adec78a653efddaaf13d51e7d66fec5ad695c75283018c6f92b5001b0654f0d8",
       "id": "gap_cross_system_boundary",
       "status": "OPEN",
       "title": "跨业务系统边界未形成完整调用闭环",
@@ -8881,12 +12009,14 @@
     {
       "capability_ids": [
         "db_connection_pool",
+        "db_deep",
         "db_errors",
         "db_list",
         "db_operations",
         "db_sql_list",
         "db_sql_traces",
-        "list_component_operations"
+        "list_component_operations",
+        "nosql_deep"
       ],
       "endpoint_ids": [
         "ep_post_server_api_component_database_actionlist",
@@ -8894,7 +12024,7 @@
         "ep_post_server_api_mq_mqapplication_list",
         "ep_post_server_api_nosql_componentname_list"
       ],
-      "fingerprint": "141bdec7f37d3b99919d96688fda147b105fc11a5a355c53b6e0f1391f13256f",
+      "fingerprint": "45882c56b825b852f3e856119181fa1ff470913e676e2d82c76aed886a1d9d87",
       "id": "gap_database_nosql_mq_metrics",
       "status": "OPEN",
       "title": "数据库/NoSQL/MQ 指标深度不均",
@@ -8965,15 +12095,21 @@
       "capability_ids": [
         "deploy_hosts",
         "get_trace_agent_context",
+        "host_chart",
+        "host_info",
         "host_processes",
+        "instance_meta",
+        "instance_metrics",
+        "jvm_thread_pools",
         "process_chart",
+        "process_remote_chart",
         "read_application_overview"
       ],
       "endpoint_ids": [
         "ep_post_server_api_action_trace_detail_queryagentversioninfo",
         "ep_post_server_api_graph_information"
       ],
-      "fingerprint": "f136d1c92408e0c62c03bae63873c216dc477236eff77360e4e8487c447af469",
+      "fingerprint": "db03a129b6323a39aeb79e4e7c674a6ccbee6ed4e96db6ea2692aea29f2e1f57",
       "id": "gap_host_process_agent_depth",
       "status": "OPEN",
       "title": "主机/进程/Agent 深度不足",
@@ -9126,35 +12262,54 @@
     "capability_ids": [
       "action_decompose",
       "action_response_quantile",
+      "alarm_delivery",
+      "anomaly_policies",
+      "app_backtrace",
       "app_callees",
       "app_callers",
       "app_components",
       "app_events",
       "app_problem_detail",
       "app_problems",
+      "app_service_flow",
       "app_settings",
+      "background_list",
       "biz_overview",
+      "collection_settings",
+      "data_items",
       "db_connection_pool",
+      "db_deep",
       "db_errors",
       "db_list",
       "db_operations",
       "db_sql_list",
       "db_sql_traces",
       "deploy_hosts",
+      "edge_traces",
+      "error_config",
       "error_impact_detail",
       "error_messages",
       "error_trend",
+      "event_center",
       "external_response_chart",
       "external_time_percentage",
       "global_problems",
       "global_topo",
+      "host_chart",
+      "host_info",
       "host_processes",
+      "instance_meta",
+      "instance_metrics",
       "interface_list",
+      "jvm_thread_pools",
       "log_overview",
       "manage_alarm_rules",
       "manage_anomaly_detection_policy",
       "manage_business_settings",
+      "nosql_deep",
+      "problem_detail",
       "process_chart",
+      "process_remote_chart",
       "read_action_chart",
       "read_agent_version",
       "read_alarm_config_catalog",
@@ -9175,7 +12330,10 @@
       "read_request_info",
       "read_trace_logs",
       "read_trace_snapshot",
-      "read_trace_sql"
+      "read_trace_sql",
+      "request_deep",
+      "system_catalog",
+      "topo_line"
     ],
     "endpoint_ids": [
       "ep_get_server_api_conifg_table_svrexttable_server_new_error",
@@ -9192,9 +12350,6 @@
       "ep_get_server_api_setting_action_is_followed_13458",
       "ep_get_server_api_setting_action_is_followed_13514",
       "ep_get_server_api_topo_line_database_chart_up_response",
-      "ep_get_server_api_topo_line_external_chart_down_response",
-      "ep_get_server_api_topo_line_external_chart_up_response",
-      "ep_get_server_api_web_config_profile",
       "ep_get_server_config_data_business_appendsubbusinessapplist",
       "ep_get_server_config_data_business_searchunrelveanceapps",
       "ep_get_sys_api_resource_getcustomheader_apm_system_list",
@@ -9210,29 +12365,19 @@
       "ep_post_config_plan_save",
       "ep_post_config_plan_update",
       "ep_post_mp_api_alarm_wechat_api_getwechatapps",
-      "ep_post_nalarm_api_api_event_getwarnandcriticalcounts",
       "ep_post_nalarm_api_config_event_policy_ruleconditions",
       "ep_post_nalarm_api_config_event_policy_triggeractions",
       "ep_post_nalarm_api_config_event_policy_update",
       "ep_post_nalarm_api_config_notification_policy_channel_by_id",
       "ep_post_nalarm_api_config_notification_policy_incidentrule",
-      "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_300",
-      "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_400",
-      "ep_post_nalarm_api_config_setting_getproblemtemplatepolicy_condition_500",
       "ep_post_nalarm_api_config_setting_initmetrics",
-      "ep_post_nalarm_api_config_setting_problem_getresettime",
       "ep_post_nalarm_api_config_setting_querymetricfilters",
       "ep_post_nalarm_api_config_setting_targetfilters_0",
       "ep_post_nalarm_api_config_setting_targetfilters_137",
       "ep_post_nalarm_api_config_vip_group_grouplist",
       "ep_post_nalarm_api_event_read",
-      "ep_post_nalarm_api_event_trace_resolvechartstate",
       "ep_post_nalarm_api_infra_initview",
       "ep_post_nalarm_api_problem_detail_problemid_5287",
-      "ep_post_nalarm_api_query_event_chartofdatasource",
-      "ep_post_nalarm_api_query_event_chartofstatus",
-      "ep_post_nalarm_api_query_event_count",
-      "ep_post_nalarm_api_query_event_pagelist",
       "ep_post_nalarm_api_query_initview",
       "ep_post_platform_api_config_event_policy_by_id",
       "ep_post_platform_api_config_event_policy_delete",
@@ -9241,7 +12386,6 @@
       "ep_post_platform_api_config_event_policy_notificationactions",
       "ep_post_platform_api_config_event_policy_notificationconditions",
       "ep_post_platform_api_config_event_policy_notificationtargets",
-      "ep_post_platform_api_config_event_policy_pagelist",
       "ep_post_platform_api_config_event_policy_save",
       "ep_post_platform_api_config_event_policy_update",
       "ep_post_platform_api_config_filterrule_initview",
@@ -9258,8 +12402,6 @@
       "ep_post_platform_api_config_notification_tmpl_delete",
       "ep_post_platform_api_config_notification_tmpl_disable",
       "ep_post_platform_api_config_notification_tmpl_enable",
-      "ep_post_platform_api_config_notification_tmpl_initview",
-      "ep_post_platform_api_config_notification_tmpl_pagelist",
       "ep_post_platform_api_config_notification_tmpl_save",
       "ep_post_platform_api_config_notification_tmpl_templates",
       "ep_post_platform_api_config_plan_cancel",
@@ -9276,26 +12418,21 @@
       "ep_post_platform_api_openapi_create",
       "ep_post_platform_api_openapi_getopenapiinfobyid",
       "ep_post_platform_api_platform_authz_getlist",
-      "ep_post_platform_api_platform_baseline_defaultbaseline",
       "ep_post_platform_api_platform_usage_getdayusagecountlist",
       "ep_post_platform_api_platform_usage_getlastservicetype",
       "ep_post_platform_api_platform_usage_getmonthusagecountlist",
       "ep_post_platform_api_platform_user_saverwdata",
       "ep_post_platform_api_platform_user_saveuserinfo",
-      "ep_post_platform_api_platform_worktime_getlist",
       "ep_post_platform_api_target_productsandfilterconditions",
-      "ep_post_server_api_action_affectusers",
       "ep_post_server_api_action_errorrate",
       "ep_post_server_api_action_metric_detail",
       "ep_post_server_api_action_metric_summary",
       "ep_post_server_api_action_noagg_list",
       "ep_post_server_api_action_throughputanderracount",
-      "ep_post_server_api_action_trace",
       "ep_post_server_api_api_topology_getrelations",
       "ep_post_server_api_application_app_select",
       "ep_post_server_api_application_business_delete",
       "ep_post_server_api_application_business_overview_1064",
-      "ep_post_server_api_application_business_systemconflist",
       "ep_post_server_api_application_by_appicationid_aciveinstanceinfo",
       "ep_post_server_api_application_ext_charts_response",
       "ep_post_server_api_application_ext_list",
@@ -9319,20 +12456,9 @@
       "ep_post_server_api_config_dataitem_init_dataitemtype",
       "ep_post_server_api_config_dataitem_init_multsavetype",
       "ep_post_server_api_config_dataitem_init_sourcetype",
-      "ep_post_server_api_config_dataitem_loaditemstatus",
-      "ep_post_server_api_config_dataitem_pagelist",
-      "ep_post_server_api_config_dataitem_pagelistforerror",
       "ep_post_server_api_config_dataitem_saveorupdate",
-      "ep_post_server_api_config_dataitem_sourcefrom_pagelist",
       "ep_post_server_api_data_application_list",
-      "ep_post_server_api_data_business_applicationsetting_actionnaminglist",
-      "ep_post_server_api_data_business_applicationsetting_customindicatorslist",
-      "ep_post_server_api_data_business_applicationsetting_dataitemlist",
       "ep_post_server_api_data_business_applicationsetting_editdataitemlist",
-      "ep_post_server_api_data_business_applicationsetting_findoffdataitembyapplicationid",
-      "ep_post_server_api_data_business_applicationsetting_findoffdataitembybizsystemid",
-      "ep_post_server_api_data_business_applicationsetting_findondataitembyapplicationid",
-      "ep_post_server_api_data_business_applicationsetting_findondataitembybizsystemid",
       "ep_post_server_api_data_business_applicationsetting_getembeddecodeinfobeanlist",
       "ep_post_server_api_data_business_applicationsetting_getexecuteembeddecode",
       "ep_post_server_api_data_business_applicationsetting_ishaveapplication",
@@ -9343,19 +12469,13 @@
       "ep_post_server_api_data_business_deluserinfosetting",
       "ep_post_server_api_data_business_graph_graphlist",
       "ep_post_server_api_data_business_graph_updategraphsettinglist",
-      "ep_post_server_api_data_business_queryapplicationsnapshotsetting",
-      "ep_post_server_api_data_business_querybizsystemlogbacksetting",
       "ep_post_server_api_data_business_querybizsystemselect",
-      "ep_post_server_api_data_business_querygloballogbacksetting",
-      "ep_post_server_api_data_business_queryinstancesetting",
       "ep_post_server_api_data_business_querylogbackremoterepos",
       "ep_post_server_api_data_business_updateuserinfosetting",
       "ep_post_server_api_data_instance_list",
       "ep_post_server_api_dump_destserver_list",
       "ep_post_server_api_error_smart_checkversion",
       "ep_post_server_api_error_smart_error_chart",
-      "ep_post_server_api_error_smart_errorapmdata_list",
-      "ep_post_server_api_error_smart_errordecompose_chart",
       "ep_post_server_api_error_smart_errorexport_creattask",
       "ep_post_server_api_error_smart_errorexport_delete",
       "ep_post_server_api_error_smart_errorexport_list",
@@ -9363,24 +12483,12 @@
       "ep_post_server_api_error_smart_errorfilter_list",
       "ep_post_server_api_error_smart_errorrate_chart",
       "ep_post_server_api_error_smart_errorredirects_chart",
-      "ep_post_server_api_error_smart_erroruserdata_list",
       "ep_post_server_api_error_smart_exception_chart",
-      "ep_post_server_api_error_smart_exceptiondecompose_chart",
-      "ep_post_server_api_error_smart_settings_load_basic",
-      "ep_post_server_api_error_smart_settings_load_biz",
-      "ep_post_server_api_error_smart_settings_load_codes",
-      "ep_post_server_api_error_smart_settings_load_ignore_class",
-      "ep_post_server_api_error_smart_settings_load_msg",
-      "ep_post_server_api_error_smart_settings_load_pages",
       "ep_post_server_api_errorlist",
       "ep_post_server_api_errortop10",
       "ep_post_server_api_errortypeamount",
-      "ep_post_server_api_graph_component_querydatabasegraph",
-      "ep_post_server_api_graph_component_querynosqlgraph",
       "ep_post_server_api_graph_download_overview",
-      "ep_post_server_api_graph_instance_receive",
       "ep_post_server_api_graph_query_setting",
-      "ep_post_server_api_graph_queryactiongraph",
       "ep_post_server_api_graph_queryapplicationgraph",
       "ep_post_server_api_graph_savetopolayout",
       "ep_post_server_api_graph_savetopomerge",
@@ -9392,7 +12500,6 @@
       "ep_post_server_api_instance_threadanalysislist_cancelanalyze",
       "ep_post_server_api_instance_threadanalysislist_getbeinganalyzed",
       "ep_post_server_api_instance_threadanalysisstack",
-      "ep_post_server_api_nosql_overview",
       "ep_post_server_api_rootcauseerrorlist",
       "ep_post_server_api_sqlerrorlist",
       "ep_post_server_api_topo_line_database_uplist",
@@ -9401,7 +12508,6 @@
       "ep_post_server_api_webaction_charts_top_error",
       "ep_post_server_api_webaction_charts_top_response",
       "ep_post_server_api_webaction_charts_top_throught",
-      "ep_post_server_api_webaction_list_backgroundlist",
       "ep_post_server_api_webaction_overview",
       "ep_post_server_config_config_alarm_queryapplistunderbysystem",
       "ep_post_server_config_config_dataitem_delete",
@@ -9740,11 +12846,11 @@
   ],
   "schema_version": 1,
   "summary": {
-    "capability_count": 78,
-    "endpoint_count": 421,
+    "capability_count": 100,
+    "endpoint_count": 478,
     "gap_count": 20,
-    "runtime_promotion_count": 81,
-    "variant_count": 463,
+    "runtime_promotion_count": 214,
+    "variant_count": 520,
     "workflow_count": 5
   },
   "workflows": [

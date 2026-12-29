@@ -1,5 +1,12 @@
 # Gaps and Conflicts
 
+### 2026-12-29 v1.5 补证（Track A 全栈排查 + Track B 配置治理）
+
+- `gap_host_process_agent_depth` 重大推进：`application_instance_list`、`instance/receive?metaInfo` 与 `getHostByIpEnv` 实证了同一实例的 `hostId + processName` 连续同值血缘，已接通 18 套宿主机指标（8 套 Linux Druid + 10 套远程宿主机图）、6 套远程进程图、宿主机详情/设备/日志路径，以及 `jvm/threadPool/getNames` → `jvm/chart(ThreadPool)` 与 `thread_state_diagram` / `cpu_state_diagram`。容器/K8s 字段在当前内网实测为 null，`gap_container_pod_namespace` 继续保留。
+- `gap_cross_system_boundary` 重大推进：实证 `topo/line/application/{upList,downList,chart/*}`、`action/trace`（跨系统/跨应用边直接检索 Trace）、`application_backtrace`（上游调用回溯树，含 `actionBacktrace.traceId`）与 `application_service_flow`（下游多跳服务流树）。
+- `gap_database_nosql_mq_metrics` 推进：补齐 DB 详情/拓扑/归因/组合图与全套 NoSQL 组件/概览/分析/拓扑/趋势图；`NoSQL/trace` 与 `mq_instance_metrics` 在当前环境实测为空，不宣称 MQ 闭环。
+- `gap_doc_observed_prefix_conflicts` 与配置只读治理：实证 `queryGlobalSetting`（49 键）、`queryApplicationSetting`（95 键）均走 `/server-api/data/business/...`，通知模板/响应策略/接收组/推送通道/工作时段走 `/platform-api/...`，默认告警与事件中心走 `/nalarm-api/...`；只晋升实测只读路径，不自动改写前缀，不引入写操作。
+
 ### 2026-12-24 v1.3 补证
 
 - DubboProvider TX,IF 已能沿 interfaceList 或 Candidate → trace_current_overview（A119 的 actionTypes=[IF]）→ trace.id/actionGuid/timestamp → callTree 取证。直查 detail 的旧 resolver 仍不据此放宽。C30 的 traceStatus 只出现 2，未证明状态名称。A107 实测为 80 分位。
@@ -44,6 +51,10 @@ validation task:
 - 成功判定条件：证明 topology edge field -> downstream bizSystemId/applicationId/actionId/trace parameter。
 - 禁止假设：不得按显示名、拓扑位置或 action name 推断跨系统身份等价。
 - related_capabilities:
+  - `topo_line`
+  - `edge_traces`
+  - `app_backtrace`
+  - `app_service_flow`
   - `read_business_topology`
   - `list_transactions`
   - `get_trace_detail`
@@ -71,6 +82,12 @@ validation task:
 - 成功判定条件：证明 application instance -> host/process/agent 的字段血缘。
 - 禁止假设：不得把 instanceName 或 IP 字符串直接当稳定主机 ID。
 - related_capabilities:
+  - `instance_metrics`
+  - `instance_meta`
+  - `jvm_thread_pools`
+  - `host_info`
+  - `host_chart`
+  - `process_remote_chart`
   - `deploy_hosts`
   - `host_processes`
   - `process_chart`
@@ -204,6 +221,8 @@ closure record:
 - 成功判定条件：每类至少一个非空 list、chart、trace 响应。
 - 禁止假设：不得把 NoSQL 字段套用到 MQ。
 - related_capabilities:
+  - `db_deep`
+  - `nosql_deep`
   - `db_list`
   - `db_sql_list`
   - `db_sql_traces`

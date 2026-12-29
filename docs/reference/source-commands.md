@@ -141,3 +141,26 @@ For parser-level options and the current generated list, run `tingyun source --h
 | `compare_instances` | 单个 `run_id` 或逗号分隔的 2–8 个 `run_ids` | 比较相同业务系统、应用和时间窗口的不同实例。跨 Run 需要已解析的时间范围。只使用各实例都有且单位一致的指标。 |
 
 实例判断采用排查用的默认阈值。所有实例的同一指标都达到 P50 或 P95 1000 ms、P99 2000 ms、错误率 5%、CPU 或内存使用率 90% 中的任一阈值时，优先标记全体恶化。单个实例达到其余实例中位数的两倍且至少高出 5 个原单位（错误率为 1 个百分点）时标记单实例偏斜。没有共同指标、实例不足两个或多个实例偏斜时，返回 `INSUFFICIENT_DATA`。这些判定用于选择下一步排查方向，实际服务目标需另行核对。
+
+## v1.5 Track B 配置治理、告警投递与可观测性自检
+
+所有命令均严格只读，原始响应与归一化证据均自动脱敏（`logAk`、`logSk`、Webhook 凭据、接收人邮箱/手机号/企业微信 ID 均不落盘明文）。按模式要求决定是否需要 `--from`。
+
+| 命令 | 参数与可选值 |
+| --- | --- |
+| `collection-settings` | `--mode` `global`、`biz-system`、`application`、`instance`、`snapshot`、`action-naming`、`custom-indicators`、`logback-global`、`logback-biz` |
+| `data-items` | `--mode` `list`、`error-list`、`source-list`、`status`、`app-items`、`app-on`、`app-off`、`biz-on`、`biz-off`（支持分页的模式可带 `--page` / `--page-size`） |
+| `error-config` | `--mode` `basic`、`biz`、`codes`、`ignore-class`、`msg`、`pages` |
+| `anomaly-policies` | `--mode` `c100`、`c200`、`c300`、`c400`、`c500`、`reset-time`、`default-baseline` |
+| `alarm-delivery` | `--mode` `default-policies`、`response-policies`、`response-init`、`notify-templates`、`notify-template-init`、`recipient-groups`、`recipients`、`push-channels`、`push-platforms`、`push-summary`、`worktimes` |
+| `event-center` | `--mode` `events`、`count`、`by-status`、`by-source`、`resolve-chart`、`warn-critical`（`events` 支持 `--page` / `--page-size`） |
+| `problem-detail` | 消费 `global_problem` / `app_problem` 条目的 `problemId` |
+| `system-catalog` | `--mode` `biz-list`、`biz-conf`、`app-scores`、`web-profile` |
+
+### 配置治理与完备性本地分析（Gateway v2 `analyze`，0 HTTP / 0 写盘）
+
+| 模式 | 输入 | 如何解读 |
+| --- | --- | --- |
+| `audit_observability_config` | `run_ids`（1–8 个逗号分隔的已落盘配置/告警 Run ID） | 输出分级体检 `findings[]`（采集盲区、层级覆盖冲突、宽泛错误忽略、告警投递断点）及 `explains_empty_signals`（仅作为缺信号可能解释，缺失证据不等于投递失败证明）。 |
+| `diff_app_configs` | `before` 与 `incident`（两个已落盘配置条目引用） | 支持同应用跨时间或跨应用横向漂移对比，按 `diagnostic_impact`（`HIGH`/`MEDIUM`/`LOW`）分组，始终保持密钥脱敏。 |
+| `evidence_readiness` | `run_ids`（1–8 个调查 Run ID） | 纯内存编译跨 Run 系统画像与血缘校验，输出已证实实体/边统计与显式 `missing_evidence_gaps`。 |
