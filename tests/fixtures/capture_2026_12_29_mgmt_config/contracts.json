@@ -1,0 +1,1617 @@
+{
+  "_meta": {
+    "schema_version": 1,
+    "source": "Anonymized synthetic contract fixtures distilled from 2026-12-29 intranet mgmt-config & setting captures",
+    "anonymized": true,
+    "endpoint_count": 21,
+    "notes": [
+      "Additional verified config/DataItem/error-ignore/anomaly/problem-detail contracts already exist in research/protocol/endpoint-contracts.yaml and research/sources/sessions/04-06.",
+      "PII fields (email, mobileNo, enterpriseWechatId, logAk, logSk, webhook url credentials) MUST be masked in runtime normalizers."
+    ]
+  },
+  "contracts": {
+    "event_policy_list": {
+      "method": "POST",
+      "path": "/platform-api/config/event/policy/pageList",
+      "query": {},
+      "body_kind": "json",
+      "request_body": {
+        "pageNumber": 1,
+        "pageSize": 20
+      },
+      "http_status": 200,
+      "response_body": {
+        "data": {
+          "totalElements": 6,
+          "pageNumber": 1,
+          "pageSize": 20,
+          "content": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "supportType": 1,
+              "status": 1,
+              "tagFilterEnable": 1,
+              "tagFiltersText": [
+                "sample-tagfilterste-1"
+              ],
+              "notificationConditionsText": [
+                {
+                  "matchConditionText": [
+                    "sample-matchconditi-1",
+                    "sample-matchconditi-2"
+                  ],
+                  "notificationActionText": "sample-notification-1"
+                }
+              ],
+              "ctime": "2026-12-29 12:00:00",
+              "mtime": "2026-12-29 12:00:00"
+            },
+            {
+              "id": 502,
+              "name": "sample-name-2",
+              "supportType": 1,
+              "status": 0,
+              "tagFilterEnable": 1,
+              "tagFiltersText": [
+                "sample-tagfilterste-1"
+              ],
+              "notificationConditionsText": [
+                {
+                  "matchConditionText": [
+                    "sample-matchconditi-1",
+                    "sample-matchconditi-2"
+                  ],
+                  "notificationActionText": "sample-notification-1"
+                }
+              ],
+              "ctime": "2026-12-29 12:00:00",
+              "mtime": "2026-12-29 12:00:00"
+            }
+          ]
+        },
+        "success": true,
+        "code": 200,
+        "msg": null
+      }
+    },
+    "event_policy_search_init": {
+      "method": "POST",
+      "path": "/platform-api/config/event/policy/searchInitView",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "platformTree": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "children": [
+                {
+                  "id": 501,
+                  "name": "sample-name-1",
+                  "version": 1,
+                  "parentId": 1,
+                  "parentName": "sample-parentname-1"
+                },
+                {
+                  "id": 502,
+                  "name": "sample-name-2",
+                  "version": 1,
+                  "parentId": 2,
+                  "parentName": "sample-parentname-2"
+                }
+              ]
+            }
+          ],
+          "products": [
+            {
+              "code": "$$apm",
+              "name": "sample-name-1",
+              "nameEn": null,
+              "type": null
+            },
+            {
+              "code": "$$brs",
+              "name": "sample-name-2",
+              "nameEn": null,
+              "type": null
+            }
+          ]
+        }
+      }
+    },
+    "notify_tmpl_list": {
+      "method": "POST",
+      "path": "/platform-api/config/notification/tmpl/pageList",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "pageNumber": "1",
+        "pageSize": "20",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "data": {
+          "totalElements": 13,
+          "pageNumber": 1,
+          "pageSize": 20,
+          "content": [
+            {
+              "pageNumber": 1,
+              "pageSize": 20,
+              "sortField": null,
+              "sortDirection": "DESC",
+              "id": 501,
+              "agreementId": 1,
+              "name": "sample-name-1",
+              "supportType": 1,
+              "channelTypeId": 10004,
+              "language": 1,
+              "mediaType": 1,
+              "title": "",
+              "content": "Synthetic sample text #1",
+              "status": 1,
+              "ctime": "2026-12-29 12:00:00",
+              "mtime": "2026-12-29 12:00:00",
+              "searchText": null
+            },
+            {
+              "pageNumber": 1,
+              "pageSize": 20,
+              "sortField": null,
+              "sortDirection": "DESC",
+              "id": 502,
+              "agreementId": 2,
+              "name": "sample-name-2",
+              "supportType": 1,
+              "channelTypeId": 10001,
+              "language": 1,
+              "mediaType": 1,
+              "title": "Synthetic sample text #2",
+              "content": "<redacted>",
+              "status": 1,
+              "ctime": "2026-12-29 12:00:00",
+              "mtime": "2026-12-29 12:00:00",
+              "searchText": null
+            }
+          ]
+        },
+        "success": true,
+        "code": 200,
+        "msg": null
+      }
+    },
+    "notify_tmpl_init": {
+      "method": "POST",
+      "path": "/platform-api/config/notification/tmpl/initView",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "id": "1",
+        "channelType": "sample-str-1",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "data": {
+          "bean": {
+            "pageNumber": 1,
+            "pageSize": 20,
+            "sortField": null,
+            "sortDirection": "DESC",
+            "id": 501,
+            "agreementId": 1,
+            "name": "sample-name-1",
+            "supportType": 1,
+            "channelTypeId": 10001,
+            "language": 1,
+            "mediaType": 2,
+            "title": "Synthetic sample text #1",
+            "content": "Synthetic sample text #1",
+            "status": 1,
+            "ctime": "2026-12-29 12:00:00",
+            "mtime": "2026-12-29 12:00:00",
+            "searchText": null
+          }
+        },
+        "success": true,
+        "code": 200,
+        "status": 200,
+        "msg": null
+      }
+    },
+    "recipient_group_list": {
+      "method": "POST",
+      "path": "/platform-api/platform/recipient/getPageGroupList",
+      "query": {},
+      "body_kind": "json",
+      "request_body": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "searchText": ""
+      },
+      "http_status": 200,
+      "response_body": {
+        "number": 1,
+        "range": 10,
+        "totalElements": 7,
+        "content": [
+          {
+            "id": 501,
+            "name": "sample-name-1",
+            "recipientNumber": 10,
+            "recipientEmail": 10,
+            "recipientSms": 10
+          },
+          {
+            "id": 502,
+            "name": "sample-name-2",
+            "recipientNumber": 20,
+            "recipientEmail": 20,
+            "recipientSms": 20
+          }
+        ]
+      }
+    },
+    "recipient_list": {
+      "method": "POST",
+      "path": "/platform-api/platform/recipient/getPageRecipientList",
+      "query": {},
+      "body_kind": "json",
+      "request_body": {
+        "pageNum": 1,
+        "pageSize": 20,
+        "searchText": ""
+      },
+      "http_status": 200,
+      "response_body": {
+        "number": 1,
+        "range": 10,
+        "content": [
+          {
+            "id": 501,
+            "key": 10,
+            "name": "sample-name-1",
+            "email": "ops-1@example.invalid",
+            "mobileNo": "",
+            "recipientType": 10,
+            "enterpriseWechatId": "",
+            "cusUniqueIdentify": ""
+          },
+          {
+            "id": 502,
+            "key": 20,
+            "name": "sample-name-2",
+            "email": "ops-2@example.invalid",
+            "mobileNo": "",
+            "recipientType": 20,
+            "enterpriseWechatId": "",
+            "cusUniqueIdentify": ""
+          }
+        ],
+        "totalElements": 10
+      }
+    },
+    "push_list": {
+      "method": "POST",
+      "path": "/platform-api/platform/push/list",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "pageNumber": "1",
+        "pageSize": "10",
+        "content": "",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "totalElements": 2,
+          "pageNumber": 1,
+          "pageSize": 20,
+          "content": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "pid": "sample-str-1",
+              "pname": "sample-pname-1",
+              "url": "https://service.example.invalid/hook",
+              "time": ""
+            },
+            {
+              "id": 502,
+              "name": "sample-name-2",
+              "pid": "sample-str-2",
+              "pname": "sample-pname-2",
+              "url": "https://service.example.invalid/hook",
+              "time": ""
+            }
+          ]
+        }
+      }
+    },
+    "push_platforms": {
+      "method": "POST",
+      "path": "/platform-api/platform/push/platforms",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": [
+          {
+            "id": 501,
+            "name": "sample-name-1",
+            "logoUrl": "https://service.example.invalid/hook",
+            "enableUrl": 10,
+            "url": "https://service.example.invalid/hook",
+            "status": 1,
+            "ctime": "2026-12-29 12:00:00",
+            "logoIndex": 10
+          },
+          {
+            "id": 502,
+            "name": "sample-name-2",
+            "logoUrl": "https://service.example.invalid/hook",
+            "enableUrl": 20,
+            "url": "https://service.example.invalid/hook",
+            "status": 1,
+            "ctime": "2026-12-29 12:00:00",
+            "logoIndex": 20
+          },
+          {
+            "id": 503,
+            "name": "sample-name-3",
+            "logoUrl": "https://service.example.invalid/hook",
+            "enableUrl": 30,
+            "url": "https://service.example.invalid/hook",
+            "status": 1,
+            "ctime": "2026-12-29 12:00:00",
+            "logoIndex": 30
+          }
+        ]
+      }
+    },
+    "push_pushes": {
+      "method": "POST",
+      "path": "/platform-api/platform/push/pushes",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": [
+          {
+            "id": 501,
+            "name": "sample-name-1",
+            "agreementId": 1,
+            "pushId": 10,
+            "header": "",
+            "hookUrlOrKey": "https://service.example.invalid/hook",
+            "notificationHourFrom": 10,
+            "notificationHourTo": 10,
+            "ctime": "2026-12-29 12:00:00",
+            "mtime": "2026-12-29 12:00:00",
+            "notificationStatus": 10,
+            "status": 1,
+            "pushType": 10
+          },
+          {
+            "id": 502,
+            "name": "sample-name-2",
+            "agreementId": 2,
+            "pushId": 20,
+            "header": "sample-str-2",
+            "hookUrlOrKey": "https://service.example.invalid/hook",
+            "notificationHourFrom": 20,
+            "notificationHourTo": 20,
+            "ctime": "2026-12-29 12:00:00",
+            "mtime": "2026-12-29 12:00:00",
+            "notificationStatus": 20,
+            "status": 1,
+            "pushType": 20
+          }
+        ]
+      }
+    },
+    "worktime_list": {
+      "method": "POST",
+      "path": "/platform-api/platform/worktime/getList",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "totalElements": 4,
+          "content": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "workTimeMode": 0,
+              "weekEnable": "sample-str-1",
+              "hourBegin": 9,
+              "hourEnd": 18,
+              "minuteBegin": 0,
+              "minuteEnd": 0,
+              "ruleBegin": "",
+              "ruleEnd": "",
+              "remark": "sample-str-1"
+            },
+            {
+              "id": 502,
+              "name": "sample-name-2",
+              "workTimeMode": 0,
+              "weekEnable": "sample-str-2",
+              "hourBegin": 18,
+              "hourEnd": 9,
+              "minuteBegin": 0,
+              "minuteEnd": 0,
+              "ruleBegin": "",
+              "ruleEnd": "",
+              "remark": "sample-str-2"
+            }
+          ]
+        }
+      }
+    },
+    "default_alarm_policy_list": {
+      "method": "POST",
+      "path": "/nalarm-api/config/setting/defaultList",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "data": {
+          "$$mp": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "enName": null,
+              "product": "$$mp",
+              "targetParentType": "sample-str-1",
+              "targetParentId": 10,
+              "targetParentName": "",
+              "targetType": "sample-str-1",
+              "targetTypeName": null,
+              "duration": 1,
+              "waitTime": 10,
+              "policyTmplFlag": 10,
+              "policyCheckMode": 10,
+              "targetFilterMode": 10,
+              "triggerMode": 10,
+              "groupKeys": null,
+              "vipGroupIds": null,
+              "triggerFilterMode": 10,
+              "triggerFilterBaselineId": 10,
+              "triggerFilterValue": 10,
+              "resourceId": "sample-str-1",
+              "supportProblem": 10,
+              "problemType": 10,
+              "problemLevel": 10,
+              "problemEvent": 10,
+              "policyType": 10,
+              "metricType": 10,
+              "status": 0,
+              "ctime": 10,
+              "mtime": 10,
+              "policyDescription": null,
+              "searchText": null,
+              "alarmTargetFilters": null,
+              "workTimeIds": null,
+              "triggerConditions": null,
+              "monitorPolicy": null,
+              "metrics": null,
+              "metricName": null,
+              "originType": null,
+              "productName": null,
+              "groupKeysName": null,
+              "products": null,
+              "resourceProducts": null,
+              "includeVip": null,
+              "batch": null,
+              "idAll": null
+            },
+            {
+              "id": 502,
+              "name": "sample-name-2",
+              "enName": null,
+              "product": "$$mp",
+              "targetParentType": "sample-str-2",
+              "targetParentId": 20,
+              "targetParentName": "",
+              "targetType": "sample-str-2",
+              "targetTypeName": null,
+              "duration": 1,
+              "waitTime": 20,
+              "policyTmplFlag": 20,
+              "policyCheckMode": 20,
+              "targetFilterMode": 20,
+              "triggerMode": 20,
+              "groupKeys": null,
+              "vipGroupIds": null,
+              "triggerFilterMode": 20,
+              "triggerFilterBaselineId": 20,
+              "triggerFilterValue": 20,
+              "resourceId": "sample-str-2",
+              "supportProblem": 20,
+              "problemType": 20,
+              "problemLevel": 20,
+              "problemEvent": 20,
+              "policyType": 20,
+              "metricType": 20,
+              "status": 0,
+              "ctime": 20,
+              "mtime": 20,
+              "policyDescription": null,
+              "searchText": null,
+              "alarmTargetFilters": null,
+              "workTimeIds": null,
+              "triggerConditions": null,
+              "monitorPolicy": null,
+              "metrics": null,
+              "metricName": null,
+              "originType": null,
+              "productName": null,
+              "groupKeysName": null,
+              "products": null,
+              "resourceProducts": null,
+              "includeVip": null,
+              "batch": null,
+              "idAll": null
+            }
+          ],
+          "$$apm": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "enName": null,
+              "product": "$$apm",
+              "targetParentType": "$$sbz",
+              "targetParentId": 10,
+              "targetParentName": "",
+              "targetType": "$$sbz",
+              "targetTypeName": null,
+              "duration": 1,
+              "waitTime": 10,
+              "policyTmplFlag": 10,
+              "policyCheckMode": 10,
+              "targetFilterMode": 10,
+              "triggerMode": 10,
+              "groupKeys": null,
+              "vipGroupIds": null,
+              "triggerFilterMode": 10,
+              "triggerFilterBaselineId": 10,
+              "triggerFilterValue": 10,
+              "resourceId": "sample-str-1",
+              "supportProblem": 10,
+              "problemType": 10,
+              "problemLevel": 10,
+              "problemEvent": 10,
+              "policyType": 10,
+              "metricType": 10,
+              "status": 0,
+              "ctime": 10,
+              "mtime": 10,
+              "policyDescription": null,
+              "searchText": null,
+              "alarmTargetFilters": null,
+              "workTimeIds": null,
+              "triggerConditions": null,
+              "monitorPolicy": null,
+              "metrics": null,
+              "metricName": null,
+              "originType": null,
+              "productName": null,
+              "groupKeysName": null,
+              "products": null,
+              "resourceProducts": null,
+              "includeVip": null,
+              "batch": null,
+              "idAll": null
+            },
+            {
+              "id": 502,
+              "name": "sample-name-2",
+              "enName": null,
+              "product": "$$apm",
+              "targetParentType": "$$sbz",
+              "targetParentId": 20,
+              "targetParentName": "",
+              "targetType": "$$sapp",
+              "targetTypeName": null,
+              "duration": 1,
+              "waitTime": 20,
+              "policyTmplFlag": 20,
+              "policyCheckMode": 20,
+              "targetFilterMode": 20,
+              "triggerMode": 20,
+              "groupKeys": null,
+              "vipGroupIds": null,
+              "triggerFilterMode": 20,
+              "triggerFilterBaselineId": 20,
+              "triggerFilterValue": 20,
+              "resourceId": "sample-str-2",
+              "supportProblem": 20,
+              "problemType": 20,
+              "problemLevel": 20,
+              "problemEvent": 20,
+              "policyType": 20,
+              "metricType": 20,
+              "status": 0,
+              "ctime": 20,
+              "mtime": 20,
+              "policyDescription": null,
+              "searchText": null,
+              "alarmTargetFilters": null,
+              "workTimeIds": null,
+              "triggerConditions": null,
+              "monitorPolicy": null,
+              "metrics": null,
+              "metricName": null,
+              "originType": null,
+              "productName": null,
+              "groupKeysName": null,
+              "products": null,
+              "resourceProducts": null,
+              "includeVip": null,
+              "batch": null,
+              "idAll": null
+            }
+          ],
+          "$$app": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "enName": null,
+              "product": "$$app",
+              "targetParentType": "$$app",
+              "targetParentId": 10,
+              "targetParentName": "",
+              "targetType": "sample-str-1",
+              "targetTypeName": null,
+              "duration": 1,
+              "waitTime": 10,
+              "policyTmplFlag": 10,
+              "policyCheckMode": 10,
+              "targetFilterMode": 10,
+              "triggerMode": 10,
+              "groupKeys": null,
+              "vipGroupIds": null,
+              "triggerFilterMode": 10,
+              "triggerFilterBaselineId": 10,
+              "triggerFilterValue": 10,
+              "resourceId": "sample-str-1",
+              "supportProblem": 10,
+              "problemType": 10,
+              "problemLevel": 10,
+              "problemEvent": 10,
+              "policyType": 10,
+              "metricType": 10,
+              "status": 0,
+              "ctime": 10,
+              "mtime": 10,
+              "policyDescription": null,
+              "searchText": null,
+              "alarmTargetFilters": null,
+              "workTimeIds": null,
+              "triggerConditions": null,
+              "monitorPolicy": null,
+              "metrics": null,
+              "metricName": null,
+              "originType": null,
+              "productName": null,
+              "groupKeysName": null,
+              "products": null,
+              "resourceProducts": null,
+              "includeVip": null,
+              "batch": null,
+              "idAll": null
+            }
+          ],
+          "$$brs": [
+            {
+              "id": 501,
+              "name": "sample-name-1",
+              "enName": null,
+              "product": "$$brs",
+              "targetParentType": "sample-str-1",
+              "targetParentId": 10,
+              "targetParentName": "",
+              "targetType": "sample-str-1",
+              "targetTypeName": null,
+              "duration": 1,
+              "waitTime": 10,
+              "policyTmplFlag": 10,
+              "policyCheckMode": 10,
+              "targetFilterMode": 10,
+              "triggerMode": 10,
+              "groupKeys": null,
+              "vipGroupIds": null,
+              "triggerFilterMode": 10,
+              "triggerFilterBaselineId": 10,
+              "triggerFilterValue": 10,
+              "resourceId": "sample-str-1",
+              "supportProblem": 10,
+              "problemType": 10,
+              "problemLevel": 10,
+              "problemEvent": 10,
+              "policyType": 10,
+              "metricType": 10,
+              "status": 0,
+              "ctime": 10,
+              "mtime": 10,
+              "policyDescription": null,
+              "searchText": null,
+              "alarmTargetFilters": null,
+              "workTimeIds": null,
+              "triggerConditions": null,
+              "monitorPolicy": null,
+              "metrics": null,
+              "metricName": null,
+              "originType": null,
+              "productName": null,
+              "groupKeysName": null,
+              "products": null,
+              "resourceProducts": null,
+              "includeVip": null,
+              "batch": null,
+              "idAll": null
+            },
+            {
+              "id": 502,
+              "name": "sample-name-2",
+              "enName": null,
+              "product": "$$brs",
+              "targetParentType": "sample-str-2",
+              "targetParentId": 20,
+              "targetParentName": "",
+              "targetType": "sample-str-2",
+              "targetTypeName": null,
+              "duration": 1,
+              "waitTime": 20,
+              "policyTmplFlag": 20,
+              "policyCheckMode": 20,
+              "targetFilterMode": 20,
+              "triggerMode": 20,
+              "groupKeys": null,
+              "vipGroupIds": null,
+              "triggerFilterMode": 20,
+              "triggerFilterBaselineId": 20,
+              "triggerFilterValue": 20,
+              "resourceId": "sample-str-2",
+              "supportProblem": 20,
+              "problemType": 20,
+              "problemLevel": 20,
+              "problemEvent": 20,
+              "policyType": 20,
+              "metricType": 20,
+              "status": 0,
+              "ctime": 20,
+              "mtime": 20,
+              "policyDescription": null,
+              "searchText": null,
+              "alarmTargetFilters": null,
+              "workTimeIds": null,
+              "triggerConditions": null,
+              "monitorPolicy": null,
+              "metrics": null,
+              "metricName": null,
+              "originType": null,
+              "productName": null,
+              "groupKeysName": null,
+              "products": null,
+              "resourceProducts": null,
+              "includeVip": null,
+              "batch": null,
+              "idAll": null
+            }
+          ]
+        },
+        "success": true,
+        "code": 200,
+        "status": 200,
+        "msg": null,
+        "noTran": false
+      }
+    },
+    "event_center_page_list": {
+      "method": "POST",
+      "path": "/nalarm-api/query/event/pageList",
+      "query": {},
+      "body_kind": "json",
+      "request_body": {
+        "pageNumber": 1,
+        "pageSize": 20,
+        "timePeriod": 60,
+        "endTime": "2026-12-29 15:00",
+        "searchText": ""
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "totalElements": 20,
+          "pageNumber": 1,
+          "pageSize": 20,
+          "content": [
+            {
+              "id": null,
+              "sid": 10,
+              "agreementId": 1,
+              "description": "192.0.2.11",
+              "beginTime": null,
+              "endTime": null,
+              "ctime": 10,
+              "mtime": 10,
+              "status": 1,
+              "lifeStatus": 10,
+              "attribute": null,
+              "importance": 10,
+              "timestamp": 1767000060000,
+              "alertSid": 10,
+              "incidentSid": 10,
+              "applicationId": 201,
+              "applicationName": "demo-orders-svc",
+              "platformId": 1,
+              "target": "sample-str-1",
+              "targetName": "",
+              "targetType": "",
+              "filterId": 10,
+              "filterRuleName": null,
+              "originMessage": "sample-str-1",
+              "filterReason": "",
+              "normalizedTags": "sample-str-1",
+              "customTags": "sample-str-1",
+              "metric": "",
+              "silent": 10,
+              "attributeObject": {
+                "product": "sample-str-1",
+                "resourceId": "sample-str-1",
+                "target_type_name": "",
+                "event_type": "sample-str-1",
+                "apm_target_type": "sample-str-1",
+                "description": "192.0.2.11",
+                "apm_event_type": "sample-str-1",
+                "apm_target_value": "301",
+                "category": "sample-str-1",
+                "target": "sample-str-1",
+                "timestamp": "sample-str-1",
+                "status": "sample-str-1"
+              },
+              "category": "sample-str-1",
+              "eventType": "sample-str-1"
+            },
+            {
+              "id": null,
+              "sid": 20,
+              "agreementId": 2,
+              "description": "192.0.2.12",
+              "beginTime": null,
+              "endTime": null,
+              "ctime": 20,
+              "mtime": 20,
+              "status": 1,
+              "lifeStatus": 20,
+              "attribute": null,
+              "importance": 20,
+              "timestamp": 1767000120000,
+              "alertSid": 20,
+              "incidentSid": 20,
+              "applicationId": 201,
+              "applicationName": "demo-orders-svc",
+              "platformId": 2,
+              "target": "sample-str-2",
+              "targetName": "",
+              "targetType": "",
+              "filterId": 20,
+              "filterRuleName": null,
+              "originMessage": "sample-str-2",
+              "filterReason": "",
+              "normalizedTags": "sample-str-2",
+              "customTags": "sample-str-2",
+              "metric": "",
+              "silent": 20,
+              "attributeObject": {
+                "product": "sample-str-2",
+                "resourceId": "sample-str-2",
+                "target_type_name": "",
+                "event_type": "sample-str-2",
+                "apm_target_type": "sample-str-2",
+                "description": "192.0.2.12",
+                "apm_event_type": "sample-str-2",
+                "apm_target_value": "201",
+                "category": "sample-str-2",
+                "target": "sample-str-2",
+                "timestamp": "sample-str-2",
+                "status": "sample-str-2"
+              },
+              "category": "sample-str-2",
+              "eventType": "sample-str-2"
+            }
+          ]
+        }
+      }
+    },
+    "event_center_count": {
+      "method": "POST",
+      "path": "/nalarm-api/query/event/count",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "pageNumber": "1",
+        "pageSize": "10",
+        "timePeriod": "60",
+        "endTime": "2026-12-29 15:00",
+        "searchText": "",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "1": 10
+        }
+      }
+    },
+    "event_center_chart_status": {
+      "method": "POST",
+      "path": "/nalarm-api/query/event/chartOfStatus",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "pageNumber": "1",
+        "pageSize": "10",
+        "timePeriod": "60",
+        "endTime": "2026-12-29 15:00",
+        "searchText": "",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "series": [
+            {
+              "name": "sample-name-1",
+              "type": "column",
+              "data": [
+                {
+                  "x": 1767000060000,
+                  "data": "sample-str-1",
+                  "y": 10,
+                  "tooltip": "192.0.2.11"
+                },
+                {
+                  "x": 1767000120000,
+                  "data": "sample-str-2",
+                  "y": 20,
+                  "tooltip": "192.0.2.12"
+                },
+                {
+                  "x": 1767000180000,
+                  "data": "sample-str-3",
+                  "y": 30,
+                  "tooltip": "192.0.2.13"
+                }
+              ],
+              "yAxis": 10,
+              "zIndex": 10
+            },
+            {
+              "name": "sample-name-2",
+              "type": "column",
+              "data": [
+                {
+                  "x": 1767000060000,
+                  "data": "sample-str-1",
+                  "y": 10,
+                  "tooltip": "192.0.2.11"
+                },
+                {
+                  "x": 1767000120000,
+                  "data": "sample-str-2",
+                  "y": 20,
+                  "tooltip": "192.0.2.12"
+                },
+                {
+                  "x": 1767000180000,
+                  "data": "sample-str-3",
+                  "y": 30,
+                  "tooltip": "192.0.2.13"
+                }
+              ],
+              "yAxis": 20,
+              "zIndex": 20
+            }
+          ],
+          "yAxis": [
+            {
+              "tickUnit": "sample-str-1",
+              "opposite": false
+            }
+          ]
+        }
+      }
+    },
+    "event_center_chart_source": {
+      "method": "POST",
+      "path": "/nalarm-api/query/event/chartOfDataSource",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "pageNumber": "1",
+        "pageSize": "10",
+        "timePeriod": "60",
+        "endTime": "2026-12-29 15:00",
+        "searchText": "",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "series": [
+            {
+              "name": "sample-name-1",
+              "type": "line",
+              "data": [
+                {
+                  "x": 1767000060000,
+                  "data": "sample-str-1",
+                  "y": 10,
+                  "tooltip": "192.0.2.11"
+                },
+                {
+                  "x": 1767000120000,
+                  "data": "sample-str-2",
+                  "y": 20,
+                  "tooltip": "192.0.2.12"
+                },
+                {
+                  "x": 1767000180000,
+                  "data": "sample-str-3",
+                  "y": 30,
+                  "tooltip": "192.0.2.13"
+                }
+              ],
+              "yAxis": 10,
+              "zIndex": 10
+            }
+          ],
+          "yAxis": [
+            {
+              "tickUnit": "sample-str-1",
+              "opposite": false
+            }
+          ]
+        }
+      }
+    },
+    "query_application_setting": {
+      "method": "POST",
+      "path": "/server-api/data/business/queryApplicationSetting",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "bizSystemId": "101",
+        "applicationId": "201",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "status": 200,
+        "data": {
+          "id": 501,
+          "applicationAlias": "<redacted>",
+          "name": "<redacted>",
+          "showSourceCode": 0,
+          "bizSystemId": 101,
+          "applicationId": 201,
+          "monitoringEnabled": 1,
+          "ignoreStaticResources": 10,
+          "autoActionNaming": 10,
+          "monitoringCodeEnabled": 0,
+          "systemResourceEnabled": 1,
+          "resourceEnabled": 1,
+          "cpuUsageOn": 1,
+          "memoryUseOn": 1,
+          "gcTimeRatioOn": 1,
+          "samplingRate": 10,
+          "cpuUsageOff": 1,
+          "memoryUseOff": 1,
+          "gcTimeRatioOff": 1,
+          "systemTraceEnabled": 1,
+          "traceEnabled": 1,
+          "actionThreshold": 10,
+          "slowMethod": 10,
+          "slowMethodThreshold": 10,
+          "slowCalltreeEnabled": 0,
+          "slowCalltreeThreshold": 10,
+          "obfuscatedSqlEnabled": 1,
+          "captureParams": 1,
+          "ignoredParams": "",
+          "userTraceRuleType": 10,
+          "userTraceRule": "",
+          "userObjectGet": null,
+          "userInfoProcessEnabled": 0,
+          "transactionThriftEnabled": 0,
+          "mqConsumerEnabled": 0,
+          "systemIgnoredExceptionClasses": 10,
+          "ignoredExceptionClasses": "",
+          "hotspotEnabled": 0,
+          "hotspotInterval": 10,
+          "hotspotPeriod": 10,
+          "hotspotWhiteList": "",
+          "hotspotBlackList": "sample-str-1",
+          "systemLogTraceEnabled": 1,
+          "logTraceEnabled": 0,
+          "systemSourceCodeEnabled": 1,
+          "sourceCodeEnabled": 1,
+          "systemErrorCollectorEnabled": 1,
+          "errorCollectorEnabled": 1,
+          "systemExceptionStackEnabled": 1,
+          "exceptionStackEnabled": 0,
+          "systemIgnoredStatusCodes": 10,
+          "ignoredStatusCodes": "401",
+          "topActionCount": 10,
+          "normalSetting": null,
+          "resourcesSetting": null,
+          "exSetting": null,
+          "txSetting": null,
+          "itemDataSetting": null,
+          "customerIndexSetting": null,
+          "activeMethodSetting": null,
+          "userFromSetting": null,
+          "userInfoSubId": 10,
+          "userInfoSubProcessMethod": 10,
+          "userInfoSubMethodOperator": 10,
+          "userInfoSubParamStart": null,
+          "userInfoSubParamEnd": null,
+          "systemUserTraceEnable": 1,
+          "globalApdexThresholdEnabled": 1,
+          "globalApdexThreshold": 10,
+          "apdexThreshold": 10,
+          "languageId": 10,
+          "requestSampleMode": 10,
+          "requestSampleRatio": 10,
+          "requestSampleCount": 10,
+          "globalRequestSampleEnabled": 0,
+          "globalCheckTimeoutEnabled": 1,
+          "checkTimeoutEnabled": 0,
+          "checkTimeoutExternalThreshold": 10,
+          "checkTimeoutRequestThreshold": 10,
+          "upSetting": {
+            "id": 501,
+            "bizSystemId": 101,
+            "globalLogTraceEnabled": 1,
+            "logTraceEnabled": 0,
+            "globalQuantile": 10,
+            "quantile": "sample-str-1",
+            "globalResourceEnabled": 1,
+            "resourceEnabled": 1,
+            "cpuUsageOn": 1,
+            "memoryUseOn": 1,
+            "gcTimeRatioOn": 1,
+            "samplingRate": 10,
+            "showSourceCode": 0,
+            "cpuUsageOff": 1,
+            "memoryUseOff": 1,
+            "gcTimeRatioOff": 1,
+            "globalErrorCollectorEnabled": 1,
+            "errorCollectorEnabled": 1,
+            "globalExceptionStackEnabled": 1,
+            "exceptionStackEnabled": 0,
+            "globalIgnoredStatusCodes": 10,
+            "ignoredStatusCodes": "401",
+            "globalTraceEnabled": 1,
+            "traceEnabled": 1,
+            "actionThreshold": 10,
+            "slowMethod": 10,
+            "slowMethodThreshold": 10,
+            "slowCalltreeEnabled": 0,
+            "slowCalltreeThreshold": 10,
+            "obfuscatedSqlEnabled": 1,
+            "captureParams": 1,
+            "ignoredParams": "",
+            "globalIgnoredExceptionClasses": 10,
+            "ignoredExceptionClasses": "",
+            "logPlatformId": 10,
+            "globalApdexThresholdEnabled": 1,
+            "globalApdexThreshold": 10,
+            "apdexThreshold": 10,
+            "sourceCodeEnabled": 1,
+            "globalSourceCodeEnabled": 1,
+            "logPlatformRepositoryNames": null,
+            "upSetting": {
+              "id": 501,
+              "logTraceEnabled": 1,
+              "sourceCodeEnabled": 1,
+              "quantile": "sample-str-1",
+              "resourceEnabled": 1,
+              "cpuUsageOn": 1,
+              "memoryUseOn": 1,
+              "gcTimeRatioOn": 1,
+              "samplingRate": 10,
+              "cpuUsageOff": 1,
+              "memoryUseOff": 1,
+              "gcTimeRatioOff": 1,
+              "errorCollectorEnabled": 1,
+              "exceptionStackEnabled": 0,
+              "ignoredStatusCodes": "401",
+              "ignoredExceptionClasses": "",
+              "traceEnabled": 1,
+              "actionThreshold": 10,
+              "slowMethod": 10,
+              "slowMethodThreshold": 10,
+              "slowCalltreeEnabled": 0,
+              "slowCalltreeThreshold": 10,
+              "obfuscatedSqlEnabled": 1,
+              "captureParams": 1,
+              "ignoredParams": "",
+              "showSourceCode": 0,
+              "platformName": null,
+              "platformId": 1,
+              "logApiUrl": null,
+              "logAk": null,
+              "logSk": null,
+              "customHeaders": null,
+              "thirdPartLink": "",
+              "apdexThreshold": 10,
+              "traceSampleEnabled": 0,
+              "traceSampleRatio": 10,
+              "checkTimeoutEnabled": 1,
+              "checkTimeoutExternalThreshold": 10,
+              "checkTimeoutRequestThreshold": 10,
+              "requestSampleMode": 10,
+              "requestSampleRatio": 10,
+              "requestSampleCount": 10,
+              "memoryDumpEnabled": 1,
+              "memoryDumpFileAutoDel": 10,
+              "traceExternalType": 10,
+              "traceExternalEnabled": 0,
+              "transactionTracerEnabled": 1,
+              "safetyObservationEnabled": 0,
+              "readOnly": false
+            },
+            "normalSetting": null,
+            "txSetting": null,
+            "exSetting": null,
+            "resourcesSetting": null,
+            "logbackSetting": null,
+            "topActionCount": 10,
+            "logTraceInfo": null,
+            "diagnoseToolSetting": false,
+            "memoryAnalysisEnabled": 0,
+            "memoryObjStatisticsEnabled": 1,
+            "memoryObjParallelGcEnabled": 0,
+            "objStatisticsSetting": {
+              "instanceNum": 10,
+              "interval": 10,
+              "classLimit": 10
+            },
+            "memoryRingCompareEnabled": 1,
+            "ringCompareSetting": {
+              "duration": 1
+            },
+            "traceExternalType": 10,
+            "traceExternalEnabled": 0,
+            "transactionTracerEnabled": 1,
+            "readOnly": false
+          },
+          "logTraceInfo": null,
+          "diagnoseToolSetting": false,
+          "memoryAnalysisSettingActive": 10,
+          "memoryObjParallelGcEnabled": 0,
+          "memoryAnalysisEnabled": 0,
+          "memoryObjStatisticsEnabled": 1,
+          "objStatisticsSetting": {
+            "instanceNum": 10,
+            "interval": 10,
+            "classLimit": 10
+          },
+          "memoryRingCompareEnabled": 1,
+          "ringCompareSetting": {
+            "duration": 1
+          },
+          "traceExternalType": 10,
+          "traceExternalEnabled": 0,
+          "transactionTracerEnabled": 1,
+          "safetyObservationEnabled": 0,
+          "deepThreatPerceptionEnabled": 0,
+          "usedGlobalSafetySetting": 10
+        }
+      }
+    },
+    "query_global_setting": {
+      "method": "POST",
+      "path": "/server-api/data/business/queryGlobalSetting",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "status": 200,
+        "data": {
+          "id": 501,
+          "logTraceEnabled": 1,
+          "sourceCodeEnabled": 1,
+          "quantile": "sample-str-1",
+          "resourceEnabled": 1,
+          "cpuUsageOn": 1,
+          "memoryUseOn": 1,
+          "gcTimeRatioOn": 1,
+          "samplingRate": 10,
+          "cpuUsageOff": 1,
+          "memoryUseOff": 1,
+          "gcTimeRatioOff": 1,
+          "errorCollectorEnabled": 1,
+          "exceptionStackEnabled": 0,
+          "ignoredStatusCodes": "401",
+          "ignoredExceptionClasses": "",
+          "traceEnabled": 1,
+          "actionThreshold": 10,
+          "slowMethod": 10,
+          "slowMethodThreshold": 10,
+          "slowCalltreeEnabled": 0,
+          "slowCalltreeThreshold": 10,
+          "obfuscatedSqlEnabled": 1,
+          "captureParams": 1,
+          "ignoredParams": "",
+          "showSourceCode": 0,
+          "platformName": null,
+          "platformId": 1,
+          "logApiUrl": null,
+          "logAk": null,
+          "logSk": null,
+          "customHeaders": null,
+          "thirdPartLink": "",
+          "apdexThreshold": 10,
+          "traceSampleEnabled": 0,
+          "traceSampleRatio": 10,
+          "checkTimeoutEnabled": 1,
+          "checkTimeoutExternalThreshold": 10,
+          "checkTimeoutRequestThreshold": 10,
+          "requestSampleMode": 10,
+          "requestSampleRatio": 10,
+          "requestSampleCount": 10,
+          "memoryDumpEnabled": 1,
+          "memoryDumpFileAutoDel": 10,
+          "traceExternalType": 10,
+          "traceExternalEnabled": 0,
+          "transactionTracerEnabled": 1,
+          "safetyObservationEnabled": 0,
+          "readOnly": false
+        }
+      }
+    },
+    "web_config_profile": {
+      "method": "GET",
+      "path": "/server-api/web/config/profile",
+      "query": {},
+      "body_kind": "none",
+      "request_body": null,
+      "http_status": 200,
+      "response_body": {
+        "NonHeapMetaspace": "sample-str-1",
+        "SafePointSync": "sample-str-1",
+        "serviceFlow": true,
+        "HeapmemoryUsage": "sample-str-1",
+        "PSScavenge": "sample-str-1",
+        "remove_instance_enabled": true,
+        "NonHeapCompressedClassSpace": "sample-str-1",
+        "PromotedSpeed": "sample-str-1",
+        "isAllShowServiceFlow": "true",
+        "HeapParSurvivorSpace": "sample-str-1",
+        "serviceFlowAgreementIds": "",
+        "G1YoungGeneration": "sample-str-1",
+        "skywalking_doc_release_url": "https://service.example.invalid/hook",
+        "HeapPSEdenSpace": "sample-str-1",
+        "HeapPSSurvivorSpace": "sample-str-1",
+        "NonHeapCMSPermGen": "sample-str-1",
+        "skywalking_doc_saas_url_en": "https://service.example.invalid/hook",
+        "log_tracing_doc_saas_url_en": "https://service.example.invalid/hook",
+        "HeapG1SurvivorSpace": "sample-str-1",
+        "otel_doc_saas_url": "https://service.example.invalid/hook",
+        "AllocatedSpeed": "sample-str-1",
+        "NonHeapCodeHeapnonprofiledcodeheap": "sample-nonheapcodeh-1",
+        "skywalking_doc_release_url_en": "https://service.example.invalid/hook",
+        "HeapEdenSpace": "sample-str-1",
+        "SafePointTime": "sample-str-1",
+        "PSMarkSweep": "sample-str-1",
+        "ParNew": "sample-str-1",
+        "Scavenge": "sample-str-1",
+        "otel_doc_release_url": "https://service.example.invalid/hook",
+        "HeapCMSOldGen": "sample-str-1",
+        "NonHeapmapped": "sample-str-1",
+        "NonHeapCodeHeapnonprofilednmethods": "sample-nonheapcodeh-1",
+        "HeapSurvivorSpace": "sample-str-1",
+        "ClassCount": "sample-str-1",
+        "HeapG1EdenSpace": "sample-str-1",
+        "HeapParEdenSpace": "sample-str-1",
+        "isSaas": false,
+        "NonHeapCodeHeapnonnmethods": "sample-nonheapcodeh-1",
+        "NonHeapPSPermGen": "sample-str-1",
+        "log_tracing_doc_saas_url": "https://service.example.invalid/hook",
+        "otel_doc_release_url_en": "https://service.example.invalid/hook",
+        "NonHeapdirect": "sample-str-1",
+        "HeapPSOldGen": "sample-str-1",
+        "ThreadCount": "sample-str-1",
+        "skywalking_doc_saas_url": "https://service.example.invalid/hook",
+        "HeapG1OldGen": "sample-str-1",
+        "otel_doc_saas_url_en": "https://service.example.invalid/hook",
+        "G1OldGeneration": "sample-str-1",
+        "log_tracing_doc_release_url": "https://service.example.invalid/hook",
+        "log_tracing_doc_release_url_en": "https://service.example.invalid/hook",
+        "NonHeapPermGen": "sample-str-1"
+      }
+    },
+    "business_list": {
+      "method": "POST",
+      "path": "/server-api/application/business/list",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "timePeriod": "sample-str-1",
+        "endTime": "2026-12-29 15:00",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "totalElements": 20,
+          "content": [
+            {
+              "health": 10,
+              "healthInfo": {
+                "targetName": "101",
+                "targetValue": null,
+                "eventLevel": 10,
+                "healthStartTime": null
+              },
+              "bizSystemId": 101,
+              "bizSystemName": "default",
+              "apdex": 10,
+              "response": 10,
+              "successCount": 10,
+              "slowCount": 10,
+              "throught": 10,
+              "applicationCount": 10,
+              "instanceCount": 10,
+              "containerCount": 10,
+              "hostCount": 10,
+              "dataCenterCount": 10,
+              "error": 10,
+              "maxThrought": 10,
+              "showDelete": false,
+              "hasData": true,
+              "healthOrder": 10,
+              "rightOprt": 10,
+              "applicationIds": [],
+              "instanceIds": [],
+              "actionIds": []
+            },
+            {
+              "health": 20,
+              "healthInfo": {
+                "targetName": "102",
+                "targetValue": null,
+                "eventLevel": 20,
+                "healthStartTime": null
+              },
+              "bizSystemId": 101,
+              "bizSystemName": "Demo-Biz-Alpha",
+              "apdex": 25.0,
+              "response": 20,
+              "successCount": 20,
+              "slowCount": 20,
+              "throught": 25.0,
+              "applicationCount": 20,
+              "instanceCount": 20,
+              "containerCount": 20,
+              "hostCount": 20,
+              "dataCenterCount": 20,
+              "error": 25.0,
+              "maxThrought": 20,
+              "showDelete": false,
+              "hasData": true,
+              "healthOrder": 20,
+              "rightOprt": 20,
+              "applicationIds": [],
+              "instanceIds": [],
+              "actionIds": []
+            }
+          ],
+          "fastQuery": false
+        }
+      }
+    },
+    "business_system_conf_list": {
+      "method": "POST",
+      "path": "/server-api/application/business/systemConfList",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "code": 200,
+        "data": {
+          "totalElements": 20,
+          "content": [
+            {
+              "id": 501,
+              "agreementId": 1,
+              "name": "default",
+              "status": 0,
+              "customerAppCode": null,
+              "ctime": null,
+              "mtime": null
+            },
+            {
+              "id": 502,
+              "agreementId": 2,
+              "name": "sample-name-2",
+              "status": 0,
+              "customerAppCode": null,
+              "ctime": null,
+              "mtime": null
+            }
+          ],
+          "fastQuery": false
+        }
+      }
+    },
+    "warn_and_critical_counts": {
+      "method": "POST",
+      "path": "/nalarm-api/api/event/getWarnAndCriticalCounts",
+      "query": {},
+      "body_kind": "form",
+      "request_body": {
+        "targetChildType": "$$sbz",
+        "parentTargetId": "sample-str-1",
+        "targetId": "501",
+        "instanceId": "0",
+        "timePeriod": "sample-str-1",
+        "endTime": "2026-12-29 15:00",
+        "lang": "zh_CN"
+      },
+      "http_status": 200,
+      "response_body": {
+        "data": {
+          "warnCounts": 10,
+          "criticalCounts": 10
+        },
+        "success": true,
+        "code": 200,
+        "status": 200,
+        "msg": null,
+        "noTran": false
+      }
+    }
+  }
+}
